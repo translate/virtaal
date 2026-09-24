@@ -1439,7 +1439,9 @@ def _plain_view(monkeypatch):
     monkeypatch.setattr(MainView, '_restore_window_geometry', lambda self: None)
     monkeypatch.setattr(mainview.GLib, 'idle_add', lambda *args, **kwargs: None)
     monkeypatch.setattr(baseview, '_builders', {})
-    return MainView(SimpleNamespace(connect=lambda *args: None, quit=lambda: None))
+    return MainView(
+        SimpleNamespace(connect=lambda *args: None, quit=lambda: None, store_controller=None)
+    )
 
 
 def _poll_exists(source_id):
@@ -2773,7 +2775,9 @@ def test_mainview_follows_the_portal_only_in_a_flatpak(monkeypatch, is_flatpak, 
     # A fresh virtaal.ui, as MainView's own menus get rearranged.
     monkeypatch.setattr(baseview, '_builders', {})
 
-    view = MainView(SimpleNamespace(connect=lambda *args: None, quit=lambda: None))
+    view = MainView(
+        SimpleNamespace(connect=lambda *args: None, quit=lambda: None, store_controller=None)
+    )
     try:
         assert len(calls) == expected
     finally:

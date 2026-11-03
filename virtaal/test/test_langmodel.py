@@ -53,3 +53,10 @@ def test_script_variants_keep_their_script(code, expected, name):
 def test_script_variant_has_its_languages_plural_forms():
     serbian, latin = LanguageModel('sr'), LanguageModel('sr@latin')
     assert (latin.nplurals, latin.plural) == (serbian.nplurals, serbian.plural)
+
+
+def test_langcode_in_any_capitalisation():
+    assert LanguageModel("AF").code == "af"
+    assert LanguageModel("PT_br").code == "pt_BR"
+    assert LanguageModel("En-gB").code == "en_GB"
+    assert LanguageModel("FR-xx").code == "fr"

@@ -74,7 +74,6 @@ class LanguageModel(BaseModel):
 
     # METHODS #
     def load(self, langcode):
-        # FIXME: what if we get language code with different capitalization?
         langcode = self._script_variant(langcode)
         if langcode not in self.languages:
             try:

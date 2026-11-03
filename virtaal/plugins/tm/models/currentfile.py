@@ -16,44 +16,81 @@ from .basetmmodel import BaseTMModel
 
 
 class _UnitMatcher(_matcher):
-    """Matcher whose candidates and matches carry a weak reference to the
-    unit they came from, so a match can be told apart from the unit being
-    translated."""
+    """Matcher whose candidates and matches carry weak references to the
+    units they came from, so a match can be told apart from the unit being
+    translated.
+
+    Units with the same source and target share one candidate, which
+    lists them all in unit_refs."""
+
+    def inittm(self, stores, reverse=False):
+        self._shared = {}
+        super().inittm(stores, reverse=reverse)
 
     def usable(self, unit):
-        if super().usable(unit):
-            self._usable.append(unit)
-            return True
-        return False
+        # Upstream's existingunits keeps only the last target per source,
+        # so deduplicate on (source, target) here instead.
+        source, target = unit.source, unit.target
+        if not (source and target and (self.usefuzzy or not unit.isfuzzy())):
+            return False
+        if len(source) < 2:
+            return False
+        key = (source, target)
+        refs = self._shared.get(key)
+        if refs is not None:
+            refs[:] = [ref for ref in refs if ref() is not None]
+            if not any(ref() is unit for ref in refs):
+                refs.append(weakref.ref(unit))
+            return False
+        self._shared[key] = [weakref.ref(unit)]
+        self._usable.append(key)
+        return True
 
     def extendtm(self, units, store=None, sort=True):
         # Upstream appends one candidate per usable unit, in order.
         self._usable = []
         start = len(self.candidates.units)
         super().extendtm(units, store=store, sort=False)
-        for candidate, unit in zip(self.candidates.units[start:], self._usable):
-            candidate.unit_ref = weakref.ref(unit)
+        for candidate, key in zip(self.candidates.units[start:], self._usable):
+            candidate.unit_key = key
+            candidate.unit_refs = self._shared[key]
         self._usable = []
         if sort:
             self.candidates.units.sort(key=match.sourcelen, reverse=self.sort_reverse)
 
+    def forget(self, unit):
+        """Drop unit's candidate, or just unit's share of it if other
+        units still have it. Owners that are gone are dropped too."""
+        for candidate in self.candidates.units:
+            refs = candidate.unit_refs
+            if not any(ref() is unit for ref in refs):
+                continue
+            refs[:] = [ref for ref in refs if ref() is not None and ref() is not unit]
+            if not refs:
+                self.candidates.units.remove(candidate)
+                del self._shared[candidate.unit_key]
+            # A unit is in at most one candidate.
+            return
+
     def buildunits(self, candidates):
         units = super().buildunits(candidates)
         for unit, (_score, candidate) in zip(units, candidates):
-            unit.unit_ref = getattr(candidate, 'unit_ref', None)
+            unit.unit_refs = list(getattr(candidate, 'unit_refs', ()))
         return units
 
 
-def _offered_to(unit, ref):
-    """Whether a 100% match from the unit behind ref helps unit: not its
-    own translation, and not one for a different context."""
-    other = ref() if ref is not None else None
-    if other is None:
+def _offered_to(unit, refs):
+    """Whether a 100% match from the units behind refs helps unit: not its
+    own translation, and from a unit whose context doesn't differ."""
+    others = [other for other in (ref() for ref in refs) if other is not None]
+    if not others:
         return True
-    if other is unit:
+    if any(other is unit for other in others):
         return False
-    context, other_context = unit.getcontext(), other.getcontext()
-    return not (context and other_context and context != other_context)
+    context = unit.getcontext()
+    return any(
+        not (context and other.getcontext() and context != other.getcontext()) for other in others
+    )
 
 
 class TMModel(BaseTMModel):
@@ -126,7 +163,7 @@ class TMModel(BaseTMModel):
         return self._filter_for(unit, self._find_matches(unit))
 
     def _find_matches(self, unit):
-        """Return (match, unit ref) pairs for unit's source text."""
+        """Return (match, unit refs) pairs for unit's source text."""
         found = []
 
         query_str = unit.source
@@ -137,13 +174,13 @@ class TMModel(BaseTMModel):
             m = match.unit2dict(candidate)
             # l10n: Try to keep this as short as possible.
             m['tmsource'] = _('This file')
-            found.append((m, getattr(candidate, 'unit_ref', None)))
+            found.append((m, getattr(candidate, 'unit_refs', ())))
         return found
 
     @staticmethod
     def _filter_for(unit, found):
         # The controller makes a cached quality an int in place
-        return [m for (m, ref) in found if int(m['quality'] or 0) < 100 or _offered_to(unit, ref)]
+        return [m for (m, refs) in found if int(m['quality'] or 0) < 100 or _offered_to(unit, refs)]
 
     def _check_alttrans(self, unit):
         if not hasattr(unit, 'getalttrans'):
@@ -203,18 +240,21 @@ class TMModel(BaseTMModel):
 
     # EVENT HANDLERS #
     def _on_unit_modified(self, widget, new_unit, modified):
-        """Add the new translation unit to the TM."""
-        if modified and new_unit.istranslated():
+        """Replace the unit's previous translation in the TM with the new one."""
+        if not modified:
+            return
+        self.matcher.forget(new_unit)
+        if new_unit.istranslated():
             self.matcher.extendtm(new_unit)
-            # This new target text might be relevant for other units that are
-            # already cached, so let's remove ones with source text of similar
-            # length
-            min_quality = self.controller.min_quality
-            start = self.matcher.getstartlength(min_quality, new_unit.source)
-            stop = self.matcher.getstoplength(min_quality, new_unit.source)
+        # The old and new target text might be relevant for other units that
+        # are already cached, so let's remove ones with source text of similar
+        # length
+        min_quality = self.controller.min_quality
+        start = self.matcher.getstartlength(min_quality, new_unit.source)
+        stop = self.matcher.getstoplength(min_quality, new_unit.source)
 
-            def unaffected(key):
-                length = len(key)
-                return length < start or length > stop
+        def unaffected(key):
+            length = len(key)
+            return length < start or length > stop
 
-            self.cache = dict((k, v) for (k, v) in self.cache.items() if unaffected(k))
+        self.cache = dict((k, v) for (k, v) in self.cache.items() if unaffected(k))

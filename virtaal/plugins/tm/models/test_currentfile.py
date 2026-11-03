@@ -143,7 +143,7 @@ def test_check_other_units_excludes_a_100_percent_match_from_the_unit_itself():
     model = _make_model()
     unit = _FakeUnit('hello world')
     candidate = _FakeCandidate('hello world', 'hallo wêreld', 100)
-    candidate.unit_ref = weakref.ref(unit)
+    candidate.unit_refs = [weakref.ref(unit)]
     model.matcher = _FakeMatcher([candidate])
 
     assert model._check_other_units(unit) == []
@@ -168,6 +168,9 @@ class _FakeExtendableMatcher:
 
     def extendtm(self, unit):
         self.extended_with.append(unit)
+
+    def forget(self, unit):
+        pass
 
     def getstartlength(self, min_similarity, text):
         return self._start
@@ -405,3 +408,115 @@ def test_opening_another_file_drops_the_previous_files_translations():
     _open(model, _po_store([(None, 'Open the file', '')]))
 
     assert model._check_other_units(_FakeUnit('Open the file')) == []
+
+
+def _edit(model, unit, target):
+    unit.target = target
+    model._on_unit_modified(None, unit, modified=True)
+
+
+def test_query_offers_only_the_latest_version_of_an_edited_unit():
+    # #1266: each interim edit stayed in the matcher.
+    store = _po_store([(None, 'Open', ''), (None, 'Open', '')])
+    model, emitted = _model_for(store)
+    edited, other = store.units
+
+    _edit(model, edited, 'Maak oop')
+    _edit(model, edited, 'Open maak')
+
+    assert _offered(model, emitted, other) == [('Open maak', 100)]
+
+
+def test_query_does_not_offer_a_unit_its_old_versions():
+    store = _po_store([(None, 'Open the file', 'Maak die lêer oop')])
+    model, emitted = _model_for(store)
+    unit = store.units[0]
+
+    _edit(model, unit, 'Open die lêer')
+
+    assert _offered(model, emitted, _po_store([(None, 'Open the files', '')]).units[0]) == [
+        ('Open die lêer', 93)
+    ]
+    assert _offered(model, emitted, unit) == []
+
+
+def test_query_offers_a_reverted_version_once():
+    store = _po_store([(None, 'Open', 'Maak oop'), (None, 'Open', '')])
+    model, emitted = _model_for(store)
+    edited, other = store.units
+
+    _edit(model, edited, 'Open maak')
+    _edit(model, edited, 'Maak oop')
+
+    assert _offered(model, emitted, other) == [('Maak oop', 100)]
+
+
+def test_query_drops_the_version_of_a_unit_whose_translation_is_removed():
+    store = _po_store([(None, 'Open', 'Maak oop'), (None, 'Open', '')])
+    model, emitted = _model_for(store)
+    edited, other = store.units
+
+    _edit(model, edited, '')
+
+    assert _offered(model, emitted, other) == []
+
+
+def test_query_drops_the_version_of_a_unit_marked_fuzzy():
+    store = _po_store([(None, 'Open', 'Maak oop'), (None, 'Open', '')])
+    model, emitted = _model_for(store)
+    edited, other = store.units
+
+    edited.markfuzzy(True)
+    model._on_unit_modified(None, edited, modified=True)
+
+    assert _offered(model, emitted, other) == []
+
+
+def test_editing_one_of_two_units_with_the_same_translation_keeps_the_other():
+    store = _po_store([(None, 'Open', 'Maak oop'), (None, 'Open', 'Maak oop'), (None, 'Open', '')])
+    model, emitted = _model_for(store)
+    edited, kept, empty = store.units
+
+    _edit(model, edited, 'Open maak')
+
+    assert sorted(_offered(model, emitted, empty)) == [('Maak oop', 100), ('Open maak', 100)]
+    # What's left of the shared candidate is now kept's own translation.
+    assert _offered(model, emitted, kept) == [('Open maak', 100)]
+    assert _offered(model, emitted, edited) == [('Maak oop', 100)]
+
+
+def test_reopening_a_file_after_edits_offers_only_the_saved_version():
+    store = _po_store([(None, 'Open', ''), (None, 'Open', '')])
+    model, emitted = _model_for(store)
+    _edit(model, store.units[0], 'Maak oop')
+    _edit(model, store.units[0], 'Open maak')
+    del store
+
+    reopened = _po_store([(None, 'Open', 'Open maak'), (None, 'Open', '')])
+    _open(model, reopened)
+    _edit(model, reopened.units[0], 'Maak oop')
+
+    assert _offered(model, emitted, reopened.units[1]) == [('Maak oop', 100)]
+
+
+def test_units_loaded_with_the_same_translation_share_one_suggestion():
+    store = _po_store([(None, 'Open', 'Maak oop'), (None, 'Open', 'Maak oop'), (None, 'Open', '')])
+    model, emitted = _model_for(store)
+    first, second, empty = store.units
+
+    assert _offered(model, emitted, empty) == [('Maak oop', 100)]
+    assert _offered(model, emitted, second) == []
+
+    _edit(model, first, 'Open maak')
+    _edit(model, second, 'Ope')
+
+    assert sorted(_offered(model, emitted, empty)) == [('Ope', 100), ('Open maak', 100)]
+
+
+def test_query_offers_a_shared_translation_if_any_unit_with_it_has_the_same_msgctxt():
+    store = _po_store([('verb', 'Open', 'Maak oop'), ('noun', 'Open', ''), ('noun', 'Open', '')])
+    model, emitted = _model_for(store)
+
+    _edit(model, store.units[1], 'Maak oop')
+
+    assert _offered(model, emitted, store.units[2]) == [('Maak oop', 100)]

@@ -100,8 +100,10 @@ class MosesClient(GObject.GObject, HTTPClient):
             (data,), _fish = xmlrpclib.loads(response)
         except xmlrpclib.Fault as exc:
             if "Unknown translation system id" in exc.faultString:
+                # Stays off for this client: every later request goes without
+                # 'system', so a server shared by several language pairs can
+                # answer for the wrong pair (#4711).
                 self.set_multilang(False)
-                # TODO: consider redoing the request now that multilang is False
             else:
                 logging.debug('XML-RPC fault: %s' % (exc.faultString))
             return None

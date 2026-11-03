@@ -103,6 +103,13 @@ class StoreController(BaseController):
             filename += store.get_filename()
         return filename
 
+    def can_binary_export(self):
+        """Whether the open file is a Gettext PO file outside a bundle, the
+        only kind L{MainController.binary_export()} compiles."""
+        if self.get_bundle_filename() is not None:
+            return False
+        return self.get_store_filename().endswith(('.po', '.po.bz2', '.po.gz'))
+
     def get_store_checker(self):
         store = self.get_store()
         if not store:
@@ -182,28 +189,32 @@ class StoreController(BaseController):
         from virtaal.support import bundleprojstore
         from virtaal.support.project import Project
 
-        self.project = Project(bundleprojstore.BundleProjectStore(filename))
+        project = Project(bundleprojstore.BundleProjectStore(filename))
 
-        if not len(self.project.store.transfiles):
-            if not len(self.project.store.sourcefiles):
+        if not len(project.store.transfiles):
+            if not len(project.store.sourcefiles):
                 raise bundleprojstore.InvalidBundleError(
                     'No source or translatable files in bundle'
                 )
-            transfile, _fname = self.project.convert_forward(self.project.store.sourcefiles[0])
+            transfile, _fname = project.convert_forward(project.store.sourcefiles[0])
             transfile.close()
 
         # Opens the first translatable file; with several, the user should pick.
-        with self.project.get_file(self.project.store.transfiles[0]) as transfile:
-            self.real_filename = transfile.name
-            logging.info(
-                'Editing translation file %s:%s' % (filename, self.project.store.transfiles[0])
-            )
-            self.store = StoreModel(transfile, self)
+        with project.get_file(project.store.transfiles[0]) as transfile:
+            logging.info('Editing translation file %s:%s' % (filename, project.store.transfiles[0]))
+            store = StoreModel(transfile, self)
+        # Only a bundle that opened replaces the file open before it.
+        self.project, self.real_filename, self.store = project, transfile.name, store
 
     def _open_plain(self, filename):
         from virtaal.models.storemodel import StoreModel
 
         self.store = StoreModel(filename, self)
+        # A bundle opened before this file isn't the one being edited now,
+        # unless this is its own working copy, reopened by revert_file().
+        if self.project is not None and filename != self.real_filename:
+            del self.project
+            self.project = None
 
     def _rename_pot_template(self, filename, force_saveas):
         import re

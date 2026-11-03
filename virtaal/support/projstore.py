@@ -178,7 +178,7 @@ class ProjectStore:
             raise FileExistsInProjectError(fname)
 
         if open_afile:
-            # Opened once the name is accepted; returned to the caller open.
+            # Opened once the name is accepted; the caller closes it.
             afile = open(afile, 'rb')  # noqa: SIM115
 
         if realfname is not None and os.path.isfile(realfname):
@@ -252,7 +252,7 @@ class ProjectStore:
 
         rfile = self._files[fname]
         if isinstance(rfile, str):
-            # Returned to the caller open.
+            # The caller closes it.
             rfile = open(rfile, "rb")  # noqa: SIM115
         # Check that the file is actually open
         if getattr(rfile, "closed", False):
@@ -263,7 +263,7 @@ class ProjectStore:
                 rfname = getattr(rfile, "filename", None)
             if not rfname or not os.path.isfile(rfname):
                 raise OSError(f"Could not locate file: {rfile} ({fname})")
-            # Kept in _files and returned to the caller open.
+            # Kept in _files, so cleanup() closes it.
             rfile = open(rfname, mode)  # noqa: SIM115  # ty:ignore[no-matching-overload]
             self._files[fname] = rfile
 

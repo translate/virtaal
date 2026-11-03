@@ -17,7 +17,6 @@ import contextlib
 import io
 import os
 import shutil
-import sys
 import tempfile
 from zipfile import ZipFile
 
@@ -230,7 +229,6 @@ class TestBundleProjectStore:
             if os.path.exists(test_file1.name):
                 os.unlink(test_file1.name)
 
-    @pytest.mark.skipif(sys.platform == "win32", reason="deletes open files")
     def test_load_existing_bundle(self) -> None:
         """Test loading an existing bundle."""
         # Create a bundle with some content

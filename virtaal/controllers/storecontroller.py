@@ -190,15 +190,16 @@ class StoreController(BaseController):
                 raise bundleprojstore.InvalidBundleError(
                     'No source or translatable files in bundle'
                 )
-            self.project.convert_forward(self.project.store.sourcefiles[0])
+            transfile, _fname = self.project.convert_forward(self.project.store.sourcefiles[0])
+            transfile.close()
 
         # FIXME: Ask the user which translatable file to open?
-        transfile = self.project.get_file(self.project.store.transfiles[0])
-        self.real_filename = transfile.name
-        logging.info(
-            'Editing translation file %s:%s' % (filename, self.project.store.transfiles[0])
-        )
-        self.store = StoreModel(transfile, self)
+        with self.project.get_file(self.project.store.transfiles[0]) as transfile:
+            self.real_filename = transfile.name
+            logging.info(
+                'Editing translation file %s:%s' % (filename, self.project.store.transfiles[0])
+            )
+            self.store = StoreModel(transfile, self)
 
     def _open_plain(self, filename):
         from virtaal.models.storemodel import StoreModel
@@ -353,7 +354,8 @@ class StoreController(BaseController):
                 else:
                     self.project.update_file(proj_fname, infile)
             try:
-                self.project.convert_forward(proj_fname, overwrite_output=True)
+                outputfile, _fname = self.project.convert_forward(proj_fname, overwrite_output=True)
+                outputfile.close()
             except UnsupportedConversionError:
                 pass
             self.project.save(filename)

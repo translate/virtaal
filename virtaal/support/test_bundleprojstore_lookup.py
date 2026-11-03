@@ -9,7 +9,6 @@
 
 import io
 import os
-import sys
 from zipfile import ZipFile
 
 import pytest
@@ -53,14 +52,34 @@ def test_a_file_named_by_its_place_in_the_archive_cannot_be_added_again(bundle, 
         bundle.append_file('trans/open.po', None)
 
 
-# The original stays open (#4457), and Windows can't remove an open file.
-@pytest.mark.skipif(sys.platform == 'win32', reason='the original is still open there (#4457)')
 def test_appending_with_delete_orig_removes_the_original(bundle, tmp_path):
     path, pfname = _append(bundle, tmp_path, delete_orig=True)
 
     assert not path.exists()
     with bundle.get_file(pfname) as stored:
         assert stored.read() == PO
+
+
+def test_a_failed_append_closes_the_file_it_opened(tmp_path, monkeypatch):
+    added = []
+
+    def failing_zip_add(pfname, infile):
+        added.append(infile)
+        raise OSError('disk full')
+
+    store = BundleProjectStore(str(tmp_path / 'bundle.zip'))
+    monkeypatch.setattr(store, '_zip_add', failing_zip_add)
+    path = tmp_path / 'open.po'
+    path.write_bytes(PO)
+    try:
+        with pytest.raises(OSError, match='disk full'):
+            store.append_file(str(path), None, 'trans')
+    finally:
+        # Not close(): it would save a file the archive never got.
+        store.cleanup()
+        store.zip.close()
+
+    assert added[0].closed
 
 
 def test_appending_its_own_extracted_file_with_delete_orig_keeps_it(bundle, tmp_path):

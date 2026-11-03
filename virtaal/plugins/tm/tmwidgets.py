@@ -415,7 +415,7 @@ class TMMatchRenderer(Gtk.CellRenderer):
         layout.set_width(width * Pango.SCALE)
         layout.set_height(SHOWN_HEIGHT * Pango.SCALE)
         layout.set_ellipsize(Pango.EllipsizeMode.END)
-        # XXX - plurals?
+        # Matches hold one plural form only (#1392).
         shown, cut = _shown(text)
         text_markup = markup.markuptext(shown, diff_text=_shown(diff_text)[0])
         if cut:

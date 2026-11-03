@@ -16,7 +16,7 @@ import pytest
 from virtaal.common import GObjectWrapper
 from virtaal.controllers.storecontroller import StoreController
 from virtaal.models.storemodel import StoreModel
-from virtaal.support.bundleprojstore import BundleProjectStore
+from virtaal.support.bundleprojstore import BundleProjectStore, InvalidBundleError
 
 
 def _fake_bundle(zip_filename):
@@ -157,6 +157,40 @@ def test_get_store_filename_for_a_bundle():
     )
 
     assert controller.get_store_filename() == "bundle.zip:doc.po"
+
+
+# can_binary_export() #
+
+
+@pytest.mark.parametrize("filename", ["/path/af.po", "/path/af.po.gz", "/path/af.po.bz2"])
+def test_can_binary_export_a_po_file(filename):
+    controller = _controller()
+    controller.store = SimpleNamespace(get_filename=lambda: filename)
+
+    assert controller.can_binary_export() is True
+
+
+@pytest.mark.parametrize("filename", ["/path/af.xlf", "/path/af.pot", "/path/po"])
+def test_can_binary_export_no_other_file(filename):
+    controller = _controller()
+    controller.store = SimpleNamespace(get_filename=lambda: filename)
+
+    assert controller.can_binary_export() is False
+
+
+def test_can_binary_export_no_po_file_in_a_bundle():
+    controller = _controller()
+    controller.store = SimpleNamespace(get_filename=lambda: "/inner/doc.po")
+    controller.project = SimpleNamespace(
+        store=_fake_bundle("bundle.zip"),
+        get_proj_filename=lambda fname: "/inner/doc.po",
+    )
+
+    assert controller.can_binary_export() is False
+
+
+def test_can_binary_export_nothing_without_a_store():
+    assert _controller().can_binary_export() is False
 
 
 # get_store_checker()/get_store_stats()/get_store_checks() #
@@ -547,6 +581,10 @@ def _open_file_controller(monkeypatch, units):
         'virtaal.models.storemodel.StoreModel',
         _fake_storemodel_factory(units),
     )
+    return _opening_controller()
+
+
+def _opening_controller():
     controller = _controller()
     controller.force_saveas_calls = []
     controller.saveable_calls = []
@@ -905,6 +943,80 @@ def test_save_file_project_save_as_leaves_the_opened_bundle_alone(tmp_path):
     assert bundle.read_bytes() == original
     with zipfile.ZipFile(copy) as z:
         assert b'Goeiedag' in z.read('trans/x.po')
+
+
+@pytest.fixture
+def plain_after_bundle(tmp_path):
+    """A controller that opened bundle b.zip, then plain.po."""
+    bundle = tmp_path / 'b.zip'
+    _make_bundle(bundle)
+    plain = tmp_path / 'plain.po'
+    plain.write_bytes(_BUNDLE_PO)
+    controller = _opening_controller()
+    controller._unit_controller = SimpleNamespace(prepare_for_save=lambda: None)
+    controller.main_controller.undo_controller = None
+    controller.open_file(str(bundle))
+    controller.bundle_copy = controller.real_filename
+    controller.open_file(str(plain))
+    yield controller, bundle, plain
+    if controller.project is not None:
+        _close_bundle(controller.project.store)
+
+
+def test_open_file_plain_after_a_bundle_closes_the_bundle(plain_after_bundle):
+    controller, _bundle, plain = plain_after_bundle
+
+    assert controller.get_bundle_filename() is None
+    assert controller.get_store_filename() == str(plain)
+    assert controller.can_binary_export()
+    assert not os.path.exists(controller.bundle_copy)
+
+
+def test_save_file_plain_after_a_bundle_leaves_the_bundle_alone(plain_after_bundle, tmp_path):
+    controller, bundle, _plain = plain_after_bundle
+    saved = []
+    controller.store.save_file = lambda filename=None: saved.append(filename)
+    copy = tmp_path / 'copy.po'
+
+    controller.save_file(str(copy))
+
+    assert saved == [str(copy)]
+    assert not copy.exists()
+    with zipfile.ZipFile(bundle) as z:
+        assert z.read('trans/x.po') == _BUNDLE_PO
+
+
+def test_open_file_failed_bundle_leaves_the_open_file_alone(tmp_path):
+    plain = tmp_path / 'plain.po'
+    plain.write_bytes(_BUNDLE_PO)
+    empty = tmp_path / 'empty.zip'
+    _close_bundle(BundleProjectStore(str(empty)))
+    controller = _opening_controller()
+    controller.open_file(str(plain))
+
+    with pytest.raises(InvalidBundleError):
+        controller.open_file(str(empty))
+
+    assert controller.get_bundle_filename() is None
+    assert controller.store.filename == str(plain)
+    assert controller.can_binary_export()
+
+
+def test_revert_file_keeps_the_bundle_open(tmp_path):
+    bundle = tmp_path / 'b.zip'
+    _make_bundle(bundle)
+    controller = _opening_controller()
+    controller.open_file(str(bundle))
+    try:
+        working_copy = controller.real_filename
+
+        controller.revert_file()
+
+        assert controller.get_bundle_filename() == str(bundle)
+        assert controller.store.filename == working_copy
+        assert os.path.exists(working_copy)
+    finally:
+        _close_bundle(controller.project.store)
 
 
 def test_save_file_project_opens_the_real_file_in_binary_mode(tmp_path):

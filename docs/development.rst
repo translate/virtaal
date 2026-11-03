@@ -32,6 +32,12 @@ Flatpak bundles also needs its url and sha256 in
 ``devsupport/packaging/flatpak/virtaal-python-deps.yaml`` moved to the
 new version (PyPI's JSON API has both).
 
+Formatting
+==========
+
+Python code is formatted with ``ruff format`` (settings in
+``pyproject.toml``); the pre-commit hook runs it.
+
 Copyright headers
 ===================
 

@@ -19,8 +19,13 @@ import sys
 from pathlib import Path
 
 from PyInstaller.utils.win32.versioninfo import (
-    FixedFileInfo, StringFileInfo, StringStruct, StringTable, VarFileInfo,
-    VarStruct, VSVersionInfo,
+    FixedFileInfo,
+    StringFileInfo,
+    StringStruct,
+    StringTable,
+    VarFileInfo,
+    VarStruct,
+    VSVersionInfo,
 )
 
 ROOT = Path(os.getcwd())

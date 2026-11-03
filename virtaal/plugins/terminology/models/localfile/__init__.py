@@ -39,6 +39,7 @@ class TerminologyModel(BaseTerminologyModel):
         self.matcher = None
         self.internal_name = internal_name
         self.stores = []
+        self._loaded = {}
 
         self.load_config()
         self.load_files()
@@ -101,16 +102,22 @@ class TerminologyModel(BaseTerminologyModel):
             self.config['files'].append(self.config['extendfile'])
 
     def load_files(self):
+        """Load the configured files, reading only those not loaded yet."""
         if self.matcher in TerminologyPlaceable.matchers:
             TerminologyPlaceable.matchers.remove(self.matcher)
 
-        self.stores = []
+        loaded = {}
         for filename in self.config['files']:
             if not filename:
                 continue
-            try:
-                self.stores.append(factory.getobject(filename))
-            except Exception:
-                logging.exception('Skipping terminology file "%s"' % (filename))
+            if filename not in self._loaded:
+                try:
+                    self._loaded[filename] = factory.getobject(filename)
+                except Exception:
+                    logging.exception('Skipping terminology file "%s"' % (filename))
+                    continue
+            loaded[filename] = self._loaded[filename]
+        self._loaded = loaded
+        self.stores = list(loaded.values())
         self.matcher = terminologymatcher(self.stores)
         TerminologyPlaceable.matchers.append(self.matcher)

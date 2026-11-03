@@ -1,4 +1,4 @@
-# -*- mode: python ; coding: utf-8 -*-
+# -*- mode: python -*-
 # PyInstaller spec for the Linux AppImage. Run via build_appimage.sh.
 # The parts shared with the other specs are in
 # devsupport/packaging/pyinstaller_common.py.
@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "devsupport" / "packaging"))
 sys.path.insert(0, str(ROOT / "devsupport" / "packaging" / "linux"))
 import language_packs  # noqa: E402
 import pyinstaller_common as common  # noqa: E402
+
 from virtaal.support.libi18n import lite  # noqa: E402
 
 LANGUAGES = common.languages(ROOT)

@@ -81,7 +81,7 @@ def test_query_asks_the_tmclient_when_not_cached():
 
     (query_str, source_lang, target_lang, callback, params) = calls[0]
     assert (query_str, source_lang, target_lang) == ('hello', 'en', 'af')
-    assert callback == model._handle_matches
+    assert callback.func == model._handle_matches
     assert params == {}
 
 
@@ -93,6 +93,20 @@ def test_query_includes_the_checker_style_when_set():
     model.query(None, _unit('hello'))
 
     assert calls[0][4] == {'style': 'standard'}
+
+
+def test_a_reply_after_the_cache_is_cleared_is_not_cached():
+    # The project style or a language can change while a query is out.
+    calls = []
+    model = _model(checker='gnome')
+    model.tmclient = SimpleNamespace(translate_unit=lambda *a: calls.append(a))
+    model.query(None, _unit('hello'))
+    callback = calls[0][3]
+
+    model.cache = {}
+    callback(None, 'hello', [{'source': 'hello', 'target': 'Hallo'}])
+
+    assert model.cache == {}
 
 
 # _handle_matches()

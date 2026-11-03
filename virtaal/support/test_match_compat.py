@@ -127,9 +127,9 @@ def test_terminologymatcher_keeps_altered_forms_after_their_originals():
 @pytest.mark.parametrize(
     'module',
     [
-        'virtaal.plugins.terminology.models.autoterm',
+        # autoterm and pontoon get theirs from the shared base.
+        'virtaal.plugins.terminology.cachedtermmodel',
         'virtaal.plugins.terminology.models.localfile',
-        'virtaal.plugins.terminology.models.pontoon',
     ],
 )
 def test_terminology_models_use_the_sorted_terminologymatcher(module):

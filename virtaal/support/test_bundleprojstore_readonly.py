@@ -25,7 +25,8 @@ def read_only_bundle(tmp_path, monkeypatch):
     be written to (chmod alone doesn't stop root), and its bytes."""
     path = str(tmp_path / 'project.zip')
     bundle = bundleprojstore.BundleProjectStore(path)
-    bundle.append_file(io.BytesIO(PO), 'trans/af.po', ftype='trans')
+    appended, _fname = bundle.append_file(io.BytesIO(PO), 'trans/af.po', ftype='trans')
+    appended.close()
     bundle.save()
     bundle.close()
     real_access = os.access
@@ -84,7 +85,8 @@ def test_a_new_file_in_a_read_only_bundle_is_kept_for_save_as(read_only_bundle, 
     path, data = read_only_bundle
     store = bundleprojstore.BundleProjectStore(path)
     try:
-        store.append_file(io.BytesIO(b'new'), 'targets/af.txt', ftype='tgt')
+        appended, _fname = store.append_file(io.BytesIO(b'new'), 'targets/af.txt', ftype='tgt')
+        appended.close()
         copy = str(tmp_path / 'copy.zip')
         store.save(copy)
 

@@ -70,7 +70,8 @@ class TestBundleProjectStore:
 
             # Open the file and append it
             with open(test_file.name, "rb") as f:
-                bundle.append_sourcefile(f, "test.txt")
+                appended, _fname = bundle.append_sourcefile(f, "test.txt")
+                appended.close()
             bundle.save()
 
             # Verify the file is in the bundle
@@ -86,13 +87,15 @@ class TestBundleProjectStore:
             with tempfile.NamedTemporaryFile(mode="wb", suffix=".txt", delete=False) as test_file:
                 test_file.write(b"save as content")
             with open(test_file.name, "rb") as f:
-                bundle.append_sourcefile(f, "saveas.txt")
+                appended, _fname = bundle.append_sourcefile(f, "saveas.txt")
+                appended.close()
             bundle.save()
             copy_path = os.path.join(self.test_dir, "copy.zip")
 
             bundle.save(copy_path)
             with open(test_file.name, "rb") as f:
-                bundle.append_sourcefile(f, "after.txt")
+                appended, _fname = bundle.append_sourcefile(f, "after.txt")
+                appended.close()
             bundle.save()
 
             assert bundle.zip.filename == copy_path
@@ -110,7 +113,8 @@ class TestBundleProjectStore:
     def test_save_as_leaves_an_edit_out_of_the_opened_bundle(self) -> None:
         bundle = bundleprojstore.BundleProjectStore(self.bundle_file)
         try:
-            bundle.append_file(io.BytesIO(b"old"), "x.po", ftype="trans")
+            appended, _fname = bundle.append_file(io.BytesIO(b"old"), "x.po", ftype="trans")
+            appended.close()
             bundle.save()
             with open(self.bundle_file, "rb") as f:
                 original = f.read()
@@ -135,7 +139,8 @@ class TestBundleProjectStore:
             with tempfile.NamedTemporaryFile(mode="wb", suffix=".txt", delete=False) as test_file:
                 test_file.write(b"in place")
             with open(test_file.name, "rb") as f:
-                bundle.append_sourcefile(f, "inplace.txt")
+                appended, _fname = bundle.append_sourcefile(f, "inplace.txt")
+                appended.close()
             bundle.save()
 
             bundle.save(self.bundle_file)
@@ -166,7 +171,8 @@ class TestBundleProjectStore:
 
             # Add file to bundle
             with open(test_file.name, "rb") as f:
-                bundle.append_sourcefile(f, "crossdevice.txt")
+                appended, _fname = bundle.append_sourcefile(f, "crossdevice.txt")
+                appended.close()
 
             # The save operation creates a temporary zip file and then moves it
             # to replace the current zip file. This should work even if temp
@@ -199,7 +205,8 @@ class TestBundleProjectStore:
             with tempfile.NamedTemporaryFile(mode="wb", suffix=".txt", delete=False) as test_file1:
                 test_file1.write(b"initial content")
             with open(test_file1.name, "rb") as f:
-                bundle.append_sourcefile(f, "initial.txt")
+                appended, _fname = bundle.append_sourcefile(f, "initial.txt")
+                appended.close()
             bundle.save()
 
             # Close and cleanup temp files to avoid issues
@@ -236,7 +243,8 @@ class TestBundleProjectStore:
         with tempfile.NamedTemporaryFile(mode="wb", suffix=".txt", delete=False) as test_file:
             test_file.write(b"test load content")
         with open(test_file.name, "rb") as f:
-            initial_bundle.append_sourcefile(f, "load_test.txt")
+            appended, _fname = initial_bundle.append_sourcefile(f, "load_test.txt")
+            appended.close()
         initial_bundle.save()
         initial_bundle.close()
 
@@ -245,8 +253,8 @@ class TestBundleProjectStore:
         try:
             assert "sources/load_test.txt" in loaded_bundle.zip.namelist()
             # Verify we can read the file
-            file_obj = loaded_bundle.get_file("sources/load_test.txt")
-            content = file_obj.read()
+            with loaded_bundle.get_file("sources/load_test.txt") as file_obj:
+                content = file_obj.read()
             assert b"test load content" in content
         finally:
             loaded_bundle.close()
@@ -270,7 +278,8 @@ class TestBundleProjectStore:
                 ) as test_file:
                     test_file.write(f"content {i}".encode())
                 with open(test_file.name, "rb") as f:
-                    bundle.append_sourcefile(f, f"file{i}.txt")
+                    appended, _fname = bundle.append_sourcefile(f, f"file{i}.txt")
+                    appended.close()
                 os.unlink(test_file.name)
 
             bundle.save()

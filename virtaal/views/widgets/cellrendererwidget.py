@@ -97,7 +97,8 @@ class CellRendererWidget(Gtk.CellRenderer):
             editable = CellWidget(widget)
             editable.show_all()
             editable.grab_focus()
-            # TODO: focus the button
+            # The button needs no focus: Enter on a row runs its config
+            # directly (SelectView._on_key_press).
             return editable
 
     # METHODS #

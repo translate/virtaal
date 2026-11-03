@@ -5,6 +5,8 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+from types import SimpleNamespace
+
 from .basetmmodel import BaseTMModel, unescape_html_entities
 
 
@@ -26,3 +28,13 @@ def test_unescape_html_entities_keeps_what_isnt_an_entity():
 def test_tm_ini_is_private():
     # It holds machine translation API keys (#4749).
     assert BaseTMModel.CONFIG_PRIVATE
+
+
+def test_a_new_checker_drops_the_cached_matches():
+    # amaGama's matches depend on the project style sent with the query.
+    model = SimpleNamespace(checker='gnome', cache={'File': None}, set_checker=lambda checker: None)
+
+    BaseTMModel._set_checker(model, None, 'mozilla')
+
+    assert model.checker == 'mozilla'
+    assert model.cache == {}

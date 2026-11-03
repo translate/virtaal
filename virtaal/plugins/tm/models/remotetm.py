@@ -5,6 +5,8 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import functools
+
 from .basetmmodel import BaseTMModel
 
 
@@ -53,17 +55,21 @@ class TMModel(BaseTMModel):
             params = {}
             if self.checker:
                 params['style'] = self.checker
+            # A reply goes into the cache of its query, not one cleared since.
+            callback = functools.partial(self._handle_matches, cache=self.cache)
             self.tmclient.translate_unit(
-                query_str, self.source_lang, self.target_lang, self._handle_matches, params
+                query_str, self.source_lang, self.target_lang, callback, params
             )
 
-    def _handle_matches(self, widget, query_str, matches):
+    def _handle_matches(self, widget, query_str, matches, cache=None):
         """Handle the matches when returned from self.tmclient."""
+        if cache is None:
+            cache = self.cache
         # A reply of another shape than a list of matches is no matches (#4437).
         if not isinstance(matches, list):
             matches = []
         matches = [m for m in matches if isinstance(m, dict) and 'source' in m and 'target' in m]
-        self.cache[query_str] = matches or None  # None instead of empty list
+        cache[query_str] = matches or None  # None instead of empty list
         if matches:
             for match in matches:
                 match['tmsource'] = self.shortname

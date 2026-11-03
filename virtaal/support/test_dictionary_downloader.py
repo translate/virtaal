@@ -360,6 +360,7 @@ def test_start_with_known_files_skips_discovery(tmp_path):
 
 
 def test_default_target_dir_is_dictionary_write_dir(monkeypatch):
+    import virtaal.support.background_downloader as background_downloader
     import virtaal.support.dictionary_downloader as dictionary_downloader
 
     monkeypatch.setattr(dictionary_downloader, 'dictionary_write_dir', lambda: '/fake/dir')
@@ -374,7 +375,7 @@ def test_default_target_dir_is_dictionary_write_dir(monkeypatch):
 
     written = []
     monkeypatch.setattr(
-        dictionary_downloader, 'write_file_atomically', lambda path, data: written.append(path)
+        background_downloader, 'write_file_atomically', lambda path, data: written.append(path)
     )
     monkeypatch.setattr('os.makedirs', lambda *a, **k: None)
     aff_cb(None, b'aff content')

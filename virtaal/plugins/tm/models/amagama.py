@@ -21,6 +21,8 @@ class TMModel(remotetm.TMModel):
     default_config = {
         "url": "https://amagama-live.translatehouse.org/api/v1/",
     }
+    # A fixed service: nothing to set.
+    settings = ()
 
     # INITIALIZERS #
     def __init__(self, internal_name, controller):

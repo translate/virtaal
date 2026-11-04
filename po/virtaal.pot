@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.0.1\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-12-12 01:24+0000\n"
+"POT-Creation-Date: 2026-12-12 01:25+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1623,6 +1623,15 @@ msgstr ""
 #. l10n: Try to keep this as short as possible.
 #: virtaal/plugins/tm/models/remotetm.py
 msgid "Remote TM"
+msgstr ""
+
+#. l10n: The name or IP address of the translation memory server
+#: virtaal/plugins/tm/models/remotetm.py
+msgid "_Host:"
+msgstr ""
+
+#: virtaal/plugins/tm/models/remotetm.py
+msgid "_Port:"
 msgstr ""
 
 #: virtaal/plugins/tm/tmview.py

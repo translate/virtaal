@@ -12,6 +12,9 @@ from gi.repository import GObject
 
 from virtaal.plugins.tm.models.remotetm import TMModel, unit2dict
 
+# The settings dialogs a test makes are destroyed when it ends.
+pytestmark = pytest.mark.usefixtures('destroy_new_windows')
+
 
 def _model(source_lang='en', target_lang='af', checker=None, cache=None):
     model = TMModel.__new__(TMModel)
@@ -205,3 +208,152 @@ def test_handle_matches_treats_a_reply_of_another_shape_as_no_matches(reply):
 
     assert model.cache['hello'] is None
     assert emitted == []
+
+
+# Setting the server from Configure… (#1647).
+
+
+def _configured_model(monkeypatch, tmp_path):
+    from virtaal.plugins.tm._testhelpers import fake_controller
+    from virtaal.support import tmclient
+
+    monkeypatch.setattr('virtaal.common.pan_app.get_config_dir', lambda: str(tmp_path))
+    monkeypatch.setattr(tmclient.TMClient, 'set_virtaal_useragent', lambda self: None)
+    return TMModel('remotetm', fake_controller())
+
+
+def test_the_server_can_be_configured(monkeypatch, tmp_path):
+    model = _configured_model(monkeypatch, tmp_path)
+
+    assert model.configure_func == model.configure
+    assert [field.key for field in model.settings] == ['host', 'port', 'token']
+    assert model.tmclient.base_url == 'http://localhost:55555/tmserver'
+
+
+def test_a_new_server_is_used_at_once(monkeypatch, tmp_path):
+    model = _configured_model(monkeypatch, tmp_path)
+    model.cache = {'hello': [{'source': 'hello', 'target': 'Hallo'}]}
+
+    model.update_settings({'host': 'tm.example.org', 'port': '8080'})
+
+    assert model.tmclient.base_url == 'http://tm.example.org:8080/tmserver'
+    assert model.cache == {}
+    ini = (tmp_path / 'tm.ini').read_text()
+    assert 'host = tm.example.org' in ini and 'port = 8080' in ini
+
+
+def test_a_reply_from_the_previous_server_is_dropped(monkeypatch, tmp_path):
+    model = _configured_model(monkeypatch, tmp_path)
+    calls = []
+    model.tmclient = SimpleNamespace(translate_unit=lambda *a: calls.append(a))
+    emitted = []
+    model.connect('match-found', lambda m, q, r: emitted.append((q, r)))
+    model.query(None, _unit('hello'))
+
+    model.update_settings({'host': 'tm.example.org', 'port': '8080'})
+    calls[0][3](None, 'hello', [{'source': 'hello', 'target': 'Hallo'}])
+
+    assert emitted == [] and model.cache == {}
+
+
+def test_the_token_is_hidden_with_its_own_show_label():
+    from virtaal.views.widgets.settingsdialog import SECRET, SettingsDialog, valid
+
+    token = TMModel.settings[2]
+    assert (token.kind, token.label, token.show) == (SECRET, '_Token:', '_Show token')
+    # Servers started without one take requests without it.
+    assert valid(token, '')
+    dialog = SettingsDialog(None, 'Remote Server', TMModel.settings, TMModel.default_config)
+    assert not dialog.entries['token'].get_visibility()
+    assert dialog.btn_ok.get_sensitive()
+
+
+def _configure(model, monkeypatch, **texts):
+    """Configure… with texts typed into its entries, then OK."""
+    from virtaal.views.widgets.settingsdialog import SettingsDialog
+
+    def run(dialog):
+        for key, text in texts.items():
+            dialog.entries[key].set_text(text)
+        values = dialog.get_values()
+        dialog.dialog.destroy()
+        return values
+
+    monkeypatch.setattr(SettingsDialog, 'run', run)
+    model.configure(None)
+
+
+def test_a_new_token_is_used_at_once(monkeypatch, tmp_path):
+    from virtaal.support.tmauth import TOKEN_HEADER
+
+    model = _configured_model(monkeypatch, tmp_path)
+    assert model.tmclient.headers is None
+    old_client = model.tmclient
+    model.cache = {'hello': [{'source': 'hello', 'target': 'Hallo'}]}
+
+    _configure(model, monkeypatch, token='abc123')
+
+    assert model.tmclient is not old_client
+    assert model.tmclient.headers == ['%s: abc123' % TOKEN_HEADER]
+    assert model.cache == {}
+    assert 'token = abc123' in (tmp_path / 'tm.ini').read_text()
+
+
+def test_an_empty_token_sends_none(monkeypatch, tmp_path):
+    model = _configured_model(monkeypatch, tmp_path)
+    _configure(model, monkeypatch, token='abc123')
+
+    _configure(model, monkeypatch, token='')
+
+    assert model.tmclient.headers is None
+    assert 'token = \n' in (tmp_path / 'tm.ini').read_text()
+
+
+def test_a_reply_sent_with_the_previous_token_is_dropped(monkeypatch, tmp_path):
+    model = _configured_model(monkeypatch, tmp_path)
+    calls = []
+    model.tmclient = SimpleNamespace(translate_unit=lambda *a: calls.append(a))
+    emitted = []
+    model.connect('match-found', lambda m, q, r: emitted.append((q, r)))
+    model.query(None, _unit('hello'))
+
+    _configure(model, monkeypatch, token='abc123')
+    calls[0][3](None, 'hello', [{'source': 'hello', 'target': 'Hallo'}])
+
+    assert emitted == [] and model.cache == {}
+
+
+def test_the_same_server_again_changes_nothing(monkeypatch, tmp_path):
+    model = _configured_model(monkeypatch, tmp_path)
+    client = model.tmclient
+
+    model.update_settings({'host': 'localhost', 'port': '55555'})
+
+    assert model.tmclient is client
+    assert not (tmp_path / 'tm.ini').exists()
+
+
+@pytest.mark.parametrize('name', ['localtm', 'amagama'])
+def test_a_subclass_with_its_own_server_is_not_configurable(name):
+    import importlib
+
+    model = importlib.import_module('virtaal.plugins.tm.models.' + name)
+
+    assert model.TMModel.settings == ()
+
+
+@pytest.mark.parametrize(
+    ('host', 'url'),
+    [
+        ('localhost', 'http://localhost:55555/tmserver'),
+        ('::1', 'http://[::1]:55555/tmserver'),
+        ('[::1]', 'http://[::1]:55555/tmserver'),
+        ('fe80::1', 'http://[fe80::1]:55555/tmserver'),
+    ],
+)
+def test_an_ipv6_host_is_bracketed_in_the_url(monkeypatch, tmp_path, host, url):
+    model = _configured_model(monkeypatch, tmp_path)
+
+    model.update_settings({'host': host, 'port': '55555'})
+
+    assert model.tmclient.base_url == url

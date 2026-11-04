@@ -1625,6 +1625,25 @@ msgstr ""
 msgid "Remote TM"
 msgstr ""
 
+#. l10n: The name or IP address of the translation memory server
+#: virtaal/plugins/tm/models/remotetm.py
+msgid "_Host:"
+msgstr ""
+
+#: virtaal/plugins/tm/models/remotetm.py
+msgid "_Port:"
+msgstr ""
+
+#. l10n: What the translation memory server prints when it starts
+#: virtaal/plugins/tm/models/remotetm.py
+msgid "_Token:"
+msgstr ""
+
+#. l10n: Shows the token's characters instead of dots
+#: virtaal/plugins/tm/models/remotetm.py
+msgid "_Show token"
+msgstr ""
+
 #: virtaal/plugins/tm/tmview.py
 msgid "Translation _Suggestions"
 msgstr ""

@@ -6,7 +6,7 @@
 # the AUTHORS.md file for copyright and authorship information.
 
 """A dialog editing a backend's few text settings, such as an API key
-or a server's host and port (#1519, #1647)."""
+or a server's host, port and token (#1519, #1647)."""
 
 from collections import namedtuple
 
@@ -14,22 +14,35 @@ from gi.repository import GLib, Gtk
 
 TEXT, SECRET, PORT = 'text', 'secret', 'port'
 
-Field = namedtuple('Field', 'key label kind required', defaults=(TEXT, False))
+Field = namedtuple('Field', 'key label kind required show', defaults=(TEXT, False, None))
 """One setting: its config key, its label (with a mnemonic), its kind
-and whether it may be empty. A PORT is always required."""
+and whether it may be empty. A PORT is always required. A SECRET's show
+labels the check box that shows it."""
 
 
 def api_key_field():
     """The API key setting machine translation services share: empty
     turns the service off."""
-    # l10n: The key a machine translation service gives each user
-    return Field('api_key', _('API _key:'), SECRET)
+    return Field(
+        'api_key',
+        # l10n: The key a machine translation service gives each user
+        _('API _key:'),
+        SECRET,
+        # l10n: Shows the API key's characters instead of dots
+        show=_('_Show key'),
+    )
 
 
 def valid(field, text):
     """Whether text (stripped) is a usable value for field."""
     if field.kind == PORT:
-        return text.isascii() and text.isdigit() and len(text) <= 5 and 1 <= int(text) <= 65535
+        return (
+            text.isascii()
+            and text.isdigit()
+            and not text.startswith('0')
+            and len(text) <= 5
+            and int(text) <= 65535
+        )
     return bool(text) or not field.required
 
 
@@ -65,11 +78,10 @@ class SettingsDialog:
             self.entries[field.key] = entry
             row += 1
             if field.kind == SECRET:
-                # Hidden from onlookers; shown to check a pasted key.
+                # Hidden from onlookers; shown to check a pasted value.
                 entry.set_visibility(False)
                 entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
-                # l10n: Shows the API key's characters instead of dots
-                show = Gtk.CheckButton.new_with_mnemonic(_('_Show key'))
+                show = Gtk.CheckButton.new_with_mnemonic(field.show)
                 show.connect('toggled', lambda btn, e=entry: e.set_visibility(btn.get_active()))
                 grid.attach(show, 1, row, 1, 1)
                 row += 1

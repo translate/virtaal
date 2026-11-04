@@ -334,7 +334,7 @@ def test_virtaals_client_adds_a_store_and_looks_up_a_unit(tmp_path, monkeypatch)
     _, port = _start_server(tmp_path / 'tm.db')
     client = TMClient('http://localhost:%d' % port, TOKEN)
     requests = []
-    monkeypatch.setattr(client, 'add', requests.append)
+    monkeypatch.setattr(client, 'add', lambda request: requests.append(request) or True)
     found = []
 
     def perform():

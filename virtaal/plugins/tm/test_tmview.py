@@ -8,7 +8,7 @@
 from types import SimpleNamespace
 
 import pytest
-from gi.repository import Gdk, GObject, Gtk
+from gi.repository import Gdk, GLib, GObject, Gtk
 
 from virtaal.common import GObjectWrapper
 from virtaal.plugins.tm.tmview import TMView
@@ -36,6 +36,7 @@ def _tmview(liststore=None, isvisible=False, active=True, may_show=True, target=
     view._should_show_tmwindow = False
     view._mainwindow_geometry = None
     view._move_settle_id = None
+    view._match_menu = Gtk.Menu()
     view._editor = None
     view._editor_allocation = None
     if liststore is None:
@@ -367,6 +368,19 @@ def test_active_notify_mainwindow_hides_a_visible_window_when_deactivated():
     assert view._should_show_tmwindow is True
 
 
+def test_active_notify_mainwindow_keeps_the_window_under_a_matchs_menu():
+    # #2014: the menu's grab deactivates the main window.
+    view = _view_for_grab_notify(isvisible=True)
+    hidden = []
+    view.hide = lambda: hidden.append('hidden')
+    view._match_menu = SimpleNamespace(get_visible=lambda: True)
+
+    view._on_active_notify_mainwindow(SimpleNamespace(props=SimpleNamespace(is_active=False)), None)
+
+    assert hidden == []
+    assert view._may_show_tmwindow is True
+
+
 def test_active_notify_mainwindow_reshows_a_pending_window_when_activated():
     view = _view_for_grab_notify(should_show=True, isvisible=False)
     shown = []
@@ -652,11 +666,19 @@ def test_destroy_disconnects_signals_and_removes_the_suggestions_menu_item():
     view.menu = SimpleNamespace(remove=removed.append)
     view.mnu_suggestions = object()
     view.mnu_summon = object()
+    gesture = Gtk.GestureMultiPress.new(Gtk.Window())
+    gesture.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+    view._mainwindow_press = gesture
+    destroyed = []
+    view._match_menu = SimpleNamespace(destroy=lambda: destroyed.append(True))
 
     view.destroy()
 
     assert disconnected == [True]
     assert removed == [view.mnu_suggestions, view.mnu_summon]
+    assert destroyed == [True]
+    assert gesture.get_propagation_phase() == Gtk.PropagationPhase.NONE
+    assert view._mainwindow_press is None
 
 
 def test_select_backends_delegates_to_the_backend_selector(monkeypatch):
@@ -900,7 +922,8 @@ class _FakeSignalSource(GObjectWrapper):
     }
 
 
-def test_init_wires_key_bindings_menu_and_store_signals():
+def _real_tmview(**controller_attrs):
+    controller_attrs.setdefault('update_suggestions', lambda: None)
     main_window = Gtk.Window()
     store_controller = _FakeSignalSource()
     store_controller.view = SimpleNamespace(parent_widget=Gtk.ScrolledWindow())
@@ -915,17 +938,37 @@ def test_init_wires_key_bindings_menu_and_store_signals():
                 add_accel_group=added_accel_groups.append,
             ),
             store_controller=store_controller,
-        )
+        ),
+        **controller_attrs,
     )
+    return TMView(controller, max_matches=5), main_window, added_accel_groups
 
-    view = TMView(controller, max_matches=5)
+
+@pytest.fixture
+def real_tmview():
+    """_real_tmview(), with each view and its windows destroyed after the test."""
+    made = []
+
+    def make(**controller_attrs):
+        made.append(_real_tmview(**controller_attrs))
+        return made[-1]
+
+    yield make
+    for view, main_window, _added in made:
+        view.destroy()
+        view.tmwindow.destroy()
+        main_window.destroy()
+
+
+def test_init_wires_key_bindings_menu_and_store_signals(real_tmview):
+    view, main_window, added_accel_groups = real_tmview()
 
     assert view.max_matches == 5
     assert view.isvisible is False
     assert view._may_show_tmwindow == main_window.props.is_active
     assert added_accel_groups == [view.accel_group]
     assert view.mnu_suggestions.get_active() is True
-    assert len(view._signal_tracker._ids) == 7
+    assert len(view._signal_tracker._ids) == 10
 
 
 # suspend() / resume(): kept hidden while the target's completion list is open
@@ -1036,3 +1079,308 @@ def test_show_follows_the_unit_editor_once():
     view._follow_editor()
 
     assert view._signal_tracker.connected == [(editor, 'size-allocate')]
+
+
+# #2014: a suggestion row's context menu - Copy, Insert at Cursor
+
+
+def _button_press(button, x_root=110.0, y_root=210.0):
+    window = Gtk.Window()
+    window.realize()
+    event = Gdk.Event.new(Gdk.EventType.BUTTON_PRESS)
+    event.button.window = window.get_window()
+    event.button.button = button
+    event.button.x = event.button.y = 5.0
+    event.button.x_root, event.button.y_root = x_root, y_root
+    return event
+
+
+def _screen_area(x, y, width, height):
+    """A stand-in GdkWindow at (x, y) on the screen."""
+    return SimpleNamespace(
+        get_origin=lambda: (True, x, y), get_width=lambda: width, get_height=lambda: height
+    )
+
+
+def _menu_view(monkeypatch, real_tmview, inserted=None):
+    view, _main_window, _groups = real_tmview(
+        insert_match=(inserted if inserted is not None else []).append
+    )
+    for target in ('first', 'second'):
+        view.tmwindow.liststore.append([{'source': 's', 'target': target}, ''])
+    treeview = view.tmwindow.treeview
+    # Rows have no area until the window is shown: hit the second one.
+    second = Gtk.TreePath.new_from_indices([1])
+    monkeypatch.setattr(treeview, 'get_path_at_pos', lambda x, y: (second, None, 0, 0))
+    # The suggestions are on screen at (100, 200), 300x80.
+    monkeypatch.setattr(view.tmwindow, 'get_mapped', lambda: True)
+    monkeypatch.setattr(treeview, 'get_bin_window', lambda: _screen_area(100, 200, 300, 80))
+    popups = []
+    monkeypatch.setattr(view._match_menu, 'popup_at_pointer', popups.append)
+    return view, popups
+
+
+def _menu_items(view):
+    return {item.get_label(): item for item in view._match_menu.get_children()}
+
+
+def test_the_match_menu_has_copy_and_insert_with_mnemonics(real_tmview):
+    view = real_tmview()[0]
+    items = view._match_menu.get_children()
+
+    assert [item.get_label() for item in items] == [
+        GLib.dgettext('gtk30', '_Copy'),
+        '_Insert at Cursor',
+    ]
+    assert all(item.get_use_underline() for item in items)
+
+
+def test_right_clicking_a_row_opens_the_menu_for_that_match(monkeypatch, real_tmview):
+    view, popups = _menu_view(monkeypatch, real_tmview)
+    event = _button_press(3)
+
+    handled = view.tmwindow.treeview.emit('button-press-event', event)
+
+    assert handled is True
+    assert len(popups) == 1
+    assert view._menu_match['target'] == 'second'
+    model, itr = view.tmwindow.treeview.get_selection().get_selected()
+    assert model.get_value(itr, 0)['target'] == 'second'
+
+
+def test_left_clicking_a_row_leaves_it_to_the_treeview(monkeypatch, real_tmview):
+    view, popups = _menu_view(monkeypatch, real_tmview)
+
+    view._on_treeview_button_press(view.tmwindow.treeview, _button_press(1))
+
+    assert popups == []
+    assert view._menu_match is None
+
+
+def test_copy_puts_the_matchs_text_on_the_clipboard(monkeypatch, real_tmview):
+    view, _popups = _menu_view(monkeypatch, real_tmview)
+    copied = []
+    clipboard = SimpleNamespace(set_text=lambda text, length: copied.append(text))
+    monkeypatch.setattr(Gtk.Clipboard, 'get', lambda selection: clipboard)
+    view._on_treeview_button_press(view.tmwindow.treeview, _button_press(3))
+
+    _menu_items(view)[GLib.dgettext('gtk30', '_Copy')].activate()
+
+    assert copied == ['second']
+
+
+def test_insert_at_cursor_inserts_the_match(monkeypatch, real_tmview):
+    inserted = []
+    view, _popups = _menu_view(monkeypatch, real_tmview, inserted)
+    view._on_treeview_button_press(view.tmwindow.treeview, _button_press(3))
+
+    _menu_items(view)['_Insert at Cursor'].activate()
+
+    assert [match['target'] for match in inserted] == ['second']
+
+
+def test_a_right_click_on_the_rows_own_window_uses_its_position_there(monkeypatch, real_tmview):
+    view, popups = _menu_view(monkeypatch, real_tmview)
+    treeview = view.tmwindow.treeview
+    treeview.realize()
+    bin_window = Gtk.TreeView.get_bin_window(treeview)
+    monkeypatch.setattr(treeview, 'get_bin_window', lambda: bin_window)
+    looked_up = []
+    second = Gtk.TreePath.new_from_indices([1])
+    monkeypatch.setattr(
+        treeview, 'get_path_at_pos', lambda x, y: looked_up.append((x, y)) or (second, None, 0, 0)
+    )
+    event = _button_press(3, x_root=900.0)
+    event.button.window = bin_window
+    event.button.x, event.button.y = 7.0, 9.0
+
+    view._on_treeview_button_press(treeview, event)
+
+    assert looked_up == [(7, 9)]
+    assert len(popups) == 1
+
+
+def _open_menu_on_first_row(view):
+    view._menu_match = view.tmwindow.liststore[0][0]
+    view.tmwindow.treeview.get_selection().select_path(Gtk.TreePath.new_from_indices([0]))
+
+
+def test_right_clicking_another_row_while_the_menu_is_open_opens_it_there(monkeypatch, real_tmview):
+    # The open menu's grab took that click: it only closed the menu.
+    view, popups = _menu_view(monkeypatch, real_tmview)
+    _open_menu_on_first_row(view)
+
+    handled = view._match_menu.emit('button-press-event', _button_press(3))
+    _process_events()
+
+    assert handled is False  # the menu still closes itself first
+    assert len(popups) == 1
+    assert view._menu_match['target'] == 'second'
+    model, itr = view.tmwindow.treeview.get_selection().get_selected()
+    assert model.get_value(itr, 0)['target'] == 'second'
+
+
+@pytest.mark.parametrize(
+    'button, x_root',
+    [(1, 110.0), (3, 500.0)],
+    ids=['left-click on a row', 'right-click off the suggestions'],
+)
+def test_other_clicks_while_the_menu_is_open_just_close_it(
+    monkeypatch, button, x_root, real_tmview
+):
+    view, popups = _menu_view(monkeypatch, real_tmview)
+    _open_menu_on_first_row(view)
+
+    handled = view._match_menu.emit('button-press-event', _button_press(button, x_root=x_root))
+    _process_events()
+
+    assert handled is False
+    assert popups == []
+    assert view._menu_match['target'] == 'first'
+
+
+def test_a_right_click_on_the_menu_itself_is_left_to_the_menu(monkeypatch, real_tmview):
+    view, popups = _menu_view(monkeypatch, real_tmview)
+    _open_menu_on_first_row(view)
+    # The menu opened over the suggestions, under the pointer.
+    menu_toplevel = SimpleNamespace(get_window=lambda: _screen_area(105, 205, 100, 50))
+    monkeypatch.setattr(view._match_menu, 'get_toplevel', lambda: menu_toplevel)
+
+    view._match_menu.emit('button-press-event', _button_press(3))
+    _process_events()
+
+    assert popups == []
+
+
+@pytest.mark.parametrize(
+    'drop',
+    [
+        lambda view: view.display_matches([{'source': 's', 'target': 'new'}]),
+        lambda view: view.clear(),
+        lambda view: view.hide(),
+    ],
+    ids=['new suggestions', 'suggestions cleared', 'suggestions hidden'],
+)
+def test_the_menu_closes_when_its_suggestion_goes(monkeypatch, real_tmview, drop):
+    # A reply, or a move to another unit, can come while the menu is open.
+    inserted, copied = [], []
+    view, _popups = _menu_view(monkeypatch, real_tmview, inserted)
+    monkeypatch.setattr(view, 'update_geometry', lambda: None)
+    clipboard = SimpleNamespace(set_text=lambda text, length: copied.append(text))
+    monkeypatch.setattr(Gtk.Clipboard, 'get', lambda selection: clipboard)
+    view._on_treeview_button_press(view.tmwindow.treeview, _button_press(3))
+    monkeypatch.setattr(view._match_menu, 'get_visible', lambda: True)
+    closed = []
+    monkeypatch.setattr(view._match_menu, 'popdown', lambda: closed.append(True))
+
+    drop(view)
+    items = _menu_items(view)
+    items['_Insert at Cursor'].activate()
+    items[GLib.dgettext('gtk30', '_Copy')].activate()
+
+    assert closed == [True]
+    assert inserted == []
+    assert copied == []
+
+
+def test_a_menu_reopened_after_new_suggestions_is_for_the_row_under_the_click(
+    monkeypatch, real_tmview
+):
+    view, popups = _menu_view(monkeypatch, real_tmview)
+    monkeypatch.setattr(view, 'update_geometry', lambda: None)
+    _open_menu_on_first_row(view)
+    view._match_menu.emit('button-press-event', _button_press(3))
+    # One new suggestion, in the first row, under the click.
+    first = Gtk.TreePath.new_from_indices([0])
+    monkeypatch.setattr(view.tmwindow.treeview, 'get_path_at_pos', lambda x, y: (first, None, 0, 0))
+
+    view.display_matches([{'source': 's', 'target': 'new'}])
+    _process_events()
+
+    assert len(popups) == 1
+    assert view._menu_match['target'] == 'new'
+
+
+def test_a_menu_reopened_after_the_suggestions_went_stays_closed(monkeypatch, real_tmview):
+    view, popups = _menu_view(monkeypatch, real_tmview)
+    _open_menu_on_first_row(view)
+    view._match_menu.emit('button-press-event', _button_press(3))
+
+    view.clear()
+    _process_events()
+
+    assert popups == []
+    assert view._menu_match is None
+
+
+def test_suspending_with_the_menu_open_keeps_the_suggestions_hidden(monkeypatch, real_tmview):
+    # Closing the menu ends its grab, which reads as the focus coming back.
+    view, _popups = _menu_view(monkeypatch, real_tmview)
+    view.isvisible, view._may_show_tmwindow = True, True
+    view._on_treeview_button_press(view.tmwindow.treeview, _button_press(3))
+    shown = [True]
+    monkeypatch.setattr(view._match_menu, 'get_visible', lambda: shown[0])
+
+    def popdown():
+        shown[0] = False
+        view._on_grab_notify_mainwindow(None, True)
+
+    monkeypatch.setattr(view._match_menu, 'popdown', popdown)
+
+    view.suspend()
+
+    assert view.isvisible is False
+    assert view._may_show_tmwindow is False
+
+
+class _FakeGesture:
+    def __init__(self, event):
+        self.event = event
+        self.states = []
+
+    def get_current_sequence(self):
+        return None
+
+    def get_last_event(self, sequence):
+        return self.event
+
+    def set_state(self, state):
+        self.states.append(state)
+
+
+def test_a_right_click_on_the_suggestions_reported_on_the_main_window_opens_the_menu(
+    monkeypatch,
+    real_tmview,
+):
+    # macOS: after a click in the target, the first right-click on the
+    # suggestions reached the main window under them.
+    view, popups = _menu_view(monkeypatch, real_tmview)
+    gesture = _FakeGesture(_button_press(3))
+
+    view._on_mainwindow_pressed(gesture, 1, 5.0, 5.0)
+
+    assert gesture.states == [Gtk.EventSequenceState.CLAIMED]
+    assert len(popups) == 1
+    assert view._menu_match['target'] == 'second'
+
+
+@pytest.mark.parametrize(
+    'button, x_root', [(1, 110.0), (3, 500.0)], ids=['left-click', 'right-click elsewhere']
+)
+def test_other_clicks_on_the_main_window_are_left_alone(monkeypatch, button, x_root, real_tmview):
+    view, popups = _menu_view(monkeypatch, real_tmview)
+    gesture = _FakeGesture(_button_press(button, x_root=x_root))
+
+    view._on_mainwindow_pressed(gesture, 1, 5.0, 5.0)
+
+    assert gesture.states == []
+    assert popups == []
+
+
+def test_the_main_window_sees_presses_before_its_widgets(monkeypatch, real_tmview):
+    view, _popups = _menu_view(monkeypatch, real_tmview)
+    gesture = view._mainwindow_press
+
+    assert gesture.get_widget() is view.controller.main_controller.view.main_window
+    assert gesture.get_propagation_phase() == Gtk.PropagationPhase.CAPTURE
+    assert gesture.get_button() == 0

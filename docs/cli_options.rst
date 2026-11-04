@@ -47,6 +47,12 @@ from the command line::
    - ``en`` - Virtaal's own untranslated source strings.
    - ``system`` - the OS's own default locale, ignoring the saved
      Preferences setting.
+   - a colon-separated list, as in the ``LANGUAGE`` environment variable
+     (e.g. ``zu:af``) - Virtaal uses the first language it has a translation
+     for, and takes strings missing from it from the ones after it. ``en``
+     ends the list; ``system`` and anything that isn't a language code are
+     skipped with a warning. If none has a translation, and the list doesn't
+     end in ``en``, Virtaal stops as it does for an unknown language.
 
 Developer options
 =================

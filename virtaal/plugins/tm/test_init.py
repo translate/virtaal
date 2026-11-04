@@ -52,6 +52,7 @@ def test_init_plugin_parses_the_default_config(monkeypatch):
         'apertium',
         'google_translate',
         'moses',
+        'deepl',
     ]
     assert captured['config']['max_matches'] == 5
     assert captured['config']['min_quality'] == 70
@@ -68,6 +69,7 @@ def test_init_plugin_disables_amagama_under_ci(monkeypatch):
         'apertium',
         'google_translate',
         'moses',
+        'deepl',
         'amagama',
     ]
 
@@ -78,7 +80,7 @@ def test_init_plugin_config_overrides_the_ci_default(monkeypatch, isolated_confi
 
     _plugin, captured = _init(monkeypatch)
 
-    assert captured['config']['disabled_models'] == ['apertium']
+    assert captured['config']['disabled_models'] == ['apertium', 'deepl']
 
 
 def test_init_plugin_loads_and_coerces_an_overridden_config(monkeypatch, isolated_config_dir):
@@ -89,7 +91,7 @@ def test_init_plugin_loads_and_coerces_an_overridden_config(monkeypatch, isolate
     _plugin, captured = _init(monkeypatch)
 
     assert captured['config']['max_matches'] == 3
-    assert captured['config']['disabled_models'] == ['apertium']
+    assert captured['config']['disabled_models'] == ['apertium', 'deepl']
     assert captured['config']['min_quality'] == 70  # not overridden - falls back to the default
 
 
@@ -102,3 +104,36 @@ def test_destroy_saves_config_and_delegates_to_the_controller(monkeypatch):
     plugin.destroy()
 
     assert saved == [True, 'controller']
+
+
+def test_init_plugin_keeps_deepl_off_in_a_profile_saved_before_it(monkeypatch, isolated_config_dir):
+    # A profile from before DeepL existed.
+    (isolated_config_dir / Plugin.CONFIG_FILENAME).write_text(
+        '[tm]\ndisabled_models = _dummytm,remotetm,apertium,google_translate,moses\n'
+    )
+
+    _plugin, captured = _init(monkeypatch)
+
+    assert captured['config']['disabled_models'][-1] == 'deepl'
+    assert 'amagama' not in captured['config']['disabled_models']
+    assert captured['config']['known_models'] == ['deepl']
+
+
+def test_init_plugin_keeps_deepl_on_once_the_user_turned_it_on(monkeypatch, isolated_config_dir):
+    (isolated_config_dir / Plugin.CONFIG_FILENAME).write_text(
+        '[tm]\ndisabled_models = moses\nknown_models = deepl\n'
+    )
+
+    _plugin, captured = _init(monkeypatch)
+
+    assert captured['config']['disabled_models'] == ['moses']
+
+
+def test_saved_config_remembers_deepl_was_offered(monkeypatch, isolated_config_dir):
+    plugin, captured = _init(monkeypatch)
+    captured['config']['disabled_models'].remove('deepl')
+    plugin.save_config()
+
+    _plugin, captured = _init(monkeypatch)
+
+    assert 'deepl' not in captured['config']['disabled_models']

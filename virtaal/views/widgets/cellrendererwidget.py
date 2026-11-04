@@ -39,6 +39,7 @@ class CellRendererWidget(Gtk.CellRenderer):
         self.strfunc = strfunc
         self.widget = None
         self.widget_func = widget_func or (lambda item: None)
+        self._editable = None
         self.props.mode = Gtk.CellRendererMode.EDITABLE
 
     # INTERFACE METHODS #
@@ -93,13 +94,23 @@ class CellRendererWidget(Gtk.CellRenderer):
         itr = model.get_iter(path)
         item = treeview.get_item(itr)
         widget = self.widget_func(item)
-        if widget and "config" in item:
+        # Live, so its Configure… button or link can be clicked.
+        if widget and ("config" in item or "link" in item):
             editable = CellWidget(widget)
+            # PyGObject warns and leaks a returned editable that nothing in
+            # Python holds, so hold it until the view removes it.
+            self._editable = editable
+            editable.connect('parent-set', self._on_editable_parent_set)
             editable.show_all()
             editable.grab_focus()
             # The button needs no focus: Enter on a row runs its config
             # directly (SelectView._on_key_press).
             return editable
+
+    def _on_editable_parent_set(self, editable, old_parent):
+        # Removal from the view is the one step every way of ending editing shares.
+        if editable.get_parent() is None and self._editable is editable:
+            self._editable = None
 
     # METHODS #
     def create_pango_layout(self, string, widget, width):

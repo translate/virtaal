@@ -27,7 +27,8 @@ _SERVER = (Field('host', '_Host:', required=True), Field('port', '_Port:', PORT)
 @pytest.mark.parametrize(
     'text, ok',
     [('1', True), ('65535', True), ('0', False), ('65536', False), ('', False), ('8o', False)]
-    + [('-1', False), ('٣', False), ('9' * 5000, False)],
+    + [('-1', False), ('٣', False), ('9' * 5000, False)]
+    + [('01', False), ('080', False), ('00080', False), ('8080', True)],
 )
 def test_a_port_is_a_number_from_1_to_65535(text, ok):
     assert valid(Field('port', '', PORT), text) is ok
@@ -56,15 +57,33 @@ def test_values_are_stripped():
     assert dialog.get_values() == {'host': 'tm.example.org', 'port': '8080'}
 
 
+def _show_button(dialog, key):
+    grid = dialog.entries[key].get_parent()
+    row = grid.child_get_property(dialog.entries[key], 'top-attach')
+    return grid.get_child_at(1, row + 1)
+
+
 def test_a_secret_is_hidden_until_shown():
     dialog = SettingsDialog(None, 'Google', (api_key_field(),), {'api_key': 'k'})
     entry = dialog.entries['api_key']
-    show = next(w for w in entry.get_parent().get_children() if isinstance(w, Gtk.CheckButton))
+    show = _show_button(dialog, 'api_key')
     assert api_key_field().kind == SECRET
+    assert isinstance(show, Gtk.CheckButton)
 
     assert not entry.get_visibility()
     show.set_active(True)
     assert entry.get_visibility()
+
+
+def test_each_secret_has_its_own_show_label():
+    fields = (api_key_field(), Field('token', '_Token:', SECRET, show='_Show token'))
+    dialog = SettingsDialog(None, 'Server', fields, {})
+
+    assert _show_button(dialog, 'api_key').get_label() == '_Show key'
+    assert _show_button(dialog, 'token').get_label() == '_Show token'
+    _show_button(dialog, 'token').set_active(True)
+    assert dialog.entries['token'].get_visibility()
+    assert not dialog.entries['api_key'].get_visibility()
 
 
 @pytest.mark.parametrize(

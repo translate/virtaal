@@ -118,6 +118,10 @@ class TMModel(BaseTMModel):
 
     url = "https://www.apertium.org/apy"
 
+    # A volunteer-run server: at most one ahead, and only if turned on.
+    PREFETCH_MAX = 1
+    default_config = {'prefetch': 0}
+
     # A start list from a copy waits for the first query to fetch the
     # live one; then the live one is in flight until it answers.
     _refresh_due = False
@@ -150,7 +154,7 @@ class TMModel(BaseTMModel):
         langreq = RESTRequest(self.url_getpairs, '')
         self.client.add(langreq)
         langreq.connect('http-success', lambda langreq, response: self.got_language_pairs(response))
-        for signal in ('http-client-error', 'http-server-error'):
+        for signal in ('http-client-error', 'http-server-error', 'http-failed'):
             langreq.connect(signal, lambda langreq, status: self._language_pairs_failed())
 
     def _language_pairs_failed(self):
@@ -178,7 +182,7 @@ class TMModel(BaseTMModel):
         query_str = unit.source
         if query_str in self.cache:
             self.emit('match-found', query_str, self.cache[query_str])
-        else:
+        elif not self._awaiting(query_str):
             values = {
                 'q': query_str,
                 'langpair': "%s|%s" % pair,
@@ -187,8 +191,10 @@ class TMModel(BaseTMModel):
             }
             req = RESTRequest(self.url_translate + "?" + urlencode(values), '')
             self.client.add(req)
+            cache = self._await_reply(query_str, req)
             req.connect(
-                'http-success', lambda req, response: self.got_translation(response, query_str)
+                'http-success',
+                lambda req, response: self.got_translation(response, query_str, cache),
             )
         if self._refresh_due:
             self._request_language_pairs()
@@ -199,6 +205,9 @@ class TMModel(BaseTMModel):
 
     def set_target_lang(self, language):
         self._held_query = None
+
+    def requests_in_flight(self):
+        return len(self.client.requests)
 
     def _apy_pair(self):
         """The most specific listed APY pair for the current languages, or
@@ -234,8 +243,10 @@ class TMModel(BaseTMModel):
             self._refreshing = False
             self.set_languages_known()
 
-    def got_translation(self, val, query_str):
+    def got_translation(self, val, query_str, cache=None):
         """Handle the response from the web service now that it came in."""
+        if cache is None:
+            cache = self.cache
         try:
             data = json.loads(val)
             if data['responseStatus'] != 200:
@@ -257,6 +268,7 @@ class TMModel(BaseTMModel):
             # l10n: Try to keep this as short as possible. Feel free to transliterate in CJK languages for optimal vertical display.
             'tmsource': _('Apertium'),
         }
-        self.cache[query_str] = [match]
-
-        self.emit('match-found', query_str, [match])
+        cache[query_str] = [match]
+        # Not for a reply asked for before a language or style change.
+        if cache is self.cache:
+            self.emit('match-found', query_str, [match])

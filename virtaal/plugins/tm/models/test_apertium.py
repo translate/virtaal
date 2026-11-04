@@ -594,3 +594,69 @@ def test_a_language_change_drops_the_query_held_for_the_live_list(
     model.client.added[0].emit('http-success', _pairs_reply(('nl', 'af'), ('en', 'nl')))
 
     assert [r.url for r in model.client.added] == [model.url_getpairs]
+
+
+# Preloads (#3953): one request per string, and a reply goes only into
+# the cache of the languages it was asked for.
+
+
+def _sending_model():
+    model = _model()
+    model.controller = None
+    model.client = FakeHTTPClient()
+    return model
+
+
+def _reply(text):
+    return json.dumps({'responseStatus': 200, 'responseData': {'translatedText': text}})
+
+
+def test_a_query_already_on_its_way_is_not_sent_again():
+    model = _sending_model()
+
+    model.prefetch(SimpleNamespace(source='hello'))
+    model.query(None, SimpleNamespace(source='hello'))
+
+    assert len(model.client.added) == 1
+    assert model.has_cached('hello')
+
+
+@pytest.mark.parametrize(
+    'signal, result', [('http-failed', 'timeout'), ('http-server-error', 503), ('http-success', '')]
+)
+def test_a_query_that_got_no_answer_can_be_sent_again(signal, result):
+    model = _sending_model()
+    model.query(None, SimpleNamespace(source='hello'))
+
+    model.client.added[0].emit(signal, result)
+    model.query(None, SimpleNamespace(source='hello'))
+
+    assert len(model.client.added) == 2
+
+
+def test_a_reply_after_a_language_change_is_dropped():
+    model = _sending_model()
+    emitted = []
+    model.connect('match-found', lambda m, q, r: emitted.append(q))
+    model.prefetch(SimpleNamespace(source='hello'))
+
+    model._set_target_lang(None, 'zu')
+    model.client.added[0].emit('http-success', _reply('Hallo'))
+
+    assert model.cache == {}
+    assert emitted == []
+    assert not model.has_cached('hello')
+
+
+def test_a_preload_leaves_the_query_held_for_the_live_list(monkeypatch, config_dir):
+    # en->af is missing from the start list: the unit shown waits for the
+    # live list, and a preload of the next one must not take its place.
+    _write_saved(config_dir, [('en', 'nl')])
+    model = _model_fetching_pairs(monkeypatch)
+    model.query(None, SimpleNamespace(source='hello'))
+
+    model.prefetch(SimpleNamespace(source='next'))
+    model.client.added[0].emit('http-success', _pairs_reply(('en', 'nl'), ('en', 'af')))
+
+    assert len(model.client.added) == 2
+    assert 'q=hello' in model.client.added[1].url

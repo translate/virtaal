@@ -19,8 +19,10 @@ class TMModel(remotetm.TMModel):
     shortname = _('amaGama')
     online_service = 'amaGama'
 
+    PREFETCH_MAX = 2
     default_config = {
         "url": "https://amagama-live.translatehouse.org/api/v1/",
+        "prefetch": 2,
     }
     # A fixed service: nothing to set.
     settings = ()

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.0.1\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-11-23 00:18+0000\n"
+"POT-Creation-Date: 2026-12-12 01:24+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2174,6 +2174,10 @@ msgstr ""
 
 #: virtaal/views/mainview.py
 msgid "Restart Virtaal for the new language to take effect."
+msgstr ""
+
+#: virtaal/views/mainview.py
+msgid "_Restart"
 msgstr ""
 
 #. l10n: Column heading: unit counts before updating to the new template

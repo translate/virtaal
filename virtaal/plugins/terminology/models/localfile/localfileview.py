@@ -406,18 +406,11 @@ class TermAddDialog:
 
             logging.debug('No terminology store to extend :(')
             return
-        unit = store.addsourceunit(source)
-        unit.target = target
-
         buff = self.txt_comment.get_buffer()
         comments = buff.get_text(buff.get_start_iter(), buff.get_end_iter(), True)
-        if comments:
-            unit.addnote(comments)
-
         try:
-            store.save()
+            unit = self.term_model.add_term(store, source, target, comments)
         except Exception as exc:
-            store.removeunit(unit)
             if isinstance(exc, OSError):
                 message = _(
                     "Could not save file.\n\n%(error_message)s\n\nTry saving to a different location."
@@ -432,8 +425,8 @@ class TermAddDialog:
             )
             GLib.idle_add(self.dialog.present)
             return False
-        self.term_model.matcher.extendtm(unit)
-        self.term_model.controller.rescan_current_unit()
+        if unit is not None:
+            self.term_model.controller.rescan_current_unit()
         return True
 
     def reset(self):

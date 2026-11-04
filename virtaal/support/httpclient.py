@@ -53,6 +53,8 @@ class HTTPRequest(GObjectWrapper):
         "http-redirect": (GObject.SignalFlags.RUN_LAST, None, (object,)),
         "http-client-error": (GObject.SignalFlags.RUN_LAST, None, (object,)),
         "http-server-error": (GObject.SignalFlags.RUN_LAST, None, (object,)),
+        # No reply at all: a timeout, a refused connection, ...
+        "http-failed": (GObject.SignalFlags.RUN_LAST, None, (object,)),
     }
 
     def __init__(
@@ -194,11 +196,12 @@ class HTTPRequest(GObjectWrapper):
             # 5xx server error, or no usable HTTP response (0, 1xx)
             self.emit("http-server-error", self.status)
 
-    def handle_failure(self):
+    def handle_failure(self, reason=None):
         """called when the request got no response (DNS, connection,
-        timeout or TLS failure, or it was never queued)"""
+        timeout or TLS failure, or it was never queued): 'http-failed'
+        with why. get()'s error_callback gets it as status 0."""
         self.status = 0
-        self.emit("http-server-error", self.status)
+        self.emit("http-failed", reason)
 
 
 class RESTRequest(HTTPRequest):
@@ -235,15 +238,17 @@ class HTTPClient:
         self.user_agent = None
 
     def add(self, request):
-        """add a request to the queue"""
+        """add a request to the queue
+        @returns: False if it wasn't queued: it fails from the main loop."""
         # First ensure that we're not piling up on unanswered requests:
         if len(self.requests) > 15:
             # From the main loop: get() connects the callbacks after add().
             GLib.idle_add(self._fail_unqueued, request)
-            return
+            return False
         self.curl.add_handle(request.curl)
         self.requests.add(request)
         self.run()
+        return True
 
     def run(self):
         """client should not be running when request queue is empty"""
@@ -254,7 +259,7 @@ class HTTPClient:
 
     def _fail_unqueued(self, request):
         logging.debug('%s: too many requests pending', loggable_url(request.url))
-        request.handle_failure()
+        request.handle_failure('too many requests pending')
         return False
 
     def close_request(self, handle):
@@ -269,7 +274,7 @@ class HTTPClient:
         self.curl.remove_handle(fail_tuple[0])
         self.requests.remove(fail_tuple[0].request)
         logging.debug('%s: %s', loggable_url(fail_tuple[0].request.url), fail_tuple[2])
-        fail_tuple[0].request.handle_failure()
+        fail_tuple[0].request.handle_failure(fail_tuple[2])
 
     def perform(self):
         """main event loop function, non blocking execution of all queued requests"""
@@ -303,6 +308,8 @@ class HTTPClient:
         if error_callback:
             request.connect('http-client-error', error_callback)
             request.connect('http-server-error', error_callback)
+            # No response at all (#4865): status 0.
+            request.connect('http-failed', lambda request, _reason: error_callback(request, 0))
 
     def set_virtaal_useragent(self):
         """Set a nice user agent indicating Virtaal, its version, how it

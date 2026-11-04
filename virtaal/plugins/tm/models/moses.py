@@ -5,6 +5,8 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import functools
+import logging
 
 from virtaal.common import pan_app
 
@@ -21,8 +23,10 @@ class TMModel(BaseTMModel):
     display_name = _('Moses')
     description = _('Unreviewed machine translations from a Moses server')
 
+    PREFETCH_MAX = 2
     default_config = {
         "fr->en": "http://localhost:8080",
+        "prefetch": 2,
     }
 
     # INITIALIZERS #
@@ -40,7 +44,12 @@ class TMModel(BaseTMModel):
         # let's map servers to clients to detect duplicates
         client_map = {}
         for lang_pair, server in self.config.items():
+            if lang_pair == 'prefetch':
+                continue
             pair = pan_app.config_key(lang_pair).split("->")
+            if len(pair) != 2:
+                logging.debug('Moses: %r is not a "source->target" pair', lang_pair)
+                continue
             if self.clients.get(pair[0]) is None:
                 self.clients[pair[0]] = {}
             if server in client_map:
@@ -60,12 +69,21 @@ class TMModel(BaseTMModel):
             if query_str in self.cache:
                 self.emit('match-found', query_str, [self.cache[query_str]])
                 return
+            if self._awaiting(query_str):
+                return
 
             client = self.clients[srclang][tgtlang]
-            client.translate_unit(query_str, self._handle_response, self.target_lang)
-            return
+            callback = functools.partial(self._handle_response, cache=self.cache)
+            request = client.translate_unit(query_str, callback, self.target_lang)
+            self._await_reply(query_str, request)
 
-    def _handle_response(self, id, response):
+    def requests_in_flight(self):
+        clients = {id(c): c for targets in self.clients.values() for c in targets.values()}
+        return sum(len(c.requests) for c in clients.values())
+
+    def _handle_response(self, id, response, cache=None):
+        if cache is None:
+            cache = self.cache
         if not response:
             return
         result = {
@@ -75,5 +93,7 @@ class TMModel(BaseTMModel):
             'tmsource': _('Moses'),
         }
 
-        self.cache[id] = result
-        self.emit('match-found', id, [result])
+        cache[id] = result
+        # Not for a reply asked for before a language or style change.
+        if cache is self.cache:
+            self.emit('match-found', id, [result])

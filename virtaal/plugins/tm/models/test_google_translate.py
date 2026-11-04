@@ -57,21 +57,6 @@ def test_disable_all_clears_the_language_set():
 # query()
 
 
-def test_query_truncates_a_source_string_that_exceeds_googles_url_limit():
-    # Google's Terms of Service caps the whole URL at 2000 characters.
-    from urllib.parse import unquote_plus
-
-    added = []
-    model = _model()
-    model.client = SimpleNamespace(add=lambda req: added.append(req))
-    long_source = 'x' * 3000
-
-    model.query(None, SimpleNamespace(source=long_source))
-
-    query_param = added[0].url.split('q=')[1].split('&')[0]
-    assert len(unquote_plus(query_param)) == 2000 - len(model.translate_url)
-
-
 def test_query_translates_language_codes_before_checking_support():
     model = _model()
     model._languages = {'iw', 'af'}  # Google's own code for Hebrew
@@ -266,3 +251,104 @@ def test_got_error_disables_all_queries():
     model.got_error('500 server error', 'hello')
 
     assert model._languages == set()
+
+
+# Preloads (#3953): one billed request per string, and a reply goes only
+# into the cache of the languages it was asked for.
+
+
+def _sending_model():
+    model = _model()
+    model.controller = None
+    model.client = FakeHTTPClient()
+    return model
+
+
+def _reply(text):
+    return json.dumps({'data': {'translations': [{'translatedText': text}]}})
+
+
+def test_a_query_already_on_its_way_is_not_sent_again():
+    model = _sending_model()
+
+    model.prefetch(SimpleNamespace(source='hello'))
+    model.query(None, SimpleNamespace(source='hello'))
+
+    assert len(model.client.added) == 1
+    assert model.has_cached('hello')
+
+
+def test_a_query_answered_unreadably_is_not_on_its_way():
+    model = _sending_model()
+    model.query(None, SimpleNamespace(source='hello'))
+
+    model.client.added[0].emit('http-success', 'not json')
+
+    assert not model.has_cached('hello')
+
+
+def test_a_reply_after_a_language_change_is_dropped():
+    model = _sending_model()
+    model._languages = {'en', 'af', 'zu'}
+    emitted = []
+    model.connect('match-found', lambda m, q, r: emitted.append(q))
+    model.prefetch(SimpleNamespace(source='hello'))
+
+    model._set_target_lang(None, 'zu')
+    model.client.added[0].emit('http-success', _reply('Hallo'))
+
+    assert model.cache == {}
+    assert emitted == []
+    model.query(None, SimpleNamespace(source='hello'))
+    assert len(model.client.added) == 2
+
+
+def test_a_unit_too_long_for_the_url_is_not_sent():
+    # A cut text would be translated only in part (#4896).
+    model = _sending_model()
+    emitted = []
+    model.connect('match-found', lambda m, q, r: emitted.append(r))
+    long_source = 'x' * 3000
+
+    model.prefetch(SimpleNamespace(source=long_source))
+    assert model.client.added == []
+    assert model.has_cached(long_source)
+    model.query(None, SimpleNamespace(source=long_source))
+
+    assert model.client.added == []
+    assert all(matches == [] for matches in emitted)
+
+
+def test_a_unit_whose_encoded_text_is_too_long_is_not_sent():
+    # The limit is on the URL, so the encoded length counts: 400 such
+    # characters are 2400 once percent-encoded.
+    model = _sending_model()
+    model.query(None, SimpleNamespace(source='\u0436' * 400))
+
+    assert model.client.added == []
+
+
+def test_a_unit_just_under_the_url_limit_is_sent_whole():
+    model = _sending_model()
+    room = 1999 - len(
+        model.translate_url
+        % {'key': model.config['api_key'], 'message': '', 'from': 'en', 'to': 'af'}
+    )
+    source = 'x' * room
+
+    model.query(None, SimpleNamespace(source=source))
+
+    assert len(model.client.added) == 1
+    assert 'q=' + source + '&' in model.client.added[0].url
+
+
+def test_a_query_without_an_answer_leaves_the_service_on():
+    model = _sending_model()
+    model.query(None, SimpleNamespace(source='hello'))
+
+    model.client.added[0].emit('http-failed', 'timed out')
+
+    assert model._languages == {'en', 'af'}
+    assert not model.has_cached('hello')
+    model.query(None, SimpleNamespace(source='hello'))
+    assert len(model.client.added) == 2

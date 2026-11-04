@@ -38,6 +38,8 @@ class TMModel(BaseTMModel):
     # l10n: The name of Google Translate in your language (translated in most languages). See http://translate.google.com/
     display_name = _('Google Translate')
     description = _("Unreviewed machine translations from Google's translation service")
+    online_service = 'Google'
+    terms_url = 'https://cloud.google.com/terms'
     default_config = {'api_key': ''}
 
     translate_url = "https://www.googleapis.com/language/translate/v2?key=%(key)s&q=%(message)s&source=%(from)s&target=%(to)s"

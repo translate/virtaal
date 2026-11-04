@@ -5,8 +5,10 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import warnings
 from types import SimpleNamespace
 
+import pytest
 from gi.repository import Gtk, Pango
 
 from virtaal.views.widgets.cellrendererwidget import CellRendererWidget, CellWidget
@@ -176,6 +178,95 @@ def test_do_start_editing_wraps_the_widget_in_a_shown_cell_widget():
     assert isinstance(result, CellWidget)
     assert made in result.get_children()
     assert made.get_visible()
+
+
+def test_do_start_editing_makes_a_link_clickable_without_a_config_entry():
+    # The drawn row is just text: only the live widget's link opens.
+    made = Gtk.Label()
+    renderer = CellRendererWidget(strfunc=lambda w: '', widget_func=lambda item: made)
+    sview = _select_view_with(
+        {'name': 'A', 'data': 'a', 'notice': 'n', 'link': ('Terms', 'https://example.org/')}
+    )
+
+    result = renderer.do_start_editing(None, sview, '0', None, None, Gtk.CellRendererState(0))
+
+    assert isinstance(result, CellWidget)
+
+
+def _pump():
+    while Gtk.events_pending():
+        Gtk.main_iteration_do(False)
+
+
+def _cancel_editing(sview):
+    sview.set_cursor(Gtk.TreePath(1), sview.namedesc_col, False)
+
+
+def _finish_editing(sview):
+    # As a click on the list or an arrow key does: editing-done, not cancelled.
+    sview.namedesc_col.get_area().stop_editing(False)
+
+
+def _remove_widget(sview):
+    # As an editable ending its own editing does: neither editing-done nor cancelled.
+    next(c for c in sview.get_children() if isinstance(c, CellWidget)).remove_widget()
+
+
+@pytest.mark.parametrize(
+    'end_editing',
+    [_cancel_editing, _finish_editing, _remove_widget],
+    ids=['cancel', 'done', 'remove-widget'],
+)
+@pytest.mark.parametrize(
+    'extra',
+    [{'config': lambda parent: None}, {'notice': 'n', 'link': ('Terms', 'https://example.org/')}],
+    ids=['config', 'link'],
+)
+def test_editing_holds_the_editable_until_editing_ends(extra, end_editing):
+    # Through GTK, not do_start_editing(): PyGObject 3.56+ warns and leaks
+    # an editable that nothing in Python holds when it returns to GTK.
+    sview = SelectView(
+        items=[
+            {'name': 'A', 'desc': 'd', 'enabled': True, 'data': 'a', **extra},
+            {'name': 'B', 'desc': 'd', 'enabled': True, 'data': 'b'},
+        ]
+    )
+    win = Gtk.OffscreenWindow()
+    win.add(sview)
+    win.show_all()
+    _pump()
+    finalized = []
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        sview.set_cursor(Gtk.TreePath(0), sview.namedesc_col, True)
+        _pump()
+    editable = next(c for c in sview.get_children() if isinstance(c, CellWidget))
+    editable.weak_ref(lambda: finalized.append(True))
+    del editable
+    end_editing(sview)
+    _pump()
+
+    assert not [w for w in caught if 'extra reference' in str(w.message)]
+    assert not [c for c in sview.get_children() if isinstance(c, CellWidget)]
+    assert finalized
+    win.destroy()
+
+
+def test_a_stale_editable_leaving_its_parent_keeps_the_newer_one():
+    renderer = CellRendererWidget(strfunc=lambda w: '', widget_func=lambda item: Gtk.Label())
+    sview = _select_view_with(
+        {'name': 'A', 'enabled': True, 'data': 'a', 'config': lambda parent: None}
+    )
+    args = (None, sview, '0', None, None, Gtk.CellRendererState(0))
+    old = renderer.do_start_editing(*args)
+    new = renderer.do_start_editing(*args)
+    box = Gtk.Box()
+    box.add(old)
+
+    box.remove(old)
+
+    assert renderer._editable is new
 
 
 # create_pango_layout() #

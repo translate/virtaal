@@ -17,6 +17,7 @@ class TMModel(remotetm.TMModel):
     description = _('Previous translations for Free and Open Source Software')
     # l10n: Try to keep this as short as possible.
     shortname = _('Amagama')
+    online_service = 'amaGama'
 
     default_config = {
         "url": "https://amagama-live.translatehouse.org/api/v1/",

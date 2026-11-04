@@ -10,11 +10,31 @@ import logging
 from gi.repository import Gdk, GLib, GObject, Gtk
 
 from virtaal.common import GObjectWrapper, SignalTracker
+from virtaal.support.translate_compat import forceunicode
 from virtaal.views.baseview import BaseView
 from virtaal.views.widgets.popupwidgetbutton import PopupWidgetButton
 from virtaal.views.widgets.wayland import set_popup_parent
 
 from .tmwidgets import TMWindow
+
+
+def _gtk_text(msgid):
+    """GTK's own translation of msgid, kept out of virtaal.pot."""
+    return GLib.dgettext('gtk30', msgid)
+
+
+def _point_in(window, event):
+    """C{event}'s position in the GdkWindow C{window}, or None if it's
+    outside it."""
+    if window is None:
+        return None
+    # Gdk.Event gives (found, x, y), a signal's Gdk.EventButton just (x, y).
+    x_root, y_root = event.get_root_coords()[-2:]
+    origin_x, origin_y = window.get_origin()[1:]
+    x, y = int(x_root) - origin_x, int(y_root) - origin_y
+    if 0 <= x < window.get_width() and 0 <= y < window.get_height():
+        return x, y
+    return None
 
 
 class TMView(BaseView, GObjectWrapper):
@@ -57,6 +77,20 @@ class TMView(BaseView, GObjectWrapper):
         self._signal_tracker.connect(
             self.tmwindow.treeview, 'row-activated', self._on_row_activated
         )
+        self._match_menu = self._create_match_menu()
+        self._menu_match = None
+        self._signal_tracker.connect(
+            self.tmwindow.treeview, 'button-press-event', self._on_treeview_button_press
+        )
+        self._signal_tracker.connect(
+            self._match_menu, 'button-press-event', self._on_match_menu_button_press
+        )
+        # On macOS a click on the suggestions can reach the main window
+        # under them instead: see _on_mainwindow_pressed().
+        self._mainwindow_press = Gtk.GestureMultiPress.new(main_window)
+        self._mainwindow_press.set_button(0)
+        self._mainwindow_press.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        self._signal_tracker.connect(self._mainwindow_press, 'pressed', self._on_mainwindow_pressed)
         self._signal_tracker.connect(
             controller.main_controller.store_controller.view.parent_widget.get_vscrollbar(),
             'value-changed',
@@ -134,6 +168,20 @@ class TMView(BaseView, GObjectWrapper):
         self.mnu_suggestions.set_sensitive(has_file)
         self.mnu_summon.set_sensitive(has_file)
 
+    def _create_match_menu(self):
+        menu = Gtk.Menu()
+        # GTK's own label, as in the target's context menu.
+        mnu_copy = Gtk.MenuItem.new_with_mnemonic(label=_gtk_text('_Copy'))
+        mnu_copy.connect('activate', self._on_menu_copy)
+        # l10n: Inserts the suggestion at the cursor in the translation, or over the selected text, keeping the rest of the translation.
+        mnu_insert = Gtk.MenuItem.new_with_mnemonic(label=_('_Insert at Cursor'))
+        mnu_insert.connect('activate', self._on_menu_insert)
+        menu.append(mnu_copy)
+        menu.append(mnu_insert)
+        menu.show_all()
+        menu.attach_to_widget(self.tmwindow.treeview, None)
+        return menu
+
     # ACCESSORS #
     def _get_active(self):
         return self.mnu_suggestions.get_active()
@@ -155,9 +203,13 @@ class TMView(BaseView, GObjectWrapper):
 
         self.menu.remove(self.mnu_suggestions)
         self.menu.remove(self.mnu_summon)
+        self._mainwindow_press.set_propagation_phase(Gtk.PropagationPhase.NONE)
+        self._mainwindow_press = None
+        self._match_menu.destroy()
 
     def display_matches(self, matches):
         """Add the list of TM matches to those available and show the TM window."""
+        self._close_match_menu()
         liststore = self.tmwindow.liststore
         liststore.clear()
         for match in matches:
@@ -179,6 +231,7 @@ class TMView(BaseView, GObjectWrapper):
 
     def hide(self):
         """Hide the TM window."""
+        self._close_match_menu()
         self.tmwindow.hide()
         self.isvisible = False
 
@@ -205,6 +258,40 @@ class TMView(BaseView, GObjectWrapper):
             size=(550, 580),
             parent=parent,
         )
+
+    def copy_match(self, match_data):
+        """Put the match's text on the clipboard."""
+        clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        clipboard.set_text(forceunicode(match_data['target']), -1)
+
+    def _close_match_menu(self):
+        """Close the match menu: its match is gone or out of sight."""
+        self._menu_match = None
+        if self._match_menu.get_visible():
+            self._match_menu.popdown()
+
+    def popup_match_menu(self, path, event):
+        """Show the Copy / Insert menu for the match in row C{path}."""
+        liststore = self.tmwindow.liststore
+        self._menu_match = liststore.get_value(liststore.get_iter(path), 0)
+        self.tmwindow.treeview.get_selection().select_path(path)
+        self._match_menu.popup_at_pointer(event)
+
+    def _menu_path_at(self, event):
+        """The suggestion row a right-click C{event} is on, found from its
+        screen position: macOS may report it on another window."""
+        if event.type != Gdk.EventType.BUTTON_PRESS or not event.triggers_context_menu():
+            return None
+        if not self.tmwindow.get_mapped():
+            return None
+        treeview = self.tmwindow.treeview
+        bin_window = treeview.get_bin_window()
+        if bin_window is not None and event.get_window() == bin_window:
+            point = tuple(int(c) for c in event.get_coords()[-2:])
+        else:
+            point = _point_in(bin_window, event)
+        hit = point and treeview.get_path_at_pos(*point)
+        return hit[0] if hit else None
 
     def select_match(self, match_data):
         """Select the match data as accepted by the user."""
@@ -324,6 +411,9 @@ class TMView(BaseView, GObjectWrapper):
     def _on_active_notify_mainwindow(self, widget, pspec):
         if widget.props.is_active:
             self._on_mainwindow_focus_gained()
+        elif self._match_menu.get_visible():
+            # A match's own menu takes the focus: keep the matches under it.
+            return
         else:
             self._on_mainwindow_focus_lost()
 
@@ -341,6 +431,8 @@ class TMView(BaseView, GObjectWrapper):
         self.tmwindow.update_geometry(selected)
 
     def _on_mainwindow_focus_lost(self):
+        # Closing the match menu ends its grab, which reads as focus gained.
+        self._close_match_menu()
         self._may_show_tmwindow = False
         if not self.isvisible:
             return
@@ -397,6 +489,49 @@ class TMView(BaseView, GObjectWrapper):
         match_data = liststore.get_value(itr, 0)
 
         self.select_match(match_data)
+
+    def _on_treeview_button_press(self, treeview, event):
+        path = self._menu_path_at(event)
+        if path is None:
+            return False
+        self.popup_match_menu(path, event)
+        return True
+
+    def _on_match_menu_button_press(self, menu, event):
+        # The menu's grab takes the click that closes it: a right-click on
+        # a suggestion opens that one's menu straight away, once this one
+        # has closed (a grab taken in this handler broke at once).
+        if _point_in(menu.get_toplevel().get_window(), event):
+            return False
+        if self._menu_path_at(event) is not None:
+            GLib.idle_add(self._reopen_match_menu, Gtk.get_current_event() or event.copy())
+        return False
+
+    def _reopen_match_menu(self, event):
+        # The suggestions may have changed since the click.
+        path = self._menu_path_at(event)
+        if path is not None and path.get_indices()[0] < len(self.tmwindow.liststore):
+            self.popup_match_menu(path, event)
+        return GLib.SOURCE_REMOVE
+
+    def _on_menu_copy(self, _item):
+        if self._menu_match is not None:
+            self.copy_match(self._menu_match)
+
+    def _on_menu_insert(self, _item):
+        if self._menu_match is not None:
+            self.controller.insert_match(self._menu_match)
+
+    def _on_mainwindow_pressed(self, gesture, _n_press, _x, _y):
+        # GDK on macOS sends a click to the window it last saw the pointer
+        # enter, and can miss it entering the suggestions (they never take
+        # the focus): the click then arrives here, on the window under them.
+        event = gesture.get_last_event(gesture.get_current_sequence())
+        path = event and self._menu_path_at(event)
+        if path is None:
+            return
+        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+        self.popup_match_menu(path, event)
 
     def _on_select_match(self, accel_group, acceleratable, keyval, modifier):
         self.select_match_index(int(keyval - Gdk.KEY_0))

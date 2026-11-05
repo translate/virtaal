@@ -1965,6 +1965,14 @@ msgstr ""
 msgid "Ctrl+%(number_key)d"
 msgstr ""
 
+#. l10n: Tooltip on a suggestion whose placeables or accelerator
+#. were changed to fit the current unit. %(target)s is the
+#. suggestion as the translation memory has it.
+#: virtaal/plugins/tm/tmview.py
+#, python-format
+msgid "Adapted to this unit from: %(target)s"
+msgstr ""
+
 #. l10n: The 'sources' here refer to different translation memory plugins,
 #. such as local tm, open-tran.eu, the current file, etc.
 #: virtaal/plugins/tm/tmview.py

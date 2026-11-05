@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.1.0-dev0\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-12-19 11:55+0000\n"
+"POT-Creation-Date: 2026-12-19 13:10+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1939,6 +1939,14 @@ msgstr ""
 #: virtaal/plugins/tm/tmview.py
 #, python-format
 msgid "Ctrl+%(number_key)d"
+msgstr ""
+
+#. l10n: Tooltip on a suggestion whose placeables or accelerator
+#. were changed to fit the current unit. %(target)s is the
+#. suggestion as the translation memory has it.
+#: virtaal/plugins/tm/tmview.py
+#, python-format
+msgid "Adapted to this unit from: %(target)s"
 msgstr ""
 
 #. l10n: The 'sources' here refer to different translation memory plugins,

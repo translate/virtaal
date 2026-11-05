@@ -60,6 +60,8 @@ class TMModel(remotetm.TMModel):
         # Do not use super() here, as remotetm.TMModel does a bit more than we
         # want in this case.
         BaseTMModel.__init__(self, controller)
+        # Configure… in the sources dialog opens the Local Translation Memory dialog.
+        self.configure_func = self.configure
         self._signal_tracker.connect(
             self.controller.main_controller.store_controller, "store-saved", self.push_store
         )
@@ -190,6 +192,11 @@ class TMModel(remotetm.TMModel):
             # Held for the server, or nothing to wait for: it never started.
             return self._held_queries is None or query_str in self._held_queries
         return super().has_cached(query_str)
+
+    def configure(self, parent):
+        from ..localtmdialog import LocalTMDialog
+
+        LocalTMDialog(self, parent).show()
 
     def push_store(self, store_controller):
         if self.tmclient is not None:

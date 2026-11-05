@@ -496,6 +496,8 @@ class TextBox(Gtk.TextView):
     def insert_text(self, text):
         """Insert plain C{text} at the cursor, over the selection if any, as
         one typed edit: one undo entry, and the unit is marked modified."""
+        if not self.get_editable():
+            return
         if self.suggestion_is_visible():
             self.suggestion = None
         self.buffer.begin_user_action()

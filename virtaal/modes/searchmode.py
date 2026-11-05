@@ -13,6 +13,7 @@ from gi.repository import Gdk, GLib, Gtk
 from translate.storage.placeables import StringElem
 
 from virtaal.controllers.cursor import Cursor
+from virtaal.support import sdlxliff_compat
 from virtaal.views.theme import base_color, current_theme, rgba_to_str
 
 from .basemode import BaseMode
@@ -63,6 +64,11 @@ def replace_in_elem(elem, plain, start, end, replace_str):
 
 def _has_placeables(elem):
     return any(type(leaf) is not StringElem for leaf in elem.flatten())
+
+
+def _replaceable(match):
+    """Replace changes targets, and never a locked Trados segment's."""
+    return match.part == 'target' and not sdlxliff_compat.is_locked(match.unit)
 
 
 class SearchMode(BaseMode):
@@ -282,7 +288,7 @@ class SearchMode(BaseMode):
     def replace_match(self, match, replace_str):
         main_controller = self.controller.main_controller
         unit_controller = main_controller.unit_controller
-        if match.part != 'target':
+        if not _replaceable(match):
             return
 
         if unit_controller is not None:
@@ -758,7 +764,7 @@ class SearchMode(BaseMode):
             unit_matches = [
                 match
                 for match in self.matches
-                if match.unit is current_unit and match.part == 'target'
+                if match.unit is current_unit and _replaceable(match)
             ]
             if len(unit_matches) > 0:
                 self.controller.main_controller.undo_controller.record_start()

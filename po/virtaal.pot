@@ -2444,6 +2444,11 @@ msgstr ""
 msgid "This file has unsaved changes."
 msgstr ""
 
+#. l10n: A Trados Studio file can lock a translation.
+#: virtaal/views/unitview.py
+msgid "Locked: this translation can't be changed."
+msgstr ""
+
 #: virtaal/views/unitview.py
 msgid "Move one step back in the workflow (Ctrl+Shift+Enter)"
 msgstr ""

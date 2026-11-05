@@ -137,10 +137,14 @@ class TMController(BaseController):
                 plugin.connect('match-found', self.accept_response),
                 plugin.connect('settings-changed', self._on_model_settings_changed),
             ]
+            if hasattr(plugin, 'import_file'):
+                self.view.add_import_menu_item(plugin)
 
         def on_plugin_disabled(plugin_ctrlr, plugin):
             for signal_id in self._model_signal_ids[plugin]:
                 plugin.disconnect(signal_id)
+            if hasattr(plugin, 'import_file'):
+                self.view.remove_import_menu_item()
 
         self._signal_ids['plugin-enabled'] = self.plugin_controller.connect(
             'plugin-enabled', on_plugin_enabled
@@ -459,8 +463,9 @@ class TMController(BaseController):
         ):
             self.start_query()
 
-    def _requery(self):
-        # The suggestions on screen are from before the change.
+    def requery(self):
+        """Look the current unit up again: the suggestions on screen are
+        from before a change."""
         self.matches = []
         self.view.clear()
         if not self.storecursor:
@@ -471,10 +476,10 @@ class TMController(BaseController):
             self.update_suggestions()
 
     def _on_lang_changed(self, lang_controller, code):
-        self._requery()
+        self.requery()
 
     def _on_model_settings_changed(self, tmmodel):
-        self._requery()
+        self.requery()
 
     def _on_mode_selected(self, modecontroller, mode):
         self.view.update_geometry()

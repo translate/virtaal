@@ -95,20 +95,29 @@ class TMClient(HTTPClient):
         if callback:
             request.connect("http-success", _json_callback(callback))
 
-    def forget_unit(self, unit_source, source_lang, target_lang, callback=None):
-        request = self._request("/%s/%s/unit" % (source_lang, target_lang), unit_source, "DELETE")
+    def forget_unit(
+        self, unit_source, source_lang, target_lang, callback=None, target=None, context=None
+    ):
+        """Remove C{target} as a suggestion for C{unit_source}; in any
+        context if C{context} is None."""
+        request = self._request(
+            "/%s/%s/unit" % (source_lang, target_lang),
+            unit_source,
+            "DELETE",
+            json.dumps({'target': target, 'context': context}),
+        )
         self.add(request)
         if callback:
             request.connect("http-success", _json_callback(callback))
 
-    def get_store_stats(self, store, callback=None):
-        request = self._request("/store", store.filename, "GET")
+    def get_store_stats(self, store, source_lang, target_lang, callback=None):
+        request = self._request("/%s/%s/store" % (source_lang, target_lang), store.filename, "GET")
         self.add(request)
         if callback:
             request.connect("http-success", _json_callback(callback))
 
     def upload_store(self, store, source_lang, target_lang, callback=None):
-        data = str(store)
+        data = bytes(store)
         request = self._request(
             "/%s/%s/store" % (source_lang, target_lang), store.filename, "PUT", data
         )
@@ -124,8 +133,10 @@ class TMClient(HTTPClient):
         if callback:
             request.connect("http-success", _json_callback(callback))
 
-    def forget_store(self, store, callback=None):
-        request = self._request("/store", store.filename, "DELETE")
+    def forget_store(self, store, source_lang, target_lang, callback=None):
+        request = self._request(
+            "/%s/%s/store" % (source_lang, target_lang), store.filename, "DELETE"
+        )
         self.add(request)
         if callback:
             request.connect("http-success", _json_callback(callback))

@@ -467,3 +467,62 @@ def test_a_unit_too_long_for_the_url_sends_nothing_with_a_key(monkeypatch, tmp_p
     model.query(None, SimpleNamespace(source='x' * 3000))
 
     assert len(model.client.added) == sent
+
+
+# The text goes as HTML, its placeables in translate="no" spans (#1423).
+
+
+def test_query_sends_the_text_as_html_with_its_placeables_left_untranslated():
+    from urllib.parse import parse_qs, urlsplit
+
+    added = []
+    model = _model()
+    model.client = SimpleNamespace(add=lambda req: added.append(req))
+
+    model.query(None, SimpleNamespace(source='Delete %(count)s files < folders & more'))
+
+    (q,) = parse_qs(urlsplit(added[0].url).query)['q']
+    assert q == 'Delete <span translate="no">%(count)s</span> files &lt; folders &amp; more'
+
+
+def test_text_that_only_looks_like_an_entity_comes_back_as_it_was():
+    # Machine translation results can contain text like "AT&T;".
+    from urllib.parse import parse_qs, urlsplit
+
+    model = _sending_model()
+    emitted = []
+    model.connect('match-found', lambda m, q, r: emitted.append(r))
+    source = 'AT&T; and &nosuch; &#99999999;'
+
+    model.query(None, SimpleNamespace(source=source))
+    (q,) = parse_qs(urlsplit(model.client.added[0].url).query)['q']
+    model.client.added[0].emit('http-success', _reply(q))
+
+    assert emitted[0][0]['target'] == source
+
+
+def test_got_translation_restores_the_units_placeables():
+    model = _model()
+    emitted = []
+    model.connect('match-found', lambda m, q, r: emitted.append(r))
+    # As Google returns HTML: the spans kept, an apostrophe as an entity.
+    text = 'Verwyder <span translate="no">%(count)s</span> l&#39;êers'
+    response = json.dumps({'data': {'translations': [{'translatedText': text}]}})
+
+    model.got_translation(response, 'Delete %(count)s files')
+
+    (match,) = emitted[0]
+    assert match['target'] == "Verwyder %(count)s l'êers"
+    assert 'tm_target' not in match
+
+
+def test_got_translation_adds_a_lost_placeable_and_marks_the_suggestion():
+    model = _model()
+    text = '<span translate="no">%2</span> na'
+    response = json.dumps({'data': {'translations': [{'translatedText': text}]}})
+
+    model.got_translation(response, 'Copy %1 to %2')
+
+    (match,) = model.cache['Copy %1 to %2']
+    assert match['target'] == '%2 na %1'
+    assert match['tm_target'] == '%2 na'

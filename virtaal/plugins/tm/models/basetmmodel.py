@@ -6,32 +6,12 @@
 # the AUTHORS.md file for copyright and authorship information.
 
 import logging
-import re
-from html import entities as htmlentitydefs
 
 from gi.repository import GObject
 
 from virtaal.common import SignalTracker
 from virtaal.common.configurable import Configurable
 from virtaal.models.basemodel import BaseModel
-
-
-# http://effbot.org/zone/re-sub.htm#unescape-html
-def unescape_html_entities(text):
-    def fixup(m):
-        text = m.group(0)
-        entity = htmlentitydefs.entitydefs.get(text[1:-1])
-        if not entity:
-            if text[:2] == "&#":
-                try:
-                    return chr(int(text[2:-1]))
-                except ValueError:
-                    pass
-        else:
-            return entity
-        return text
-
-    return re.sub(r"&(#[0-9]+|\w+);", fixup, text)
 
 
 class BaseTMModel(BaseModel, Configurable):

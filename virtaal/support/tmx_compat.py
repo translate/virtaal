@@ -9,7 +9,7 @@
 header's srclang and gives None when no tuv has it, so a Trados
 Workbench export with srclang EN-GB and tuvs in EN-US opened as an empty
 file (#4626). Such a unit's first tuv is its source here, as in
-translate-toolkit 3.17 and earlier."""
+translate-toolkit 3.17 and earlier and in Virtaal's TM import."""
 
 from translate.storage import tmx
 

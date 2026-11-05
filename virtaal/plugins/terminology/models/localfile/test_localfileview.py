@@ -16,6 +16,7 @@ from virtaal.plugins.terminology.models.localfile.localfileview import (
     LocalFileView,
     TermAddDialog,
 )
+from virtaal.support.multiterm import MissingReaderError
 from virtaal.views.widgets.wordatcursor import WordAtCursorSelector
 
 
@@ -295,6 +296,7 @@ def test_the_add_files_chooser_sorts_a_file_type_name_with_a_ring(
 ):
     formats = [('Zulu', ['zu'], []), ('Åland', ['ax'], []), ('Afrikaans', ['af'], [])]
     monkeypatch.setattr(localfileview.store_factory, 'supported_files', lambda: formats)
+    monkeypatch.setattr(localfileview, 'TERMINOLOGY_FORMATS', [])
     dialog = FileSelectDialog.__new__(FileSelectDialog)
     dialog.controller = SimpleNamespace(
         main_controller=SimpleNamespace(view=SimpleNamespace(main_window=None))
@@ -968,3 +970,48 @@ def test_run_closes_on_cancel_after_a_failed_save():
     add_dialog.run()
 
     assert added == ['cat'] and not responses
+
+
+def test_add_file_clicked_suggests_a_multiterm_xml_export_without_access_parser(
+    monkeypatch, tmp_path
+):
+    def no_reader(filename):
+        raise MissingReaderError('access-parser')
+
+    monkeypatch.setattr(FileSelectDialog, '_init_add_chooser', lambda self: None)
+    monkeypatch.setattr(localfileview.store_factory, 'getobject', no_reader)
+    picked = tmp_path / 'terms.sdltb'
+    picked.write_bytes(b'')
+    config = {'files': []}
+    errors = []
+    fake_controller = SimpleNamespace(
+        main_controller=SimpleNamespace(
+            view=SimpleNamespace(
+                show_error_dialog=lambda title, message: errors.append((title, message))
+            )
+        )
+    )
+    model = SimpleNamespace(
+        controller=fake_controller, config=config, save_config=lambda: None, load_files=lambda: None
+    )
+    dialog = FileSelectDialog(model=model)
+    dialog.add_chooser = _FakeAddChooser(Gtk.ResponseType.ACCEPT, filenames=[str(picked)])
+
+    dialog._on_add_file_clicked(None)
+
+    assert config['files'] == []
+    assert 'export the termbase as MultiTerm XML' in errors[0][1]
+
+
+def test_the_add_chooser_offers_multiterm_termbases():
+    model = SimpleNamespace(controller=SimpleNamespace(main_controller=SimpleNamespace(view=None)))
+    model.controller.main_controller.view = SimpleNamespace(main_window=None)
+    dialog = FileSelectDialog.__new__(FileSelectDialog)
+    dialog.controller = model.controller
+
+    dialog._init_add_chooser()
+
+    names = [f.get_name() for f in dialog.add_chooser.list_filters()]
+    assert 'MultiTerm XML Termbase' in names
+    assert 'MultiTerm Termbase' in names
+    dialog.add_chooser.destroy()

@@ -530,6 +530,10 @@ msgid "XLIFF Translation File"
 msgstr ""
 
 #: devsupport/tmp_strings.py
+msgid "MultiTerm Termbase"
+msgstr ""
+
+#: devsupport/tmp_strings.py
 msgid "MultiTerm XML Termbase"
 msgstr ""
 
@@ -1539,6 +1543,15 @@ msgstr ""
 #: virtaal/plugins/terminology/models/localfile/localfileview.py
 #: virtaal/views/mainview.py
 msgid "All Supported Files"
+msgstr ""
+
+#. l10n: Shown when a Trados MultiTerm termbase (.sdltb) can't be
+#. read. MultiTerm XML is the name of MultiTerm's export format.
+#: virtaal/plugins/terminology/models/localfile/localfileview.py
+msgid ""
+"Virtaal can only read this termbase with the access-parser Python module, "
+"which is not installed. In MultiTerm, export the termbase as MultiTerm XML "
+"and add that file instead."
 msgstr ""
 
 #: virtaal/plugins/terminology/models/localfile/localfileview.py

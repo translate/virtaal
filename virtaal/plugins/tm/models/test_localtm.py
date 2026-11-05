@@ -14,7 +14,8 @@ import threading
 from types import SimpleNamespace
 
 import pytest
-from gi.repository import GLib
+from gi.repository import GLib, GObject
+from translate.storage import pypo
 
 from virtaal.common import SignalTracker, pan_app
 from virtaal.common.platform import Platform
@@ -229,12 +230,15 @@ def _starting_model(monkeypatch):
     model.tmserver = 'the-process'
     model._held_queries = []
     sent = []
-    for name in ('_request', 'push_store', 'upload_store'):
+    for name in ('_request', 'upload_store'):
         monkeypatch.setattr(
             localtm.remotetm.TMModel,
             name,
             lambda self, *args, name=name: sent.append((name, *args)),
         )
+    monkeypatch.setattr(
+        TMModel, '_sync_store', lambda self, *args: sent.append(('push_store', *args))
+    )
     monkeypatch.setattr(
         'virtaal.support.tmclient.TMClient', lambda url, token: SimpleNamespace(url=url)
     )
@@ -336,3 +340,136 @@ def test_check_config_replaces_an_unusable_port(port):
     model._check_config()
 
     assert model.config['tmserver_port'] == 55555
+
+
+# push_store(): a save syncs the file into the local TM.
+
+
+class _Request:
+    """A request whose outcome a test emits."""
+
+    def __init__(self):
+        self.handlers = {}
+
+    def connect(self, signal, func):
+        self.handlers.setdefault(signal, []).append(func)
+
+    def emit(self, signal, *args):
+        for func in self.handlers.get(signal, []):
+            func(self, *args)
+
+
+def _pushing_model():
+    model = TMModel.__new__(TMModel)
+    GObject.GObject.__init__(model)
+    model.source_lang = 'en'
+    model.target_lang = 'af'
+    model.cache = {'stale': 'entry'}
+    model.sent = []
+    model.requests = []
+
+    def add_store(*args):
+        model.sent.append(args)
+        model.requests.append(_Request())
+        return model.requests[-1]
+
+    model.tmclient = SimpleNamespace(add_store=add_store)
+    return model
+
+
+def _store_controller(po, filename, bundle=None, member=None):
+    store = pypo.pofile.parsestring(po)
+    return SimpleNamespace(
+        store=SimpleNamespace(get_units=lambda: store.units, get_filename=lambda: filename),
+        get_bundle_filename=lambda: bundle,
+        # A bundle's file is extracted to a temporary one.
+        project=SimpleNamespace(get_proj_filename={filename: member}.__getitem__),
+    )
+
+
+PO = (
+    b'msgid "Open"\nmsgstr "Maak oop"\n\n'
+    b'#, fuzzy\nmsgid "Close"\nmsgstr "Maak toe"\n\n'
+    b'msgctxt "menu"\nmsgid "Quit"\nmsgstr "Verlaat"\n\n'
+    b'msgid "Save"\nmsgstr ""\n'
+)
+
+
+def test_push_store_syncs_the_files_translated_units_by_key(tmp_path):
+    model = _pushing_model()
+    (tmp_path / 'sub').mkdir()
+
+    model.push_store(_store_controller(PO, os.path.join(str(tmp_path), 'sub', '..', 'af.po')))
+
+    ((path, body, source_lang, target_lang),) = model.sent
+    assert path == os.path.realpath(tmp_path / 'af.po')
+    assert (source_lang, target_lang) == ('en', 'af')
+    assert body['replace'] is True
+    assert body['member'] == ''
+    assert body['units'] == [
+        {'source': 'Open', 'target': 'Maak oop', 'context': '', 'key': 'Open'},
+        {'source': 'Quit', 'target': 'Verlaat', 'context': 'menu', 'key': 'menu\x04Quit'},
+    ]
+    assert model.cache == {}
+
+
+def test_push_store_keys_a_bundles_file_by_the_bundle_and_its_name(tmp_path):
+    model = _pushing_model()
+    bundle = str(tmp_path / 'project.zip')
+
+    model.push_store(
+        _store_controller(PO, '/tmp/extracted/doc.po', bundle=bundle, member='af/doc.po')
+    )
+
+    ((path, body, _source_lang, _target_lang),) = model.sent
+    assert path == os.path.realpath(bundle)
+    # Its path in the bundle: another folder's doc.po is another file.
+    assert body['member'] == 'af/doc.po'
+
+
+@pytest.mark.parametrize('outcome', ['http-success', 'http-server-error', 'http-failed'])
+def test_a_save_during_the_files_sync_waits_for_it(tmp_path, outcome):
+    model = _pushing_model()
+    filename = str(tmp_path / 'af.po')
+    other = str(tmp_path / 'other.po')
+
+    model.push_store(_store_controller(PO, filename))
+    model.push_store(_store_controller(PO.replace(b'"Maak oop"', b'"Open dit"'), filename))
+    model.push_store(_store_controller(PO.replace(b'"Maak oop"', b'"Oop"'), filename))
+    model.push_store(_store_controller(PO, other))
+    # The first sync of each file is sent; the later saves wait.
+    assert [path for path, *_rest in model.sent] == [filename, other]
+
+    model.requests[0].emit(outcome, 'reply')
+
+    # Only the latest save follows, once.
+    assert len(model.sent) == 3
+    assert model.sent[2][1]['units'][0]['target'] == 'Oop'
+    model.requests[2].emit(outcome, 'reply')
+    model.push_store(_store_controller(PO, filename))
+    assert len(model.sent) == 4
+
+
+def test_saving_twice_replaces_a_changed_translation_on_the_server(tmp_path, monkeypatch):
+    from virtaal.support import test_tmserver, tmclient
+
+    app, port = test_tmserver._start_server(tmp_path / 'tm.db')
+    try:
+        model = _pushing_model()
+        model.tmclient = tmclient.TMClient('http://127.0.0.1:%d' % port, test_tmserver.TOKEN)
+        requests = []
+        monkeypatch.setattr(model.tmclient, 'add', lambda request: requests.append(request) or True)
+        filename = str(tmp_path / 'af.po')
+
+        for po in (PO, PO.replace(b'"Maak oop"', b'"Open dit"').replace(b'"Verlaat"', b'""')):
+            model.push_store(_store_controller(po, filename))
+            requests[-1].curl.perform()
+            requests[-1].handle_result()
+
+        matches = app.tmdb.translate_unit('Open', 'en', 'af')
+        assert [m['target'] for m in matches] == ['Open dit']
+        assert app.tmdb.translate_unit('Quit', 'en', 'af') == []
+        assert app.tmdb.store_stats(os.path.realpath(filename), 'en', 'af')['units'] == 1
+    finally:
+        while test_tmserver._servers:
+            test_tmserver._servers.pop().stop()

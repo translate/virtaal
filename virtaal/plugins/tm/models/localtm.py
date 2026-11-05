@@ -41,6 +41,8 @@ class TMModel(remotetm.TMModel):
     # listens. None when not waiting.
     _held_queries = None
     _held_save = None
+    # Files being synced, each with the save waiting for that sync to end.
+    _syncing = None
 
     # INITIALIZERS #
     def __init__(self, internal_name, controller):
@@ -172,9 +174,56 @@ class TMModel(remotetm.TMModel):
 
     def push_store(self, store_controller):
         if self.tmclient is not None:
-            super().push_store(store_controller)
+            self._sync_store(store_controller)
         elif self._held_queries is not None:
             self._held_save = store_controller
+
+    def _sync_store(self, store_controller):
+        """Sync the saved file into the local TM: a changed unit replaces
+        its earlier target and a unit no longer translated drops out. The
+        server leaves a file excluded from the TM alone."""
+        key = store_key(store_controller)
+        units = [
+            {**remotetm.unit2dict(unit), 'key': unit.getid()}
+            for unit in store_controller.store.get_units()
+            if unit.istranslated()
+        ]
+        sync = (key, units, self.source_lang, self.target_lang)
+        if self._syncing is None:
+            self._syncing = {}
+        # One sync per file at a time: the server could apply two out of
+        # order. A save meanwhile waits, replaced by any later one.
+        if key in self._syncing:
+            self._syncing[key] = sync
+        else:
+            self._send_sync(sync)
+
+    def _send_sync(self, sync):
+        key, units, source_lang, target_lang = sync
+        path, member = key
+        self._syncing[key] = None
+        request = self.tmclient.add_store(
+            path,
+            {'units': units, 'replace': True, 'member': member},
+            source_lang,
+            target_lang,
+        )
+        self.cache = {}
+        self._generation += 1
+
+        def done(*_args):
+            waiting = self._syncing.pop(key, None)
+            if waiting is not None and self.tmclient is not None:
+                self._send_sync(waiting)
+
+        for signal in (
+            'http-success',
+            'http-redirect',
+            'http-client-error',
+            'http-server-error',
+            'http-failed',
+        ):
+            request.connect(signal, done)
 
     def upload_store(self, store_controller):
         if self.tmclient is not None:
@@ -195,3 +244,13 @@ class TMModel(remotetm.TMModel):
                 os.kill(self.tmserver.pid, signal.SIGTERM)
                 logging.debug("killing tmserver with pid %d" % self.tmserver.pid)
         self.tmserver = None
+
+
+def store_key(store_controller):
+    """The open file's store in the local TM: its real path, and for a
+    bundle the bundle's with the file's path inside it."""
+    bundle = store_controller.get_bundle_filename()
+    filename = store_controller.store.get_filename()
+    if bundle:
+        return os.path.realpath(bundle), store_controller.project.get_proj_filename(filename)
+    return os.path.realpath(filename), ''

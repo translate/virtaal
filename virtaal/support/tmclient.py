@@ -126,12 +126,15 @@ class TMClient(HTTPClient):
             request.connect("http-success", _json_callback(callback))
 
     def add_store(self, filename, store, source_lang, target_lang, callback=None):
+        """@returns: The request; it fails from the main loop if the queue
+        was too full to send it."""
         request = self._request(
             "/%s/%s/store" % (source_lang, target_lang), filename, "POST", json.dumps(store)
         )
         self.add(request)
         if callback:
             request.connect("http-success", _json_callback(callback))
+        return request
 
     def forget_store(self, store, source_lang, target_lang, callback=None):
         request = self._request(

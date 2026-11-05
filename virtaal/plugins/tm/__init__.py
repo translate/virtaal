@@ -26,6 +26,7 @@ class Plugin(BasePlugin):
         'known_models': '',
         'max_matches': '5',
         'min_quality': '70',
+        'abstract_placeables': 'True',
     }
 
     # INITIALIZERS #

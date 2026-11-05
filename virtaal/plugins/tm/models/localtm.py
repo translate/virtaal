@@ -5,6 +5,7 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import json
 import logging
 import os
 import socket
@@ -41,7 +42,10 @@ class TMModel(remotetm.TMModel):
     # listens. None when not waiting.
     _held_queries = None
     _held_save = None
-    # Files being synced, each with the save waiting for that sync to end.
+    # (send, fail) for other requests: send() once it listens, fail() if
+    # it never does.
+    _held_calls = ()
+    # Stores with a request under way, each with those waiting for it.
     _syncing = None
 
     # INITIALIZERS #
@@ -144,10 +148,13 @@ class TMModel(remotetm.TMModel):
         if process is not self.tmserver:
             # Stopped since.
             return False
-        queries, save = self._held_queries, self._held_save
+        queries, save, calls = self._held_queries, self._held_save, self._held_calls
         self._held_queries = self._held_save = None
+        self._held_calls = ()
         if url is None:
             logging.warning("The local TM server didn't start")
+            for _send, fail in calls:
+                fail()
             return False
         from virtaal.support import tmclient
 
@@ -156,7 +163,19 @@ class TMModel(remotetm.TMModel):
             self.push_store(save)
         for query_str in queries or ():
             self._request(query_str)
+        for send, _fail in calls:
+            send()
         return False
+
+    def _when_ready(self, send, fail):
+        """send() now, or once the server listens if it is starting;
+        fail() if it never does."""
+        if self.tmclient is not None:
+            send()
+        elif self._held_queries is not None:
+            self._held_calls = [*self._held_calls, (send, fail)]
+        else:
+            fail()
 
     def _request(self, query_str):
         if self.tmclient is not None:
@@ -188,34 +207,50 @@ class TMModel(remotetm.TMModel):
             for unit in store_controller.store.get_units()
             if unit.istranslated()
         ]
-        sync = (key, units, self.source_lang, self.target_lang)
+        source_lang, target_lang = self.source_lang, self.target_lang
+
+        def send():
+            path, member = key
+            request = self.tmclient.add_store(
+                path,
+                {'units': units, 'replace': True, 'member': member},
+                source_lang,
+                target_lang,
+            )
+            self.cache = {}
+            self._generation += 1
+            return request
+
+        self._one_at_a_time(key, send, latest_only=True)
+
+    def _one_at_a_time(self, key, send, latest_only=False):
+        """Run C{send()}, which returns a request for the store at C{key}
+        (or None), once no other request for that store is under way: the
+        server could apply two out of order. With C{latest_only} it takes
+        the place of a waiting one sent the same way (an earlier save)."""
         if self._syncing is None:
             self._syncing = {}
-        # One sync per file at a time: the server could apply two out of
-        # order. A save meanwhile waits, replaced by any later one.
-        if key in self._syncing:
-            self._syncing[key] = sync
-        else:
-            self._send_sync(sync)
+        if key not in self._syncing:
+            self._syncing[key] = []
+            self._send_next(key, send)
+            return
+        waiting = self._syncing[key]
+        if latest_only:
+            waiting[:] = [w for w in waiting if not w[1]]
+        waiting.append((send, latest_only))
 
-    def _send_sync(self, sync):
-        key, units, source_lang, target_lang = sync
-        path, member = key
-        self._syncing[key] = None
-        request = self.tmclient.add_store(
-            path,
-            {'units': units, 'replace': True, 'member': member},
-            source_lang,
-            target_lang,
-        )
-        self.cache = {}
-        self._generation += 1
-
+    def _send_next(self, key, send):
         def done(*_args):
-            waiting = self._syncing.pop(key, None)
-            if waiting is not None and self.tmclient is not None:
-                self._send_sync(waiting)
+            waiting = self._syncing[key]
+            if waiting:
+                self._send_next(key, waiting.pop(0)[0])
+            else:
+                del self._syncing[key]
 
+        request = send()
+        if request is None:
+            done()
+            return
         for signal in (
             'http-success',
             'http-redirect',
@@ -228,6 +263,62 @@ class TMModel(remotetm.TMModel):
     def upload_store(self, store_controller):
         if self.tmclient is not None:
             super().upload_store(store_controller)
+
+    def import_file(self, path, on_done, on_error):
+        """Import the translation file at C{path} into the local TM, as a
+        store of its own keyed by its real path, without opening it.
+
+        The server reads the file, filing each unit under the file's own
+        languages where the format has them, else under the current pair.
+        C{on_done(path, added)} runs with the number of translations the
+        TM didn't have yet, C{on_error(path)} if the file can't be read
+        or imported."""
+        path = os.path.realpath(path)
+        try:
+            with open(path, 'rb') as f:
+                data = f.read()
+        except OSError as e:
+            logging.warning("Can't import %s into the local TM: %s", path, e)
+            on_error(path)
+            return
+        # An empty body would make curl read the upload from stdin.
+        if not data:
+            on_error(path)
+            return
+        langs = self.source_lang, self.target_lang
+        self._when_ready(
+            lambda: self._one_at_a_time(
+                (path, ''), lambda: self._import_data(path, data, *langs, on_done, on_error)
+            ),
+            lambda: on_error(path),
+        )
+
+    def _import_data(self, path, data, source_lang, target_lang, on_done, on_error):
+        request = self.tmclient.import_file(path, data, source_lang, target_lang)
+        if request is None:
+            on_error(path)
+            return None
+
+        def on_success(_request, reply):
+            try:
+                counts = json.loads(reply)
+            except ValueError:
+                counts = None
+            if not isinstance(counts, dict):
+                on_error(path)
+                return
+            self.cache = {}
+            self._generation += 1
+            on_done(path, counts.get('added', 0) + counts.get('replaced', 0))
+
+        def on_failure(_request, reason):
+            logging.warning("The local TM didn't import %s: %s", path, reason)
+            on_error(path)
+
+        request.connect('http-success', on_success)
+        for signal in ('http-redirect', 'http-client-error', 'http-server-error', 'http-failed'):
+            request.connect(signal, on_failure)
+        return request
 
     def destroy(self):
         self._signal_tracker.disconnect_all()

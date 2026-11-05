@@ -74,7 +74,14 @@ when it starts.
 amaGama
 =======
 Translations from Free and Open Source Software projects, from `amaGama
-<https://amagama.translatehouse.org/>`_. On by default.
+<https://amagama.translatehouse.org/>`_. On by default. Where the server
+supports it, Virtaal sends your text with each placeable (a variable, tag, URL,
+e-mail address, file name or number) replaced by a marker, so those never
+leave your computer, and amaGama also finds translations whose placeables
+differ from yours. The text goes as it is to a server without a matching API
+v2 (an older one, or one using another abstraction version, as amaGama's does
+for now), for text that is only placeables, and with ``abstract_placeables =
+False`` (see :ref:`tips#tips_and_tricks`).
 
 .. _suggestions#apertium:
 

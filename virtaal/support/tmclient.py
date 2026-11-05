@@ -155,3 +155,45 @@ class TMClient(HTTPClient):
         self.add(request)
         if callback:
             request.connect("http-success", _json_callback(callback))
+
+    def list_stores(self):
+        """Ask for every store in the TM, with its counts per language pair.
+        @returns: The request, or None if the queue was too full to send it."""
+        request = self._request("/stores", None, "GET")
+        if not self.add(request):
+            return None
+        return request
+
+    def _store_request(self, path, member, source_lang, target_lang, method):
+        route = "/%s/%s/store" % (source_lang, target_lang)
+        if not path:
+            # The legacy store: an empty path after the slash.
+            route += "/"
+        params = {'member': member} if member else None
+        return self._request(route, path, method, params=params)
+
+    def remove_store(self, path, source_lang, target_lang, member=''):
+        """Remove what the store at C{path} added for this language pair.
+        @returns: The request, or None if the queue was too full to send it."""
+        request = self._store_request(path, member, source_lang, target_lang, "DELETE")
+        if not self.add(request):
+            return None
+        return request
+
+    def export_tmx(self, source_lang, target_lang, path=None, member=''):
+        """Ask for the TM's entries for this language pair as TMX, only
+        those of the store at C{path} if given.
+        @returns: The request, or None if the queue was too full to send it."""
+        params = None
+        if path is not None:
+            params = {'store': path}
+            if member:
+                params['member'] = member
+        request = self._request(
+            "/%s/%s/export" % (source_lang, target_lang), None, "GET", params=params
+        )
+        # A big TM takes the server a while to write.
+        request.curl.setopt(pycurl.TIMEOUT, 600)
+        if not self.add(request):
+            return None
+        return request

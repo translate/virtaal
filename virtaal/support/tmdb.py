@@ -44,7 +44,9 @@ import time
 from sqlite3 import dbapi2
 
 from translate.lang import data
+from translate.misc.xml_helpers import getXMLlang, getXMLspace
 from translate.search.lshtein import LevenshteinComparer
+from translate.storage import tmx
 
 from virtaal.support import shareddb
 
@@ -459,13 +461,12 @@ DROP TRIGGER IF EXISTS sources_delete_trig;
         them."""
         pairs = {}
         for unit in store.units:
-            if unit.istranslatable() and unit.istranslated():
-                langs = unit_languages(unit, source_lang, target_lang)
+            for langs, source, target in unit_translations(unit, source_lang, target_lang):
                 pair = tuple(data.normalize_code(lang) for lang in langs)
                 pairs.setdefault(pair, []).append(
                     {
-                        "source": unit.source,
-                        "target": unit.target,
+                        "source": source,
+                        "target": target,
                         "context": unit.getcontext(),
                         "key": unit.getid(),
                     }
@@ -857,6 +858,48 @@ def unit_languages(unit, source_lang=None, target_lang=None):
     if not target_lang:
         raise LanguageError("undefined target language")
     return source_lang, target_lang
+
+
+def _language_tag_key(language):
+    """An XML language tag in a form to compare: en_US and en-us match."""
+    return language.replace("_", "-").lower() if language else None
+
+
+def unit_translations(unit, source_lang=None, target_lang=None):
+    """C{unit}'s ((source language, target language), source, target)
+    for each translation it holds: none or one, or for a TMX unit one per
+    language with text after its source's."""
+    nodes = unit.getlanguageNodes() if isinstance(unit, tmx.tmxunit) else []
+    if len(nodes) < 2:
+        if not (unit.istranslatable() and unit.istranslated()):
+            return []
+        return [(unit_languages(unit, source_lang, target_lang), unit.source, unit.target)]
+    # The unit's own srclang, else the header's: read from the XML, as
+    # translate-toolkit before 3.18 doesn't take it from the header.
+    header = unit.xmlelement.getroottree().getroot().find("header")
+    srclang = unit.xmlelement.get("srclang") or (header is not None and header.get("srclang"))
+    xml_space = getXMLspace(unit.xmlelement, unit._default_xml_space)
+    langs = [getXMLlang(node) for node in nodes]
+    texts = [unit.getNodeText(node, xml_space) for node in nodes]
+    # "*all*": any of them; the first is taken.
+    wanted = _language_tag_key(srclang) if srclang and srclang != "*all*" else None
+    source_index = next(
+        (i for i, lang in enumerate(langs) if wanted and _language_tag_key(lang) == wanted), 0
+    )
+    source = texts[source_index]
+    if not source:
+        return []
+    source_lang = langs[source_index] or (srclang if wanted else None) or source_lang
+    if not source_lang:
+        raise LanguageError("undefined source language")
+    translations = []
+    for i, (lang, text) in enumerate(zip(langs, texts)):
+        if i == source_index or not text:
+            continue
+        if not (lang or target_lang):
+            raise LanguageError("undefined target language")
+        translations.append(((source_lang, lang or target_lang), source, text))
+    return translations
 
 
 def unit_key(unit):

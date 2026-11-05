@@ -14,6 +14,7 @@ import time
 
 from virtaal.support.httpclient import HTTPClient
 
+from . import mtplaceables
 from .models.basetmmodel import BaseTMModel
 from .models.remotetm import retry_after
 
@@ -37,6 +38,10 @@ class KeyedMTModel(BaseTMModel):
     """Seconds to send nothing after a refusal to answer now, without a
     Retry-After."""
     MAX_RETRY_AFTER = 900
+
+    protection = None
+    """How the source's placeables are marked up for the service, as an
+    mtplaceables style; None to send the text as it is."""
 
     client = None
     _stopped = False
@@ -112,10 +117,10 @@ class KeyedMTModel(BaseTMModel):
         translate."""
         raise NotImplementedError
 
-    def _translate_request(self, query_str, source_lang, target_lang):
-        """The RESTRequest asking for query_str's translation; None if it
-        is too long for the service. A cut text would be translated only in
-        part, so it isn't sent."""
+    def _translate_request(self, protected, source_lang, target_lang):
+        """The RESTRequest asking for the translation of protected, an
+        mtplaceables.Protected; None if it is too long for the service. A
+        cut text would be translated only in part, so it isn't sent."""
         raise NotImplementedError
 
     def _translation(self, reply):
@@ -155,14 +160,16 @@ class KeyedMTModel(BaseTMModel):
             return
 
         query_str = unit.source
-        if query_str in self.cache:
-            self.emit('match-found', query_str, self.cache[query_str])
+        protected = self._protect(query_str)
+        # Strings that differ only in placeables can share a translation.
+        if protected.text in self.cache:
+            self._found(query_str, protected, self.cache[protected.text])
             return
         if self._waiting() or self._awaiting(query_str):
             return
-        request = self._translate_request(query_str, *pair)
+        request = self._translate_request(protected, *pair)
         if request is None:
-            self.cache[query_str] = []
+            self.cache[protected.text] = None
             return
         cache = self.cache
         if self._send(
@@ -174,7 +181,29 @@ class KeyedMTModel(BaseTMModel):
 
     def has_cached(self, query_str):
         # Also true where nothing would be sent.
-        return self._stopped or self._waiting() or super().has_cached(query_str)
+        return (
+            self._stopped
+            or self._waiting()
+            or self._awaiting(query_str)
+            or self._protect(query_str).text in self.cache
+        )
+
+    def _protect(self, query_str):
+        if self.protection is None:
+            return mtplaceables.Protected(query_str, (), False)
+        return self.protection.protect(query_str)
+
+    def _found(self, query_str, protected, text):
+        if text is None:
+            self.emit('match-found', query_str, [])
+            return
+        restored = mtplaceables.Restored(text, text)
+        if protected.markup:
+            restored = self.protection.restore(text, protected)
+            if restored.returned != restored.text:
+                logging.debug('%s: placeables moved in %r', self.service_name, text)
+        match = mtplaceables.suggestion(query_str, restored, self._tmsource())
+        self.emit('match-found', query_str, [match])
 
     def requests_in_flight(self):
         return len(self.client.requests) if self.client is not None else 0
@@ -189,15 +218,11 @@ class KeyedMTModel(BaseTMModel):
             return
         if not isinstance(text, str) or not text.strip():
             return
-        match = {
-            'source': query_str,
-            'target': text,
-            'tmsource': self._tmsource(),
-        }
-        cache[query_str] = [match]
+        protected = self._protect(query_str)
+        cache[protected.text] = text
         # Not for a reply asked for before a language or style change.
         if cache is self.cache:
-            self.emit('match-found', query_str, [match])
+            self._found(query_str, protected, text)
 
     def got_languages(self, request, val):
         try:

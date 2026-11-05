@@ -270,6 +270,28 @@ says how many translations were added. Importing a file again updates its
 translations the same way saving does. The menu item is there only while the
 Local Translation Memory is one of the sources of suggestions.
 
+To see what is in the local TM, open :menuselection:`Edit --> Preferences`
+(:menuselection:`Virtaal --> Settings…` on macOS), select Translation Memory
+on the :guilabel:`Plug-ins` tab, click its :guilabel:`Configure…` button, then
+do the same for Local Translation Memory in the list of sources.
+The Local Translation Memory window lists each file, per language pair, with
+how many translations it holds, when it last changed, and whether it was saved
+or imported; hover over a file for its full path. A file that is no longer where
+it was is marked "file not found", and translations added before Virtaal
+recorded their files are listed as "Earlier translations (file not
+recorded)", with no type.
+
+Shift-click or Ctrl-click (Cmd-click on macOS) selects several rows, and
+clicking below the rows clears the selection.
+
+- :guilabel:`Remove` takes the selected rows' translations out of the TM,
+  after asking. A translation another file also added stays.
+- :guilabel:`Export All…` saves all of the selected rows' language pairs (or
+  the current one, with nothing selected) as a TMX file, which other
+  translation tools can import; :guilabel:`Export Selected…` saves only the
+  selected rows' translations. The window then says where the file went, with
+  a :guilabel:`Show in Folder` button.
+
 The first time this version of Virtaal opens a ``tm.db`` from an older
 version, it saves a copy of it as ``tm-v0.db`` beside it before updating it,
 or updates it without one if the copy can't be made.

@@ -936,6 +936,132 @@ def test_reimporting_a_file_without_a_language_removes_its_units(db_path):
     assert db.translate_unit(SHORT, 'en', 'af')[0]['target'] == 'Maak dit oop'
 
 
+TMX_HEADER = (
+    b'<tmx version="1.4"><header srclang="en" adminlang="en" datatype="plaintext"'
+    b' segtype="sentence" creationtool="test" creationtoolversion="1" o-tmf="test"/><body>'
+)
+
+
+def _tmx(*tus):
+    return tmx.tmxfile.parsestring(TMX_HEADER + b''.join(tus) + b'</body></tmx>')
+
+
+def _tuv(lang, text):
+    return b'<tuv xml:lang="%s"><seg>%s</seg></tuv>' % (lang, text)
+
+
+def test_import_store_files_a_tmx_under_its_tuvs_languages(db_path):
+    store = _tmx(b'<tu>' + _tuv(b'en', SHORT.encode()) + _tuv(b'de', b'Offne es') + b'</tu>')
+
+    db = tmdb.TMDB(db_path)
+    counts = db.import_store(store, '/home/user/memory.tmx', 'en', 'af')
+
+    assert counts['added'] == 1
+    assert db.translate_unit(SHORT, 'en', 'de')[0]['target'] == 'Offne es'
+    assert db.translate_unit(SHORT, 'en', 'af') == []
+
+
+def test_import_store_takes_each_language_of_a_multilingual_tmx(db_path):
+    store = _tmx(
+        b'<tu>'
+        + _tuv(b'en', SHORT.encode())
+        + _tuv(b'de', b'Offne es')
+        + _tuv(b'fr', b'Ouvre-le')
+        + b'</tu>',
+        b'<tu srclang="de">' + _tuv(b'fr', b'Bonjour') + _tuv(b'de', b'Guten Tag') + b'</tu>',
+    )
+
+    db = tmdb.TMDB(db_path)
+    db.import_store(store, '/home/user/memory.tmx', 'en', 'af')
+
+    assert db.translate_unit(SHORT, 'en', 'de')[0]['target'] == 'Offne es'
+    assert db.translate_unit(SHORT, 'en', 'fr')[0]['target'] == 'Ouvre-le'
+    assert db.translate_unit('Guten Tag', 'de', 'fr')[0]['target'] == 'Bonjour'
+
+
+def test_import_store_takes_a_tmx_language_after_an_empty_one(db_path):
+    # translate-toolkit's target is the second tuv: empty here.
+    store = _tmx(
+        b'<tu>'
+        + _tuv(b'en', SHORT.encode())
+        + _tuv(b'af', b'')
+        + _tuv(b'de', b'Offne es')
+        + b'</tu>'
+    )
+
+    db = tmdb.TMDB(db_path)
+    counts = db.import_store(store, '/home/user/memory.tmx', 'en', 'af')
+
+    assert counts['added'] == 1
+    assert db.translate_unit(SHORT, 'en', 'de')[0]['target'] == 'Offne es'
+    assert db.translate_unit(SHORT, 'en', 'af') == []
+
+
+def test_import_store_takes_an_untagged_tmx_source_language_from_the_header(db_path):
+    store = _tmx(
+        b'<tu><tuv><seg>%s</seg></tuv>' % SHORT.encode() + _tuv(b'de', b'Offne es') + b'</tu>'
+    )
+
+    db = tmdb.TMDB(db_path)
+    db.import_store(store, '/home/user/memory.tmx')
+
+    assert db.translate_unit(SHORT, 'en', 'de')[0]['target'] == 'Offne es'
+
+
+def test_import_store_takes_the_first_tmx_tuv_without_a_srclang(db_path):
+    header = TMX_HEADER.replace(b' srclang="en"', b'')
+    store = tmx.tmxfile.parsestring(
+        header
+        + b'<tu>'
+        + _tuv(b'en', SHORT.encode())
+        + b'<tuv><seg>Maak dit oop</seg></tuv></tu></body></tmx>'
+    )
+
+    db = tmdb.TMDB(db_path)
+    db.import_store(store, '/home/user/memory.tmx', 'en', 'af')
+
+    assert db.translate_unit(SHORT, 'en', 'af')[0]['target'] == 'Maak dit oop'
+
+
+def test_import_store_skips_a_tmx_unit_with_an_empty_source(db_path):
+    store = _tmx(b'<tu>' + _tuv(b'en', b'') + _tuv(b'de', b'Offne es') + b'</tu>')
+
+    db = tmdb.TMDB(db_path)
+
+    assert db.import_store(store, '/home/user/memory.tmx', 'en', 'af')['added'] == 0
+
+
+@pytest.mark.parametrize(
+    'tuvs',
+    [
+        b'<tuv><seg>Open it</seg></tuv><tuv><seg>Offne es</seg></tuv>',
+        b'<tuv xml:lang="en"><seg>Open it</seg></tuv><tuv><seg>Offne es</seg></tuv>',
+    ],
+    ids=['no-source-language', 'no-target-language'],
+)
+def test_unit_translations_of_a_tmx_unit_without_languages(tuvs):
+    header = TMX_HEADER.replace(b' srclang="en"', b'')
+    store = tmx.tmxfile.parsestring(header + b'<tu>' + tuvs + b'</tu></body></tmx>')
+
+    with pytest.raises(tmdb.LanguageError):
+        tmdb.unit_translations(store.units[0])
+
+
+def test_import_store_finds_a_tmx_source_whatever_its_tags_case(db_path):
+    store = tmx.tmxfile.parsestring(
+        TMX_HEADER.replace(b'srclang="en"', b'srclang="EN_us"')
+        + b'<tu>'
+        + _tuv(b'de', b'Offne es')
+        + _tuv(b'en-US', SHORT.encode())
+        + b'</tu></body></tmx>'
+    )
+
+    db = tmdb.TMDB(db_path)
+    db.import_store(store, '/home/user/memory.tmx', 'en', 'af')
+
+    assert db.translate_unit(SHORT, 'en-US', 'de')[0]['target'] == 'Offne es'
+
+
 def test_importing_a_file_with_nothing_translated_empties_its_store(db_path):
     db = tmdb.TMDB(db_path)
     db.sync_store(PO, [_unit(SHORT, 'Maak dit oop')], 'en', 'af')

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.0.1\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-12-18 07:40+0000\n"
+"POT-Creation-Date: 2026-12-18 07:43+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1628,7 +1628,7 @@ msgstr ""
 msgid "Imported"
 msgstr ""
 
-#: virtaal/plugins/tm/localtmdialog.py
+#: virtaal/plugins/tm/localtmdialog.py virtaal/plugins/tm/tmview.py
 msgid "_Remove"
 msgstr ""
 
@@ -1697,11 +1697,11 @@ msgid_plural "Remove %(count)d translations from the selected files?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: virtaal/plugins/tm/localtmdialog.py
+#: virtaal/plugins/tm/localtmdialog.py virtaal/plugins/tm/tmview.py
 msgid "Translations another file also added stay in the translation memory."
 msgstr ""
 
-#: virtaal/plugins/tm/localtmdialog.py
+#: virtaal/plugins/tm/localtmdialog.py virtaal/plugins/tm/tmview.py
 #, python-format
 msgid "Couldn't remove '%(file)s' from the translation memory."
 msgstr ""
@@ -1865,6 +1865,34 @@ msgstr ""
 #: virtaal/plugins/tm/tmview.py
 msgid "_Import into Translation Memory…"
 msgstr ""
+
+#. l10n: Ticked, saving the file adds its translations to the
+#. local translation memory; unticked, it leaves them out
+#: virtaal/plugins/tm/tmview.py
+msgid "Add to Local _TM on Save"
+msgstr ""
+
+#: virtaal/plugins/tm/tmview.py
+#, python-format
+msgid "Couldn't add '%(file)s' to the translation memory."
+msgstr ""
+
+#: virtaal/plugins/tm/tmview.py
+#, python-format
+msgid "'%(file)s' will be added to the translation memory when you save it."
+msgstr ""
+
+#. l10n: After unticking File > Add to Local TM on Save
+#: virtaal/plugins/tm/tmview.py
+#, python-format
+msgid ""
+"Stop adding '%(file)s' to the translation memory and remove the %(count)d "
+"translation it added?"
+msgid_plural ""
+"Stop adding '%(file)s' to the translation memory and remove the %(count)d "
+"translations it added?"
+msgstr[0] ""
+msgstr[1] ""
 
 #: virtaal/plugins/tm/tmview.py
 msgid "Import into Translation Memory"

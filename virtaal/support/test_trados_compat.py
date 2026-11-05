@@ -85,3 +85,83 @@ def test_the_dialog_formats_name_the_readers():
         multiterm.MultiTermXmlFile.Name,
         multiterm.SdltbFile.Name,
     ]
+
+
+# A Translator's Workbench text export as its RTF preamble and units
+# show it, with the RTF codes Workbench leaves in a segment: a character
+# style group around a tag, escaped braces, a hex character, a named
+# dash and a Unicode character.
+WORKBENCH_PREAMBLE = rb"""<RTF Preamble>
+<FontTable>
+{\fonttbl
+{\f1 \fmodern\fprq1 \fcharset0 Courier New;}}
+<StyleSheet>
+{\stylesheet
+{\St \s0 {\StN Normal}}
+{\St \cs6 {\StB \f1\cf6 }{\StN tw4winExternal}}}
+</RTF Preamble>
+"""
+WORKBENCH_UNIT = (
+    b"<TrU>\n<CrD>18012000, 13:18:35\n<CrU>CAROL-ANN\n%s\n</TrU>\n"  # codespell:ignore tru
+)
+WORKBENCH = WORKBENCH_PREAMBLE + b"".join(
+    WORKBENCH_UNIT % segments
+    for segments in (
+        rb"""<Seg L=EN-US>The {\cs6\f1\cf6\lang1024 \{\{name\}\}} program \endash  r\'e9sum\'e9
+<Seg L=DE-DE>Die Anwendung {\cs6\f1\cf6\lang1024 \{\{name\}\}} \u8364?""",
+        b"<Seg L=EN-US>Road Safety Education in our Schools\n<Seg L=DE-DE>Verkehrserziehung an Schulen",
+    )
+)
+
+
+def test_rtf_codes_are_stripped_and_escapes_kept():
+    assert trados_compat.rtf_to_text(r'a {\b\f1 bold} \{x\} \\ \'e9\u8364?b') == 'a bold {x} \\ é€b'
+    assert trados_compat.rtf_to_text(r'x \endash  y', {'\\endash': '–'}) == 'x – y'
+
+
+@pytest.mark.parametrize(
+    'rtf, text',
+    [
+        (r"\u8364\'80 x", '€ x'),
+        (r'{\uc0 \u8364 x}', '€x'),
+        (r'\uc2 \u8364??x', '€x'),
+        (r'\u-10179?\u-8704? x', '\U0001f600 x'),
+    ],
+)
+def test_a_unicode_characters_fallback_is_dropped(rtf, text):
+    assert trados_compat.rtf_to_text(rtf) == text
+
+
+def test_tabs_and_line_breaks_are_kept():
+    assert trados_compat.rtf_to_text(r'a\tab b\line c\par d') == 'a\tb\nc\nd'
+
+
+def test_a_workbench_segment_keeps_a_non_breaking_space_at_its_end():
+    trados = pytest.importorskip('translate.storage.trados', exc_type=ImportError)
+
+    assert trados.unescape('Total\\~') == 'Total\xa0'
+
+
+def test_a_workbench_export_has_plain_text_and_its_languages(tmp_path):
+    pytest.importorskip('translate.storage.trados', exc_type=ImportError)
+    path = tmp_path / 'export.txt'
+    path.write_bytes(WORKBENCH)
+
+    store = factory.getobject(str(path))
+
+    assert [(u.source, u.target) for u in store.units] == [
+        ('The {{name}} program – résumé', 'Die Anwendung {{name}} €'),
+        ('Road Safety Education in our Schools', 'Verkehrserziehung an Schulen'),
+    ]
+    assert (store.getsourcelanguage(), store.gettargetlanguage()) == ('EN-US', 'DE-DE')
+
+
+def test_the_tm_import_offers_workbench_files_when_translate_toolkit_reads_them():
+    names = [name for name, _exts in trados_compat.TM_IMPORT_FORMATS]
+    expected = ['Trados Studio Translation Memory', 'MultiTerm XML Termbase']
+    try:
+        from translate.storage import trados
+    except ImportError:
+        assert names == expected
+    else:
+        assert names == [*expected, trados.TradosTxtTmFile.Name]

@@ -14,6 +14,7 @@ from translate.lang.data import normalize
 
 from virtaal.common import pan_app
 from virtaal.controllers.basecontroller import BaseController
+from virtaal.support import sdlxliff_compat
 from virtaal.support.translate_compat import forceunicode
 
 
@@ -335,6 +336,10 @@ class TMController(BaseController):
         self.view.hide()
 
     def _needs_work(self, unit):
+        """Suggestions show unasked for a unit still to translate. A locked
+        Trados segment can't take one."""
+        if sdlxliff_compat.is_locked(unit):
+            return False
         # translate-toolkit counts a plural unit as translated once any
         # form is filled; one with an empty or missing form still needs
         # suggestions. Only the forms the editor shows count.

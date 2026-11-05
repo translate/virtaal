@@ -2449,6 +2449,28 @@ msgstr ""
 msgid "Locked: this translation can't be changed."
 msgstr ""
 
+#. l10n: Where Trados Studio's translation came from, e.g.
+#. "tm (Main TM), 100% match". The origin is Trados's own
+#. name: tm, mt, interactive, auto-propagated and others.
+#: virtaal/views/unitview.py
+#, python-format
+msgid "Origin: %(origin)s, %(percent)s%% match"
+msgstr ""
+
+#. l10n: Where Trados Studio's translation came from, e.g.
+#. "interactive". The origin is Trados's own name: tm, mt,
+#. interactive, auto-propagated and others.
+#: virtaal/views/unitview.py
+#, python-format
+msgid "Origin: %(origin)s"
+msgstr ""
+
+#. l10n: A comment in a Trados Studio file, and who wrote it.
+#: virtaal/views/unitview.py
+#, python-format
+msgid "Comment from %(user)s: %(comment)s"
+msgstr ""
+
 #: virtaal/views/unitview.py
 msgid "Move one step back in the workflow (Ctrl+Shift+Enter)"
 msgstr ""

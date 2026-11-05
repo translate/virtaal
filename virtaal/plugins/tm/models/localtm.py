@@ -378,6 +378,9 @@ class TMModel(remotetm.TMModel):
         """C{on_done(excluded, units)} for the open file: whether the local
         TM leaves it out, and how many of this pair's translations it
         added; C{on_error()} if the server doesn't say."""
+        self._when_ready(lambda: self._store_status(store_controller, on_done, on_error), on_error)
+
+    def _store_status(self, store_controller, on_done, on_error):
         key = store_key(store_controller)
         path, member = key
         request = self.tmclient.store_info(path, self.source_lang, self.target_lang, member)
@@ -402,12 +405,26 @@ class TMModel(remotetm.TMModel):
                 on_done(False, 0)
 
         request.connect('http-client-error', on_client_error)
-        _on_reply(request, on_success, on_error, "look up %s" % path, ignore_status=(404,))
+        # Asked on its own, not by the user: a failure only matters to them
+        # when they change the setting, which says so.
+        _on_reply(
+            request,
+            on_success,
+            on_error,
+            "look up %s" % path,
+            ignore_status=(404,),
+            log=logging.debug,
+        )
 
     def set_exclude(self, store_controller, exclude, on_done, on_error):
         """Keep the open file out of the local TM from now on, removing
         what it added, or let its next save add it again. C{on_done()}
         once the TM has it, C{on_error()} if it couldn't be changed."""
+        self._when_ready(
+            lambda: self._set_exclude(store_controller, exclude, on_done, on_error), on_error
+        )
+
+    def _set_exclude(self, store_controller, exclude, on_done, on_error):
         key = store_key(store_controller)
         path, member = key
         request = self.tmclient.set_exclude(
@@ -462,14 +479,14 @@ class TMModel(remotetm.TMModel):
         self.tmserver = None
 
 
-def _on_reply(request, on_success, on_error, action, ignore_status=()):
+def _on_reply(request, on_success, on_error, action, ignore_status=(), log=logging.warning):
     """Call C{on_success(reply)} when C{request} succeeds, else
     C{on_error()}, except for an HTTP status in C{ignore_status}."""
 
     def on_failure(_request, reason):
         if reason in ignore_status:
             return
-        logging.warning("The local TM couldn't %s: %s", action, reason)
+        log("The local TM couldn't %s: %s", action, reason)
         on_error()
 
     request.connect('http-success', lambda _request, reply: on_success(reply))

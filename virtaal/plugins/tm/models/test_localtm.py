@@ -1035,6 +1035,84 @@ def test_exclude_calls_report_a_full_queue(tmp_path, call, method):
     assert results == [('error',)]
 
 
+# A file opened with Virtaal is looked up before its server listens.
+
+
+def _starting(importing_model, monkeypatch):
+    model, app, send = importing_model
+    client, model.tmclient = model.tmclient, None
+    monkeypatch.setattr('virtaal.support.tmclient.TMClient', lambda url, token: client)
+    model.tmserver = 'the-process'
+    model._held_queries = []
+    return model, app, send, client
+
+
+def test_a_file_looked_up_before_the_server_listens_waits_for_it(
+    tmp_path, importing_model, monkeypatch, caplog
+):
+    model, _app, send, client = _starting(importing_model, monkeypatch)
+    caplog.set_level(logging.DEBUG)
+
+    results = _status(model, _store_controller(PO, str(tmp_path / 'af.po')))
+    assert results == []
+    model._tmserver_started('the-process', client.base_url, 'the-token')
+    send()
+
+    assert results == [('done', False, 0)]
+    assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+
+
+def test_excluding_a_file_before_the_server_listens_waits_for_it(
+    tmp_path, importing_model, monkeypatch
+):
+    model, app, send, client = _starting(importing_model, monkeypatch)
+    filename = str(tmp_path / 'af.po')
+    results, done, error = _results()
+
+    model.set_exclude(_store_controller(PO, filename), True, done, error)
+    assert results == []
+    model._tmserver_started('the-process', client.base_url, 'the-token')
+    send()
+
+    assert results == [('done',)]
+    assert app.tmdb.store_stats(os.path.realpath(filename), 'en', 'af')['exclude']
+
+
+def test_a_server_that_never_listens_fails_the_look_up_with_one_warning(tmp_path, caplog):
+    model = _pushing_model()
+    model.tmclient = None
+    model.tmserver = 'the-process'
+    model._held_queries = []
+    caplog.set_level(logging.DEBUG)
+
+    results = _status(model, _store_controller(PO, str(tmp_path / 'af.po')))
+    model._tmserver_started('the-process', None, 'the-token')
+
+    assert results == [('error',)]
+    warnings = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+    assert warnings == ["The local TM server didn't start"]
+
+
+def test_a_failed_look_up_of_the_open_file_is_only_debug_logged(tmp_path, caplog):
+    from virtaal.support import tmclient
+
+    model = _pushing_model()
+    model.tmclient = tmclient.TMClient('http://127.0.0.1:%d' % _closed_port())
+    requests = []
+    model.tmclient.add = lambda request: requests.append(request) or True
+    caplog.set_level(logging.DEBUG)
+
+    results = _status(model, _store_controller(PO, str(tmp_path / 'af.po')))
+    try:
+        requests[0].curl.perform()
+    except Exception as e:
+        requests[0].emit('http-failed', str(e))
+
+    assert results == [('error',)]
+    assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+    assert "couldn't look up" in caplog.text
+
+
 # Opening it: Configure… on the local TM in the sources dialog.
 
 

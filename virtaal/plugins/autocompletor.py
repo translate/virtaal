@@ -14,6 +14,9 @@ import unicodedata
 from collections import defaultdict
 
 from gi.repository import GLib
+from translate.storage.placeables import StringElem, general
+from translate.storage.placeables import parse as parse_placeables
+from translate.storage.placeables.terminology import TerminologyPlaceable
 
 from virtaal.controllers.baseplugin import BasePlugin
 from virtaal.views.widgets.textbox import TextBox
@@ -56,6 +59,8 @@ class AutoCompletor:
 
     DEFAULT_COMPLETION_LENGTH = 4  # The default minimum length of a word that may
     # be auto-completed.
+    FAST_COMPLETION_LENGTH = 2  # The minimum typed length that completes a
+    # placeable or term translation from the current unit's source.
 
     def __init__(self, main_controller, word_list=None, comp_len=DEFAULT_COMPLETION_LENGTH):
         """Constructor.
@@ -96,6 +101,23 @@ class AutoCompletor:
                 return w, w[len(word) :]
         return None, ''
 
+    def autocomplete_fast(self, prefix):
+        """Complete the end of C{prefix} to one of the current unit's
+        placeables or term translations, which may contain spaces and
+        punctuation."""
+        for candidate in self._fast_candidates:
+            first = max(0, len(prefix) - len(candidate) + 1)
+            last = len(prefix) - self.FAST_COMPLETION_LENGTH
+            for start in range(first, last + 1):
+                typed = prefix[start:]
+                if not candidate.startswith(typed):
+                    continue
+                # Don't complete "ab" in "tab" to "about".
+                if start > 0 and self._isword(prefix[start - 1]) and self._isword(candidate[0]):
+                    continue
+                return candidate, candidate[len(typed) :]
+        return None, ''
+
     def clear_widgets(self):
         """Release all registered widgets from the spell of auto-completion."""
         for w in set(self.widgets):
@@ -105,6 +127,7 @@ class AutoCompletor:
         """Remove all registered words; effectively turns off auto-completion."""
         self._word_list = []
         self._word_freq = defaultdict(lambda: 0)
+        self._fast_candidates = []
 
     def isusable(self, word):
         """Returns a value indicating if the given word should be kept as a
@@ -112,14 +135,17 @@ class AutoCompletor:
         return len(word) > self.comp_len + 2
 
     def set_unit(self, unit):
-        """Replace all words with the source and target words of the given
-        unit."""
+        """Replace all words with those of the given unit: its source and
+        target words, plus the placeables and term translations in its
+        source for L{autocomplete_fast()}."""
         self.clear_words()
         if unit is None:
             return
-        for text in self._strings(unit.source) + self._strings(unit.target):
+        sources = self._strings(unit.source)
+        for text in sources + self._strings(unit.target):
             self.add_words(self.wordsep_re.split(text), update=False)
         self._update_word_list()
+        self._fast_candidates = self._placeable_candidates(sources)
 
     def remove_widget(self, widget):
         """Remove a widget (currently only L{TextBox}s are accepted) from
@@ -151,12 +177,18 @@ class AutoCompletor:
         self._textbox_insert_ids[textbox] = handler_id
         self.widgets.add(textbox)
 
+    def _isword(self, char):
+        return not self.wordsep_re.match(char)
+
     def _on_insert_text(self, textbox, text, offset, elem):
-        if not isinstance(text, str) or self.wordsep_re.match(text):
+        if not isinstance(text, str) or text.isspace():
+            return
+        # Placeables may start with or contain punctuation (%s, <b>, URLs).
+        if not self._fast_candidates and self.wordsep_re.match(text):
             return
         # We are only interested in single character insertions, otherwise we
         # react similarly for paste and similar events
-        if len(text) > 1:
+        if len(text) != 1:
             return
 
         prefix = str(textbox.get_text(0, offset) + text)
@@ -168,32 +200,53 @@ class AutoCompletor:
         if not self.wordsep_re.match(right_lim):
             return
 
-        lastword = self.wordsep_re.split(prefix)[-1]
-
-        if len(lastword) >= self.comp_len:
+        completed_word, word_postfix = self.autocomplete_fast(prefix)
+        if not completed_word:
+            if self.wordsep_re.match(text):
+                return
+            lastword = self.wordsep_re.split(prefix)[-1]
+            if len(lastword) < self.comp_len:
+                return
             completed_word, word_postfix = self.autocomplete(lastword)
             if completed_word == lastword:
                 return
 
-            if completed_word:
-                # Updating of the buffer is deferred until after this signal
-                # and its side effects are taken care of. We abuse
-                # GLib.idle_add for that.
-                insert_offset = offset + 1  # len(text) == 1
+        if completed_word:
+            # Updating of the buffer is deferred until after this signal
+            # and its side effects are taken care of. We abuse
+            # GLib.idle_add for that.
+            insert_offset = offset + 1  # len(text) == 1
 
-                def suggest_completion():
-                    textbox.handler_block(self._textbox_insert_ids[textbox])
-                    # logging.debug("textbox.suggestion = {'text': u'%s', 'offset': %d}" % (word_postfix, insert_offset))
-                    textbox.suggestion = {'text': word_postfix, 'offset': insert_offset}
-                    textbox.handler_unblock(self._textbox_insert_ids[textbox])
+            def suggest_completion():
+                textbox.handler_block(self._textbox_insert_ids[textbox])
+                # logging.debug("textbox.suggestion = {'text': u'%s', 'offset': %d}" % (word_postfix, insert_offset))
+                textbox.suggestion = {'text': word_postfix, 'offset': insert_offset}
+                textbox.handler_unblock(self._textbox_insert_ids[textbox])
 
-                    sel_iter_start = buffer.get_iter_at_offset(insert_offset)
-                    sel_iter_end = buffer.get_iter_at_offset(insert_offset + len(word_postfix))
-                    buffer.select_range(sel_iter_start, sel_iter_end)
+                sel_iter_start = buffer.get_iter_at_offset(insert_offset)
+                sel_iter_end = buffer.get_iter_at_offset(insert_offset + len(word_postfix))
+                buffer.select_range(sel_iter_start, sel_iter_end)
 
-                    return False
+                return False
 
-                GLib.idle_add(suggest_completion, priority=GLib.PRIORITY_HIGH)
+            GLib.idle_add(suggest_completion, priority=GLib.PRIORITY_HIGH)
+
+    def _placeable_candidates(self, sources):
+        placeables_controller = getattr(self.main_controller, 'placeables_controller', None)
+        parsers = getattr(placeables_controller, 'parsers', None)
+        if not parsers:
+            return []
+        candidates = []
+        for text in sources:
+            for node in parse_placeables(text, parsers).depth_first():
+                if isinstance(node, TerminologyPlaceable):
+                    candidates.extend(sorted(node.translations))
+                elif type(node) is not StringElem and not isinstance(
+                    node, general.PunctuationPlaceable
+                ):
+                    candidates.append(str(node))
+        candidates = [c for c in candidates if len(c) > self.FAST_COMPLETION_LENGTH]
+        return list(dict.fromkeys(candidates))
 
     def _remove_textbox(self, textbox):
         """Remove the given L{TextBox} from the list of widgets to do

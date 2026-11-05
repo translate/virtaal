@@ -90,6 +90,8 @@ Apertium
 Free machine translation from `Apertium <https://www.apertium.org/>`_. It
 covers some language pairs only, many of them between related languages. No
 key needed.
+Apertium leaves your :doc:`placeables <placeables>` untranslated, though it
+keeps each where it is in your text, even when the words around it move.
 
 .. _suggestions#google_translate:
 
@@ -98,6 +100,8 @@ Google Translate
 Machine translation from Google Cloud's Translation API. You need an API key
 from your Google Cloud account: enter it with Google Translate's
 :guilabel:`Configure…` button.
+Google Translate is asked to leave your :doc:`placeables <placeables>`
+untranslated.
 
 .. _suggestions#deepl:
 

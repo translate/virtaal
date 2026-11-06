@@ -21,6 +21,8 @@ _PLACEHOLDER_RE = re.compile(r'%%|%\((query|querylang|nonquerylang|srclang|tgtla
 _LANG_PLACEHOLDERS = ('querylang', 'nonquerylang', 'srclang', 'tgtlang')
 _LANG_CODE_RE = re.compile(r'[A-Za-z0-9_@-]+\Z')
 _SITE_RE = re.compile(r'([A-Za-z][A-Za-z0-9+.-]*:)?(?://)?([^/?#]*)')
+# What a % in a look-up URL can start: a placeholder, %% or a URL escape such as %20.
+_VALID_PERCENT_RE = re.compile(_PLACEHOLDER_RE.pattern + r'|%[0-9A-Fa-f]{2}')
 
 
 def _fill_url(url, values):
@@ -501,6 +503,11 @@ class WebLookupAddDialog:
         if not host:
             # Nor while the host is.
             return False, ''
+        if '%' in _VALID_PERCENT_RE.sub('', url):
+            return False, _(
+                # l10n: Keep %(percent)s, %(escaped)s and %(query)s as they are.
+                'Write a literal %(percent)s as %(escaped)s, and use %(query)s for the selected text.'
+            ) % {'percent': '%', 'escaped': '%25', 'query': '%(query)s'}
         if 'query' not in {m.group(1) for m in _PLACEHOLDER_RE.finditer(url)}:
             # l10n: Keep %(query)s as it is: the URL's place for the selected text.
             return True, _('Without %(query)s the look-up always opens the same page.') % {

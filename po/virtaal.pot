@@ -1406,6 +1406,14 @@ msgstr ""
 msgid "The URL must start with http:// or https://."
 msgstr ""
 
+#. l10n: Keep %(percent)s, %(escaped)s and %(query)s as they are.
+#: virtaal/plugins/lookup/models/weblookup.py
+#, python-format
+msgid ""
+"Write a literal %(percent)s as %(escaped)s, and use %(query)s for the "
+"selected text."
+msgstr ""
+
 #. l10n: Keep %(query)s as it is: the URL's place for the selected text.
 #: virtaal/plugins/lookup/models/weblookup.py
 #, python-format

@@ -41,10 +41,24 @@ directory to the corresponding directory on the other account/computer.
 
 Recovering Unsaved Changes
 ==========================
+If Virtaal crashes, or is closed from outside as described below, it reopens
+the file you were translating at the same unit the next time it starts,
+instead of showing the welcome screen. It also puts back the changes you
+hadn't saved: after a crash a notice offers to recover or discard them,
+otherwise they are restored straight away. A project bundle (a ``.zip``) or a
+file you have just updated from a template reopens at the same unit, but
+without the unsaved changes. If Virtaal crashes twice in a row while reopening
+a file, it shows the welcome screen instead, with a notice offering to reopen
+it.
+
+Quitting Virtaal or closing the file yourself doesn't reopen it next time,
+unless the notice offering to recover unsaved changes was still showing: those
+changes are offered again.
+
 On Linux and macOS, if Virtaal is closed from outside while a file has unsaved
 changes (closing the terminal it was started from, ``kill``, or on Linux
-logging out or shutting down), it doesn't change the file. Instead it keeps a
-copy with your changes in the ``unsaved`` folder of Virtaal's configuration
+logging out or shutting down), it doesn't change the file. As well as
+restoring your changes at the next start, it keeps a copy with them in the ``unsaved`` folder of Virtaal's configuration
 directory (listed at the top of this page, for example ``~/.virtaal/unsaved/``
 on Linux). If it can't write the copy, it asks whether to save your changes, as
 usual. This doesn't happen on Windows. Each copy is named after the time,

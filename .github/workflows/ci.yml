@@ -529,7 +529,7 @@ jobs:
         # The gtk group builds PyGObject against apt's GTK3 headers.
         # --no-editable: installed the way a user's pip install is.
         run: |
-          uv sync --locked --no-editable --extra spellcheck --group test --group gtk
+          uv sync --locked --no-editable --extra spellcheck --extra termbase --group test --group gtk
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Compile-check all Python files
@@ -604,7 +604,7 @@ jobs:
 
       - name: Install virtaal
         # Every locked package goes into the venv, even one the distro has.
-        run: uv sync --locked --no-editable --extra spellcheck --group test
+        run: uv sync --locked --no-editable --extra spellcheck --extra termbase --group test
 
       - name: Run tests
         if: steps.queue.outputs.tested != 'true'
@@ -717,7 +717,7 @@ jobs:
       - name: Install virtaal
         # The gtk group builds PyGObject against gvsbuild's GTK3.
         run: |
-          uv sync --locked --no-editable --group test --group gtk
+          uv sync --locked --no-editable --extra termbase --group test --group gtk
           "$PWD\.venv\Scripts" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Ensure GTK3 DLLs are found by Python's extension loader
@@ -865,7 +865,7 @@ jobs:
       - name: Install virtaal
         # The build-app group has PyInstaller.
         run: |
-          uv sync --locked --no-editable --extra spellcheck --group gtk --group build-app
+          uv sync --locked --no-editable --extra spellcheck --extra termbase --group gtk --group build-app
           "$PWD\.venv\Scripts" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Ensure GTK3 DLLs are found by Python's extension loader
@@ -1337,7 +1337,7 @@ jobs:
         # GTK3/PyGObject need no install here (unlike Linux) - the
         # --system-site-packages venv above sees Homebrew's `gi` directly.
         # Every locked package goes into the venv, even one Homebrew has.
-        run: uv sync --locked --no-editable --extra spellcheck --group test
+        run: uv sync --locked --no-editable --extra spellcheck --extra termbase --group test
 
       - name: Compile-check all Python files
         # Tracked files only: a checkout-local venv (macOS) or build output

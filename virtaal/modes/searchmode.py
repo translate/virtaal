@@ -335,6 +335,7 @@ class SearchMode(BaseMode):
             max_matches=self.MAX_RESULTS,
         )
         self._timed_out_search = None
+        error = None
         try:
             self.filter = GrepFilter(searchstring=self.ent_search.get_text(), **filter_args)
             self.matches, indexes = self.filter.getmatches(store_units)
@@ -343,8 +344,12 @@ class SearchMode(BaseMode):
             # nor does one stopped for taking too long (#4692).
             if isinstance(e, SearchTooSlow):
                 self._timed_out_search = self.ent_search.get_text()
+            elif not isinstance(e, SearchTimeout):
+                # l10n: %s is the reason, in English, such as "missing ), unterminated subpattern"
+                error = _('Invalid regular expression: %s') % e
             self.filter = GrepFilter(searchstring='', **filter_args)
             self.matches, indexes = [], []
+        self.ent_search.set_tooltip_text(error)
         return indexes
 
     def update_search(self):

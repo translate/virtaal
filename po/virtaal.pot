@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.1.0-dev0\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-12-22 17:03+0000\n"
+"POT-Creation-Date: 2026-12-23 15:32+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -579,10 +579,11 @@ msgid ""
 msgstr ""
 
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
+#: virtaal/views/widgets/aboutdialog.py
 msgid ""
-"The initial focus is on software translation (localization or l10n), but is "
-"definitely meant to be useful as a general purpose tool for Computer Aided "
-"Translation (CAT)."
+"The initial focus is on software translation (localization or l10n), but we "
+"definitely intend it to be useful as a general purpose tool for Computer "
+"Aided Translation (CAT)."
 msgstr ""
 
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
@@ -2705,13 +2706,6 @@ msgstr ""
 #. additionally transliterate the name and to add a translation of "For Language", which is what the name means.
 #: virtaal/views/widgets/aboutdialog.py
 msgid "Virtaal is a program for doing translation."
-msgstr ""
-
-#: virtaal/views/widgets/aboutdialog.py
-msgid ""
-"The initial focus is on software translation (localization or l10n), but we "
-"definitely intend it to be useful as a general purpose tool for Computer "
-"Aided Translation (CAT)."
 msgstr ""
 
 #: virtaal/views/widgets/aboutdialog.py

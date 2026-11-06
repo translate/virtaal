@@ -5,6 +5,7 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -796,6 +797,115 @@ def test_on_toggle_marks_only_the_toggled_row_as_the_extend_file():
     assert saved == [True]
 
 
+MILI = os.path.join('devsupport', 'testfiles', 'trados', 'kaur2k-termconv', 'mili_1.xml')
+
+
+def test_on_toggle_refuses_a_read_only_termbase():
+    dialog = _dialog_with_files([MILI, 'b.po'], extendfile='b.po')
+    dialog.term_model = SimpleNamespace(
+        config={'extendfile': 'b.po'}, save_config=lambda: pytest.fail('nothing to save')
+    )
+
+    dialog._on_toggle(None, '0')
+
+    assert [row[1] for row in dialog.lst_files] == [False, True]
+    assert dialog.term_model.config['extendfile'] == 'b.po'
+
+
+def test_a_read_only_termbase_has_no_extendable_button():
+    dialog = _dialog_with_files([MILI, 'b.po'])
+    cell = Gtk.CellRendererToggle()
+
+    states = []
+    for row in dialog.lst_files:
+        dialog._extendable_cell_data(None, cell, dialog.lst_files, row.iter)
+        states.append((cell.props.activatable, cell.props.visible))
+
+    assert states == [(False, False), (True, True)]
+
+
+class _Tooltip:
+    text = None
+
+    def set_text(self, text):
+        self.text = text
+
+
+def _query_tooltip(dialog, row, hit=True, column='extendable', keyboard=False):
+    dialog.col_extendable = Gtk.TreeViewColumn()
+    columns = {'file': Gtk.TreeViewColumn(), 'extendable': dialog.col_extendable}
+    cells = []
+    treeview = SimpleNamespace(
+        get_tooltip_context=lambda x, y, keyboard: (
+            hit,
+            x,
+            y,
+            dialog.lst_files,
+            row.path,
+            row.iter,
+        ),
+        get_path_at_pos=lambda x, y: (row.path, columns[column], 0, 0),
+        set_tooltip_cell=lambda tooltip, path, col, cell: cells.append(
+            (path.to_string(), col is dialog.col_extendable)
+        ),
+    )
+    tooltip = _Tooltip()
+    shown = dialog._on_query_tooltip(treeview, 5, 5, keyboard, tooltip)
+    return shown, tooltip.text, cells
+
+
+def test_a_read_only_termbase_says_why_it_cant_be_extended():
+    dialog = _dialog_with_files([MILI, 'b.po'])
+
+    for keyboard in (False, True):
+        assert _query_tooltip(dialog, dialog.lst_files[0], keyboard=keyboard) == (
+            True,
+            "This glossary can't be changed",
+            [('0', True)],
+        )
+
+
+def test_the_reason_shows_only_over_the_extendable_button():
+    dialog = _dialog_with_files([MILI, 'b.po'])
+
+    assert _query_tooltip(dialog, dialog.lst_files[0], column='file') == (False, None, [])
+
+
+def test_a_writable_termbase_or_no_row_has_no_tooltip():
+    dialog = _dialog_with_files([MILI, 'b.po'])
+
+    assert _query_tooltip(dialog, dialog.lst_files[1]) == (False, None, [])
+    assert _query_tooltip(dialog, dialog.lst_files[0], hit=False) == (False, None, [])
+
+
+def test_init_treeview_replaces_an_extend_file_that_cant_be_saved_to(monkeypatch):
+    monkeypatch.setattr(FileSelectDialog, '_init_add_chooser', lambda self: None)
+    model = SimpleNamespace(
+        controller=None,
+        config={'files': [MILI, 'b.po'], 'extendfile': MILI},
+        save_config=lambda: None,
+    )
+
+    dialog = FileSelectDialog(model=model)
+
+    assert [row[1] for row in dialog.lst_files] == [False, True]
+    assert model.config['extendfile'] == 'b.po'
+
+
+def test_init_treeview_defaults_to_the_first_file_add_term_can_save_to(monkeypatch):
+    monkeypatch.setattr(FileSelectDialog, '_init_add_chooser', lambda self: None)
+    model = SimpleNamespace(
+        controller=None,
+        config={'files': [MILI, 'b.po'], 'extendfile': ''},
+        save_config=lambda: None,
+    )
+
+    dialog = FileSelectDialog(model=model)
+
+    assert [row[1] for row in dialog.lst_files] == [False, True]
+    assert model.config['extendfile'] == 'b.po'
+
+
 # TermAddDialog.add_term_unit() #
 
 
@@ -828,6 +938,22 @@ def test_add_term_unit_does_nothing_without_a_target_store():
     dialog.add_term_unit('cat', 'kat')  # must not raise
 
 
+def test_add_term_unit_stays_open_without_a_termbase_to_save_to():
+    dialog = _add_term_dialog()[0]
+    dialog.cmb_termfile = SimpleNamespace(get_active_text=lambda: None)
+    dialog.term_model = SimpleNamespace(get_store_for_filename=lambda f: pytest.fail('no file'))
+
+    assert dialog.add_term_unit('cat', 'kat') is False
+
+
+def test_add_is_greyed_without_a_termbase_to_save_to():
+    dialog = _entry_changed_dialog(termfiles=())
+
+    dialog._on_entry_changed(None)
+
+    assert dialog.btn_add_term.get_sensitive() is False
+
+
 def test_add_term_unit_adds_the_term_with_its_comment_and_rescans():
     dialog, store, added, rescanned = _add_term_dialog('a helpful comment')
 
@@ -848,8 +974,13 @@ def test_add_term_unit_does_not_rescan_when_nothing_was_added():
 # TermAddDialog._on_entry_changed() #
 
 
-def _entry_changed_dialog(duplicates=None, same_src_units=None, source='cat', target='kat'):
+def _entry_changed_dialog(
+    duplicates=None, same_src_units=None, source='cat', target='kat', termfiles=('terms.po',)
+):
     dialog = TermAddDialog.__new__(TermAddDialog)
+    dialog.lst_termfiles = Gtk.ListStore(str)
+    for termfile in termfiles:
+        dialog.lst_termfiles.append([termfile])
     dialog.btn_add_term = Gtk.Button()
     dialog.eb_add_term_errors = Gtk.EventBox()
     dialog.lbl_add_term_errors = Gtk.Label()

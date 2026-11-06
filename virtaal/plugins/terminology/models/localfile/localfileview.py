@@ -18,6 +18,8 @@ from virtaal.views.baseview import BaseView
 from virtaal.views.theme import current_theme, set_widget_bg_color
 from virtaal.views.widgets.wordatcursor import WordAtCursorSelector
 
+from .extendable import is_extendable
+
 
 class LocalFileView:
     """
@@ -184,28 +186,54 @@ class FileSelectDialog:
         cell = Gtk.CellRendererToggle()
         cell.set_radio(True)
         cell.connect('toggled', self._on_toggle)
-        col = Gtk.TreeViewColumn(_('Extendable'))
+        col = self.col_extendable = Gtk.TreeViewColumn(_('Extendable'))
         col.pack_start(cell, True)
         col.add_attribute(cell, 'active', self.COL_EXTEND)
+        col.set_cell_data_func(cell, self._extendable_cell_data)
         col.set_expand(False)
         col.set_min_width(90)  # wide enough for the header label itself
         self.tvw_termfiles.append_column(col)
+        self.tvw_termfiles.set_has_tooltip(True)
+        self.tvw_termfiles.connect('query-tooltip', self._on_query_tooltip)
 
         extend_file = self.term_model.config.get('extendfile', '')
         files = self.term_model.config['files']
         for f in files:
-            self.lst_files.append([f, f == extend_file])
+            # One that can no longer be written to is replaced below.
+            self.lst_files.append([f, f == extend_file and is_extendable(f)])
 
-        # If there was no extend file, select the first one
+        # If there was no extend file, select the first one Add Term can save to.
         for row in self.lst_files:
             if row[self.COL_EXTEND]:
                 break
         else:
-            itr = self.lst_files.get_iter_first()
-            if itr and self.lst_files.iter_is_valid(itr):
-                self.lst_files.set_value(itr, self.COL_EXTEND, True)
-                self.term_model.config['extendfile'] = self.lst_files.get_value(itr, self.COL_FILE)
+            row = self._first_extendable_row()
+            if row is not None:
+                row[self.COL_EXTEND] = True
+                self.term_model.config['extendfile'] = row[self.COL_FILE]
                 self.term_model.save_config()
+
+    def _first_extendable_row(self):
+        return next((row for row in self.lst_files if is_extendable(row[self.COL_FILE])), None)
+
+    def _extendable_cell_data(self, column, cell, model, itr, data=None):
+        # A read-only termbase can't be the file Add Term saves to.
+        extendable = is_extendable(model.get_value(itr, self.COL_FILE))
+        cell.set_property('activatable', extendable)
+        cell.set_property('visible', extendable)
+
+    def _on_query_tooltip(self, treeview, x, y, keyboard_mode, tooltip):
+        hit, bin_x, bin_y, model, path, itr = treeview.get_tooltip_context(x, y, keyboard_mode)
+        if not hit or is_extendable(model.get_value(itr, self.COL_FILE)):
+            return False
+        if not keyboard_mode:
+            at = treeview.get_path_at_pos(bin_x, bin_y)
+            if at is None or at[1] is not self.col_extendable:
+                return False
+        # l10n: Shown over a terminology file that new terms can't be saved to
+        tooltip.set_text(_("This glossary can't be changed"))
+        treeview.set_tooltip_cell(tooltip, path, self.col_extendable, None)
+        return True
 
     def _init_add_chooser(self):
         # Extensions only, as for File > Open: a mime type filter makes
@@ -337,10 +365,10 @@ class FileSelectDialog:
 
         if extend:
             self.term_model.config['extendfile'] = ''
-            itr = model.get_iter_first()
-            if itr and model.iter_is_valid(itr):
-                model.set_value(itr, self.COL_EXTEND, True)
-                self.term_model.config['extendfile'] = model.get_value(itr, self.COL_FILE)
+            row = self._first_extendable_row()
+            if row is not None:
+                row[self.COL_EXTEND] = True
+                self.term_model.config['extendfile'] = row[self.COL_FILE]
 
         self.term_model.save_config()
         self.term_model.load_files()
@@ -361,6 +389,8 @@ class FileSelectDialog:
 
     def _on_toggle(self, renderer, path):
         toggled_file = self.lst_files.get_value(self.lst_files.get_iter(path), self.COL_FILE)
+        if not is_extendable(toggled_file):
+            return
 
         itr = self.lst_files.get_iter_first()
         while itr is not None and self.lst_files.iter_is_valid(itr):
@@ -421,6 +451,9 @@ class TermAddDialog:
     # METHODS #
     def add_term_unit(self, source, target):
         filename = self.cmb_termfile.get_active_text()
+        if not filename:
+            # No termbase Add Term can save to.
+            return False
         store = self.term_model.get_store_for_filename(filename)
         if store is None:
             import logging
@@ -495,13 +528,15 @@ class TermAddDialog:
         select_index = -1
         i = 0
         for f in self.term_model.config['files']:
+            if not is_extendable(f):
+                continue
             if f == extendfile:
                 select_index = i
             self.lst_termfiles.append([f])
             i += 1
 
-        if select_index >= 0:
-            self.cmb_termfile.set_active(select_index)
+        if len(self.lst_termfiles):
+            self.cmb_termfile.set_active(max(select_index, 0))
 
     def run(self, parent=None):
         self.reset()
@@ -533,7 +568,7 @@ class TermAddDialog:
         combo.set_tooltip_text(combo.get_active_text())
 
     def _on_entry_changed(self, entry):
-        self.btn_add_term.props.sensitive = True
+        self.btn_add_term.props.sensitive = len(self.lst_termfiles) > 0
         self.eb_add_term_errors.hide()
 
         src_text = self.ent_source.get_text()

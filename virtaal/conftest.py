@@ -69,6 +69,7 @@ def _use_a_scratch_home():
         # expanduser() reads it on Windows.
         "USERPROFILE": "",
         "APPDATA": os.path.join("AppData", "Roaming"),
+        "LOCALAPPDATA": os.path.join("AppData", "Local"),
         "XDG_CONFIG_HOME": ".config",
         "XDG_DATA_HOME": os.path.join(".local", "share"),
         "XDG_STATE_HOME": os.path.join(".local", "state"),

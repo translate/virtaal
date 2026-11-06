@@ -996,3 +996,13 @@ def test_after_ticking_it_the_next_start_asks_nothing(tmp_path, monkeypatch):
     _launch(ini, monkeypatch, asked)
 
     assert asked == [ASK]
+
+
+def test_no_plugin_description_ends_with_a_full_stop():
+    # Preferences > Plug-ins lists them together (#4549).
+    pc = PluginController(SimpleNamespace(), classname='Plugin')
+    pc.PLUGIN_MODULES = ['virtaal.plugins']
+    names = [name for name in pc._find_plugin_names() if not name.startswith('_')]
+
+    assert 'migration' in names
+    assert [n for n in names if pc.get_plugin_info(n)['description'].endswith('.')] == []

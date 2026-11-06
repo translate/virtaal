@@ -64,13 +64,25 @@ Auto-completion
 ---------------
 Virtaal will save you some time by trying to complete some long words for you.
 Users of OpenOffice.org will already love this feature. Suggestions only come
-from the segment you are translating: long words in its source and target, and
-after just two characters, the source's placeables (such as numbers, URLs and
-XML tags) and translations of its terminology. You will see the
+from the segment you are translating: long words in its source and target,
+including what you have typed so far, and after just two characters, the
+source's placeables (such as numbers, URLs and XML tags) and translations of
+its terminology. Typing ``%``, ``$``, ``{``, ``<``, ``&`` or a digit suggests a
+placeable straight away, starting with those you haven't used yet.
+
+Case doesn't matter while you type: names keep their own case, and other words
+start with a capital at the start of a sentence. Numbers are suggested with
+your language's decimal and group separators and digits, and typing a digit in
+either script finds them. A name in capitals or CamelCase is suggested the way
+you last wrote it in this file, in Latin letters or in your own script, once
+you have written it in your own script in two units. You will see the
 auto-completion suggesting a possible word, and the suggestion can be accepted
-by pressing :kbd:`Tab`. If the suggestion is not what you want, you can simply
-continue typing the word you had in mind. If you accepted a suggestion that you
-don't want, you can simply undo normally with :kbd:`Ctrl+Z`.
+by pressing :kbd:`Tab`. A suggestion that doesn't start with what you typed,
+such as a name in your own script, a number in your digits or a word with a
+capital, shows in place of what you typed. If the suggestion is not what you
+want, you can simply continue typing the word you had in mind. If you accepted
+a suggestion that you don't want, you can simply undo normally with
+:kbd:`Ctrl+Z`.
 
 .. _using_virtaal#auto-correction:
 

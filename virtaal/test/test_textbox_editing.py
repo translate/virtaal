@@ -670,14 +670,16 @@ class TestTextBoxEditing(TestScaffolding):
         assert editor.text == '(c) '
 
     @pytest.mark.parametrize(
-        'typed, offered',
+        'typed, offered, result',
         [
-            ('2026', 'abcd'),  # "2026" renders as a number placeable
-            ('Rele', 'ased'),
+            ('2026', 'abcd', '2026abcd'),  # "2026" renders as a number placeable
+            ('Rele', 'ased', 'Released'),
+            # Shown in place of the typed digits, which it replaces.
+            ('2027', '২০২৭efgh', '২০২৭efgh'),
         ],
     )
     def test_an_autocomplete_suggestion_outlasts_the_typed_placeables_render(
-        self, monkeypatch, tmp_path, typed, offered
+        self, monkeypatch, tmp_path, typed, offered, result
     ):
         # The suggestion is shown before the deferred refresh that renders
         # the typed text as a placeable.
@@ -689,7 +691,7 @@ class TestTextBoxEditing(TestScaffolding):
         path = tmp_path / 'autocomplete.po'
         path.write_text(_ONE_UNIT_PO % '', encoding='utf-8')
         editor = self._editor(str(path), 0)
-        completor = AutoCompletor(self.main_controller, ['2026abcd', 'Released'])
+        completor = AutoCompletor(self.main_controller, ['2026abcd', 'Released', '২০২৭efgh'])
         completor.add_widget(editor.textbox)
         try:
             for char in typed:
@@ -709,7 +711,7 @@ class TestTextBoxEditing(TestScaffolding):
         finally:
             completor.clear_widgets()
 
-        assert editor.text == typed + offered
+        assert editor.text == result
         editor.check()
 
     def test_editing_keeps_each_parts_own_normalisation_form(self, tmp_path):

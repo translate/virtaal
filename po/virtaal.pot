@@ -2665,6 +2665,13 @@ msgid "Comment from %(user)s: %(comment)s"
 msgstr ""
 
 #: virtaal/views/unitview.py
+#, python-format
+msgid "Removed %(count)d character this file format can't store."
+msgid_plural "Removed %(count)d characters this file format can't store."
+msgstr[0] ""
+msgstr[1] ""
+
+#: virtaal/views/unitview.py
 msgid "Move one step back in the workflow (Ctrl+Shift+Enter)"
 msgstr ""
 

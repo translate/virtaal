@@ -17,6 +17,7 @@ from translate.storage.lisa import LISAunit
 from translate.storage.workflow import StateEnum
 
 from virtaal.common import GObjectWrapper
+from virtaal.common.pan_app import ngettext
 from virtaal.common.platform import platform
 from virtaal.support import sdlxliff_compat
 
@@ -1001,6 +1002,16 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
         else:
             self._widgets['context_info'].hide()
 
+    def _say_characters_removed(self, removed):
+        self.controller.main_controller.view.show_info_notice(
+            ngettext(
+                "Removed %(count)d character this file format can't store.",
+                "Removed %(count)d characters this file format can't store.",
+                removed,
+            )
+            % {'count': removed}
+        )
+
     def _layout_update_targets(self):
         num_target_widgets = len(self.targets)
 
@@ -1029,6 +1040,7 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
         text_filter = valid_chars_only if isinstance(self.unit, LISAunit) else None
         for textbox in self.targets:
             textbox.text_filter = text_filter
+            textbox.on_filtered = self._say_characters_removed
             textbox.set_editable(not self.locked)
 
         rich_target = self.unit.rich_target

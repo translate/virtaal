@@ -4423,3 +4423,37 @@ def test_about_and_shortcuts_stay_as_they_are_without_a_modal_dialog(monkeypatch
     window = _over_modal_dialog(monkeypatch, None)
 
     assert (window.transient_for, window.modal, window.presented) == (None, None, 0)
+
+
+# show_resume_blocked_notice() - the crash-loop guard held a resume back.
+
+
+def _label_text(infobar):
+    return infobar.get_content_area().get_children()[0].get_text()
+
+
+def test_show_resume_blocked_notice_names_the_file_and_reopen_runs_the_callback():
+    view, vbox = _view_for_same_lang_notice()
+    calls = []
+    path = os.path.abspath(os.path.join('files', 'open.po'))
+    view.show_resume_blocked_notice(path, lambda: calls.append('reopen'))
+    infobar = view._resume_blocked_infobar
+
+    label = infobar.get_content_area().get_children()[0]
+    assert label.get_text() == "Virtaal closed unexpectedly while reopening 'open.po'."
+    assert label.get_tooltip_text() == path
+    infobar.emit('response', Gtk.ResponseType.OK)
+
+    assert calls == ['reopen']
+    assert view._resume_blocked_infobar is None
+
+
+def test_show_resume_blocked_notice_dismiss_does_not_reopen():
+    view, vbox = _view_for_same_lang_notice()
+    calls = []
+    view.show_resume_blocked_notice('/files/open.po', lambda: calls.append('reopen'))
+
+    view._resume_blocked_infobar.emit('response', Gtk.ResponseType.CLOSE)
+
+    assert calls == []
+    assert view._resume_blocked_infobar is None

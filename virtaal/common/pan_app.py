@@ -173,6 +173,25 @@ def get_config_dir():
     return confdir
 
 
+def get_state_dir():
+    """The directory for machine-local state that should outlive a
+    restart but isn't a setting: the platform's per-user state or local
+    data directory, never a roaming one."""
+    if platform.is_windows:
+        statedir = os.path.join(os.environ['LOCALAPPDATA'], 'Virtaal')
+    elif platform.is_mac:
+        statedir = os.path.expanduser('~/Library/Application Support/Virtaal')
+    else:
+        base = os.environ.get('XDG_STATE_HOME')
+        if not base and platform.is_flatpak:
+            # Older Flatpak sets no XDG_STATE_HOME; the sandbox's home is
+            # discarded on exit, the app's own folder beside its config isn't.
+            base = os.path.join(os.path.dirname(os.environ['XDG_CONFIG_HOME']), '.local', 'state')
+        statedir = os.path.join(base or os.path.expanduser('~/.local/state'), 'virtaal')
+    os.makedirs(statedir, exist_ok=True)
+    return statedir
+
+
 def _build_launch_marker(timestamp):
     """The separator line written to a frozen build's log at each
     launch - a single file can span several runs, so this both marks

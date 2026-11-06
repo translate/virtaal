@@ -2720,6 +2720,14 @@ msgstr ""
 msgid "Language code %s is already used."
 msgstr ""
 
+#: virtaal/views/widgets/langadddialog.py
+msgid "The plural expression is not valid."
+msgstr ""
+
+#: virtaal/views/widgets/langadddialog.py
+msgid "The plural expression does not match the number of plurals."
+msgstr ""
+
 #: virtaal/views/widgets/langselectdialog.py
 msgid "Language"
 msgstr ""

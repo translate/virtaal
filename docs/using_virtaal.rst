@@ -350,8 +350,8 @@ clicking below the rows clears the selection.
 - :guilabel:`Export All…` saves all of the selected rows' language pairs (or
   the current one, with nothing selected) as a TMX file, which other
   translation tools can import; :guilabel:`Export Selected…` saves only the
-  selected rows' translations. The window then says where the file went, with
-  a :guilabel:`Show in Folder` button.
+  selected rows' translations. Inline codes are saved as TMX codes. The window
+  then says where the file went, with a :guilabel:`Show in Folder` button.
 
 The first time this version of Virtaal opens a ``tm.db`` from an older
 version, it saves a copy of it as ``tm-v0.db`` beside it before updating it,

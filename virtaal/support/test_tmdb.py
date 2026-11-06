@@ -394,13 +394,22 @@ def test_a_v1_file_recomputes_its_abstracts_for_abstraction_2(db_path, monkeypat
     with monkeypatch.context() as patch:
         patch.setattr(tmdb, 'SCHEMA_VERSION', 1)
         patch.delitem(tmdb.MIGRATIONS, 2)
+        patch.delitem(tmdb.MIGRATIONS, 3)
+        # Rows written by hand: add_dict() writes schema 3's columns.
         db = tmdb.TMDB(db_path)
-        db.add_dict({'source': '{n} files', 'target': '{n} lêers', 'context': ''}, 'en', 'af')
+        db.cursor.execute(
+            "INSERT INTO sources (text, context, lang, length) VALUES ('{n} files', '', 'en', 9)"
+        )
+        db.cursor.execute(
+            "INSERT INTO targets (sid, text, lang) VALUES (?, '{n} lêers', 'af')",
+            (db.cursor.lastrowid,),
+        )
+        db.connection.commit()
         _close(db_path)
 
     db = tmdb.TMDB(db_path)
 
-    assert db._user_version() == 2
+    assert db._user_version() == tmdb.SCHEMA_VERSION
     assert _abstracts(db, 'sources') == [('{n} files', None)]
     assert db.backfill_abstracts() == 2
     assert _abstracts(db, 'sources') == [('{n} files', '\ue001 files')]
@@ -1556,3 +1565,150 @@ def test_matches_rank_on_the_adapted_quality(db_path):
     (match,) = db.translate_unit(DELETE, 'en', 'af')
 
     assert match['target'] == 'Verwyder {0} lêers'
+
+
+# Inline codes: kept beside the plain text, which is matched on.
+
+TAGGED_XLIFF = """<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+<file original="a" source-language="en" target-language="af" datatype="plaintext"><body>
+<trans-unit id="1" approved="yes"><source>Click <g id="1">here</g> to open<x id="2"/> the files</source>
+<target>Klik <g id="1">hier</g> en maak<x id="2"/> die lêers oop</target></trans-unit>
+<trans-unit id="2" approved="yes"><source>Close it</source><target>Maak dit toe</target></trans-unit>
+</body></file></xliff>"""
+TAGGED = 'Click here to open the files'
+TAGGED_MARKUP = (
+    'Click <g id="1">here</g> to open<x id="2"/> the files',
+    'Klik <g id="1">hier</g> en maak<x id="2"/> die lêers oop',
+)
+
+
+def _markups(db):
+    return db.cursor.execute(
+        'SELECT text, source_markup, target_markup FROM targets ORDER BY text'
+    ).fetchall()
+
+
+def _import_tagged(db):
+    return db.import_store(
+        xliff.xlifffile.parsestring(TAGGED_XLIFF.encode('utf-8')), '/x/tags.xlf', 'en', 'af'
+    )
+
+
+def test_a_v2_file_gains_the_markup_columns_and_keeps_its_abstracts(db_path, monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr(tmdb, 'SCHEMA_VERSION', 2)
+        patch.delitem(tmdb.MIGRATIONS, 3)
+        db = tmdb.TMDB(db_path)
+        db.cursor.execute(
+            "INSERT INTO sources (text, context, lang, length, abstract) "
+            "VALUES (?, '', 'en', ?, ?)",
+            (DELETE, len(DELETE), DELETE_ABSTRACT),
+        )
+        db.cursor.execute(
+            "INSERT INTO targets (sid, text, lang, abstract) VALUES (1, 'Verwyder', 'af', 'V')"
+        )
+        db.connection.commit()
+        _close(db_path)
+
+    db = tmdb.TMDB(db_path)
+
+    assert db._user_version() == tmdb.SCHEMA_VERSION
+    assert {'source_markup', 'target_markup'} <= set(_columns(db, 'targets'))
+    assert _abstracts(db, 'sources') == [(DELETE, DELETE_ABSTRACT)]
+    assert _abstracts(db, 'targets') == [('Verwyder', 'V')]
+    assert _markups(db) == [('Verwyder', None, None)]
+    assert db.translate_unit(DELETE, 'en', 'af')[0]['target'] == 'Verwyder'
+
+
+def test_an_imported_xliff_keeps_its_inline_codes(db_path):
+    db = tmdb.TMDB(db_path)
+
+    _import_tagged(db)
+
+    assert _markups(db) == [
+        ('Klik hier en maak die lêers oop', *TAGGED_MARKUP),
+        ('Maak dit toe', None, None),
+    ]
+
+
+def test_a_tmx_keeps_its_inline_codes(db_path):
+    store = tmx.tmxfile.parsestring(
+        b'<tmx version="1.4"><header srclang="en" datatype="plaintext" segtype="sentence" '
+        b'adminlang="en" o-tmf="x" creationtool="x" creationtoolversion="1"/><body><tu>'
+        b'<tuv xml:lang="en"><seg>Press <ph x="1">&lt;br/&gt;</ph> now</seg></tuv>'
+        b'<tuv xml:lang="af"><seg>Druk nou</seg></tuv></tu></body></tmx>'
+    )
+    db = tmdb.TMDB(db_path)
+
+    db.import_store(store, '/x/memory.tmx', 'en', 'af')
+
+    assert _markups(db) == [('Druk nou', 'Press <ph id="1">&lt;br/&gt;</ph> now', 'Druk nou')]
+
+
+def test_a_saved_unit_sends_its_inline_codes(db_path):
+    db = tmdb.TMDB(db_path)
+    unit = {**_unit(TAGGED, 'Klik hier en maak die lêers oop', 'k1')}
+    unit['source_markup'], unit['target_markup'] = TAGGED_MARKUP
+
+    db.sync_store(PO, [unit], 'en', 'af')
+
+    assert _markups(db) == [('Klik hier en maak die lêers oop', *TAGGED_MARKUP)]
+
+
+@pytest.mark.parametrize(
+    'markup',
+    [
+        ('Click <g id="1">there</g> to open the files', TAGGED_MARKUP[1]),
+        ('Click <b>here</b> to open the files', TAGGED_MARKUP[1]),
+        (TAGGED_MARKUP[0], None),
+    ],
+)
+def test_markup_that_isnt_the_units_text_is_not_kept(db_path, markup):
+    db = tmdb.TMDB(db_path)
+    unit = _unit(TAGGED, 'Klik hier en maak die lêers oop', 'k1')
+    unit['source_markup'], unit['target_markup'] = markup
+
+    db.sync_store(PO, [unit], 'en', 'af')
+
+    assert _markups(db) == [('Klik hier en maak die lêers oop', None, None)]
+
+
+def test_a_plain_unit_with_the_same_text_keeps_the_codes(db_path):
+    db = tmdb.TMDB(db_path)
+    _import_tagged(db)
+
+    db.sync_store(PO, [_unit(TAGGED, 'Klik hier en maak die lêers oop', 'k1')], 'en', 'af')
+
+    assert _markups(db)[0] == ('Klik hier en maak die lêers oop', *TAGGED_MARKUP)
+
+
+def test_of_one_translation_under_two_source_languages_the_one_with_codes_is_kept(db_path):
+    db = tmdb.TMDB(db_path)
+    db.sync_store(PO, [_unit(TAGGED, 'Klik hier en maak die lêers oop', 'k1')], 'en', 'af')
+    unit = _unit(TAGGED, 'Klik hier en maak die lêers oop', 'k1')
+    unit['source_markup'], unit['target_markup'] = TAGGED_MARKUP
+    db.sync_store(OTHER, [unit], 'en_US', 'af')
+
+    (match,) = db.translate_unit(TAGGED, 'en', 'af')
+
+    assert match['target_markup'] == TAGGED_MARKUP[1]
+
+
+@pytest.mark.parametrize('tagged_tm', [True, False])
+def test_codes_dont_count_against_a_matchs_score(db_path, tagged_tm):
+    db = tmdb.TMDB(db_path)
+    if tagged_tm:
+        _import_tagged(db)
+    else:
+        db.sync_store(PO, [_unit(TAGGED, 'Klik hier en maak die lêers oop', 'k1')], 'en', 'af')
+
+    # A tagged XLIFF unit's query is its plain text.
+    exact = db.translate_unit(TAGGED, 'en', 'af')
+    fuzzy = db.translate_unit('Click here to open the file', 'en', 'af')
+
+    assert [m['quality'] for m in exact] == [100]
+    assert [m['quality'] for m in fuzzy] == [96]
+    assert ('target_markup' in exact[0]) is tagged_tm
+    if tagged_tm:
+        assert (exact[0]['source_markup'], exact[0]['target_markup']) == TAGGED_MARKUP

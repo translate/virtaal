@@ -267,7 +267,7 @@ def test_install_signal_handlers_leaves_sighup_ignored_under_nohup(monkeypatch):
     assert registered == [signal.SIGTERM, signal.SIGINT]
 
 
-def _signal_handler(monkeypatch, modified, copied=True):
+def _signal_handler(monkeypatch, modified, copied=True, recovery=False):
     monkeypatch.setattr(platform, 'is_windows', False)
     # SIGHUP is only handled when not ignored, as it is under nohup.
     monkeypatch.setattr(signal, 'getsignal', lambda sig: signal.SIG_DFL)
@@ -286,6 +286,10 @@ def _signal_handler(monkeypatch, modified, copied=True):
     v.main_controller = SimpleNamespace(
         store_controller=store_controller, quit=lambda force=False: calls.append(('quit', force))
     )
+    if recovery:
+        v.main_controller.recovery_controller = SimpleNamespace(
+            end_session=lambda reason: calls.append(('end', reason))
+        )
     v._install_signal_handlers()
     return handlers, calls
 
@@ -333,6 +337,31 @@ def test_ctrl_c_quits_through_the_save_prompt_and_stays_registered(monkeypatch, 
 
     assert calls == [('quit', False)]
     assert result == GLib.SOURCE_CONTINUE
+
+
+@_posix_signals
+@pytest.mark.parametrize('signame', ['SIGTERM', 'SIGHUP'])
+def test_signal_keeps_the_recovery_slot_before_quitting(monkeypatch, signame):
+    signum = getattr(signal, signame)
+    handlers, calls = _signal_handler(monkeypatch, modified=True, recovery=True)
+
+    handlers[signum](signum)
+
+    # The quit would drop the slot.
+    assert calls == ['copy', ('end', 'signal'), ('quit', True)]
+
+
+@_posix_signals
+@pytest.mark.parametrize(
+    ('signame', 'copied'), [('SIGINT', True), ('SIGTERM', False)], ids=['ctrl-c', 'no-copy']
+)
+def test_a_signal_that_asks_leaves_the_recovery_slot_to_the_quit(monkeypatch, signame, copied):
+    signum = getattr(signal, signame)
+    handlers, calls = _signal_handler(monkeypatch, modified=True, copied=copied, recovery=True)
+
+    handlers[signum](signum)
+
+    assert ('end', 'signal') not in calls
 
 
 # Virtaal._open_with_file() / ._open_with_welcome() #

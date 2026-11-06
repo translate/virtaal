@@ -2588,6 +2588,42 @@ msgstr ""
 msgid "_Reopen"
 msgstr ""
 
+#. l10n: Shown when Virtaal reopens the file it was editing when it
+#. crashed. %(time)s is when the unsaved work was last kept.
+#: virtaal/views/mainview.py
+#, python-format
+msgid ""
+"Virtaal closed unexpectedly. %(count)s unsaved unit from %(time)s can be "
+"recovered."
+msgid_plural ""
+"Virtaal closed unexpectedly. %(count)s unsaved units from %(time)s can be "
+"recovered."
+msgstr[0] ""
+msgstr[1] ""
+
+#: virtaal/views/mainview.py
+msgid "_Recover"
+msgstr ""
+
+#. l10n: Shown when Virtaal reopens the file it was editing when it
+#. last closed without saving, with the unsaved work re-applied.
+#: virtaal/views/mainview.py
+#, python-format
+msgid "Restored %(count)s unsaved unit from your last session."
+msgid_plural "Restored %(count)s unsaved units from your last session."
+msgstr[0] ""
+msgstr[1] ""
+
+#. l10n: Shown with or instead of the restored notice above, when the
+#. file was changed by something else after Virtaal last kept the work.
+#: virtaal/views/mainview.py
+#, python-format
+msgid "%(count)s unsaved unit could not be restored because the file changed."
+msgid_plural ""
+"%(count)s unsaved units could not be restored because the file changed."
+msgstr[0] ""
+msgstr[1] ""
+
 #: virtaal/views/mainview.py
 msgid "Restart Virtaal for the new language to take effect."
 msgstr ""

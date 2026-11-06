@@ -15,7 +15,7 @@ from translate.storage.placeables import StringElem, general
 from translate.storage.placeables.terminology import TerminologyPlaceable
 
 from virtaal.plugins import autocompletor
-from virtaal.plugins.autocompletor import AutoCompletor, Plugin
+from virtaal.plugins.autocompletor import AutoCompletor, NameForms, Plugin
 from virtaal.views.widgets.textbox import TextBox
 
 
@@ -976,6 +976,39 @@ def test_a_capital_typed_at_the_sentence_start_shows_the_rest(monkeypatch):
     assert _typed(ac, 'Maak oop. ', 'Vert', monkeypatch) == {'text': 'aling', 'offset': 14}
 
 
+def test_typing_a_names_latin_letters_shows_its_bengali_form(monkeypatch):
+    ac = _parsing_ac(*general.parsers)
+    units = [_unit('Open GitHub', 'গিটহাব খুলুন'), _unit('Start GitHub', 'গিটহাব চালু')]
+    for _ in ac.names.load(units):
+        pass
+    ac.set_unit(_unit('Close GitHub'))
+
+    shown = _typed(ac, 'বন্ধ ', 'git', monkeypatch)
+
+    # "git" is hidden behind গিটহাব, not "git" + "হাব".
+    assert shown == {'text': 'গিটহাব', 'offset': 8, 'typed': 3}
+
+
+def test_all_of_a_names_latin_letters_complete_a_shorter_other_form(monkeypatch):
+    # YouTube's seven letters, یوتیوب's six.
+    ac = _parsing_ac(*general.parsers)
+    units = [_unit('Open YouTube', 'یوتیوب را باز کن'), _unit('Search YouTube', 'جستجو در یوتیوب')]
+    for _ in ac.names.load(units):
+        pass
+    ac.set_unit(_unit('Close YouTube'))
+
+    assert _typed(ac, 'ببند ', 'youtub', monkeypatch) == {
+        'text': 'یوتیوب',
+        'offset': 11,
+        'typed': 6,
+    }
+    assert _typed(ac, 'ببند ', 'youtube', monkeypatch) == {
+        'text': 'یوتیوب',
+        'offset': 12,
+        'typed': 7,
+    }
+
+
 def test_on_insert_text_suggests_a_word_typed_earlier_in_the_target(monkeypatch):
     ac = _ac(comp_len=4)
     ac.set_unit(_unit('Hello', ''))
@@ -1048,6 +1081,200 @@ def test_on_insert_text_ignores_a_space_even_with_fast_candidates():
     ac.set_unit(_unit('Press </b> now'))
 
     ac._on_insert_text(SimpleNamespace(), text=' ', offset=0, elem=None)  # must not raise
+
+
+# NameForms - how this file's translator writes names #
+
+
+def _names(*units):
+    names = NameForms(AutoCompletor.word_re)
+    for _ in names.load(list(units)):
+        pass
+    return names
+
+
+def test_name_forms_default_to_the_name_itself():
+    names = _names(_unit('Open GitHub', ''), _unit('Open it', 'খুলুন'))
+
+    assert names.forms('GitHub') == ['GitHub']
+    assert names.forms('NASA') == ['NASA']
+
+
+def test_name_forms_dont_learn_another_script_from_one_unit():
+    names = _names(
+        _unit('Open GitHub', 'গিটহাব খুলুন'),
+        _unit('Open it', 'এটা খুলুন'),
+    )
+
+    assert names.forms('GitHub') == ['GitHub']
+
+
+def test_name_forms_learn_another_script_from_a_second_unit():
+    names = _names(
+        _unit('Open GitHub', 'গিটহাব খুলুন'),
+        _unit('Open it', 'এটা খুলুন'),
+        _unit('Close GitHub', 'গিটহাব বন্ধ'),
+    )
+
+    assert names.forms('GitHub') == ['গিটহাব', 'GitHub']
+
+
+def test_name_forms_need_one_word_found_only_with_the_name():
+    names = _names(_unit('Open GitHub', 'গিটহাব খুলুন'), _unit('Open GitHub now', 'গিটহাব খুলুন'))
+
+    assert names.forms('GitHub') == ['GitHub']  # গিটহাব or খুলুন?
+
+
+def test_name_forms_keep_latin_when_the_translator_last_did():
+    names = _names(
+        _unit('Open GitHub', 'গিটহাব খুলুন'),
+        _unit('Open it', 'এটা খুলুন'),
+        _unit('Start GitHub', 'গিটহাব চালু'),
+        _unit('Close GitHub', 'GitHub বন্ধ'),
+    )
+
+    assert names.forms('GitHub') == ['GitHub', 'গিটহাব']
+
+
+def test_name_forms_ignore_untranslated_units():
+    names = _names(
+        _unit('Open NASA', 'নাসা খুলুন'),
+        _unit('Open it', 'খুলুন'),
+        _unit('Close NASA', 'নাসা বন্ধ'),
+        _unit('NASA', ''),
+    )
+
+    assert names.forms('NASA') == ['নাসা', 'NASA']
+
+
+def test_name_forms_learn_from_a_unit_edited_in_this_session():
+    close_github = _unit('Close GitHub', '')
+    names = _names(_unit('Open GitHub', 'গিটহাব খুলুন'), _unit('Open it', 'এটা খুলুন'), close_github)
+
+    names.enter(close_github)
+    close_github.target = 'গিটহাব বন্ধ'
+    names.leave(close_github)
+
+    assert names.forms('GitHub') == ['গিটহাব', 'GitHub']
+
+
+def test_name_forms_forget_a_form_edited_back_to_latin():
+    close_github = _unit('Close GitHub', 'গিটহাব বন্ধ')
+    names = _names(_unit('Open GitHub', 'গিটহাব খুলুন'), _unit('Open it', 'এটা খুলুন'), close_github)
+
+    names.enter(close_github)
+    close_github.target = 'GitHub বন্ধ'
+    names.leave(close_github)
+
+    assert names.forms('GitHub') == ['GitHub']
+
+
+def test_name_forms_count_an_unchanged_visit_as_no_decision():
+    first = _unit('Open GitHub', 'গিটহাব খুলুন')
+    latin = _unit('Close GitHub', 'GitHub বন্ধ')
+    names = _names(latin, first, _unit('Start GitHub', 'গিটহাব চালু'), _unit('Open it', 'এটা খুলুন'))
+
+    names.enter(latin)
+    names.leave(latin)
+
+    assert names.forms('GitHub') == ['গিটহাব', 'GitHub']
+
+
+def test_name_forms_read_a_unit_entered_before_the_load_reached_it():
+    first = _unit('Open GitHub', 'গিটহাব খুলুন')
+    names = NameForms(AutoCompletor.word_re)
+    reader = names.load([_unit('Open it', 'এটা খুলুন'), _unit('Start GitHub', 'গিটহাব চালু'), first])
+    names.enter(first)
+    for _ in reader:
+        pass
+
+    names.leave(first)
+
+    assert names.forms('GitHub') == ['গিটহাব', 'GitHub']
+
+
+def test_set_unit_offers_a_name_in_its_learnt_form_from_its_latin_letters():
+    ac = _parsing_ac(*general.parsers)
+    units = [
+        _unit('Open GitHub', 'গিটহাব খুলুন'),
+        _unit('Open it', 'এটা খুলুন'),
+        _unit('Start GitHub', 'গিটহাব চালু'),
+    ]
+    for _ in ac.names.load(units):
+        pass
+
+    ac.set_unit(_unit('Close GitHub'))
+
+    assert ac._fast_candidates == ['গিটহাব']
+    assert ac.autocomplete_fast('Gi') == ('গিটহাব', 'টহাব')
+    assert ac.autocomplete_fast('গি') == ('গিটহাব', 'টহাব')
+
+
+def test_set_unit_offers_a_name_used_once_and_other_words_as_before():
+    ac = _parsing_ac(*general.parsers)
+    for _ in ac.names.load([_unit('Open GitHub', 'গিটহাব খুলুন'), _unit('Open it', 'এটা খুলুন')]):
+        pass
+
+    ac.set_unit(_unit('Close GitHub Desktop', 'বন্ধ'))
+
+    assert ac._fast_candidates == ['GitHub']
+    assert ac.autocomplete_fast('Gi') == ('GitHub', 'tHub')
+    assert ac.autocomplete('Desk') == ('Desktop', 'top')
+
+
+def test_set_unit_learns_from_the_unit_left():
+    ac = _parsing_ac(*general.parsers)
+    open_github = _unit('Open GitHub', '')
+    units = [open_github, _unit('Open it', 'এটা খুলুন'), _unit('Start GitHub', 'গিটহাব চালু')]
+    for _ in ac.names.load(units):
+        pass
+    ac.set_unit(open_github)
+    open_github.target = 'গিটহাব খুলুন'
+
+    ac.set_unit(_unit('Close GitHub'))
+
+    assert ac._fast_candidates == ['গিটহাব']
+
+
+def test_plugin_offers_the_open_units_names_as_learnt_once_reading_ends(monkeypatch):
+    scheduled = []
+    monkeypatch.setattr('virtaal.plugins.autocompletor.GLib.idle_add', scheduled.append)
+    plugin = Plugin.__new__(Plugin)
+    plugin.autocomp = _parsing_ac(*general.parsers)
+    close = _unit('Close GitHub')
+    units = [close, _unit('Open GitHub', 'গিটহাব খুলুন'), _unit('Start GitHub', 'গিটহাব চালু')]
+    plugin.autocomp.set_unit(close)
+    plugin._read_names(SimpleNamespace(get_store=lambda: SimpleNamespace(get_units=lambda: units)))
+    assert plugin.autocomp._fast_candidates == ['GitHub']
+
+    while scheduled[-1]():
+        pass
+
+    assert plugin.autocomp._fast_candidates == ['গিটহাব']
+
+
+def test_plugin_reads_the_files_names_in_the_background(monkeypatch):
+    scheduled = []
+    monkeypatch.setattr('virtaal.plugins.autocompletor.GLib.idle_add', scheduled.append)
+    monkeypatch.setattr(NameForms, 'CHUNK', 1)
+    plugin = Plugin.__new__(Plugin)
+    plugin.autocomp = AutoCompletor(main_controller=None, comp_len=1)
+    units = [
+        _unit('Open GitHub', 'গিটহাব খুলুন'),
+        _unit('Open it', 'এটা খুলুন'),
+        _unit('Start GitHub', 'গিটহাব চালু'),
+    ]
+    cursor = SimpleNamespace(connect=lambda *a: 'cursor-sig', deref=lambda: None)
+    storecontroller = SimpleNamespace(
+        cursor=cursor, get_store=lambda: SimpleNamespace(get_units=lambda: units)
+    )
+
+    plugin._on_store_loaded(storecontroller)
+    read = scheduled[1]
+
+    assert [read(), read(), read(), read()] == [True, True, True, False]
+    assert plugin._names_id is None
+    assert plugin.autocomp.names.forms('GitHub') == ['গিটহাব', 'GitHub']
 
 
 # Plugin - completely untested until now #

@@ -265,6 +265,17 @@ Migration Assistant on the :guilabel:`Plug-ins` tab of
 :menuselection:`Edit --> Preferences` (:menuselection:`Virtaal --> Settings…`
 on macOS), unticking it first if it is still ticked.
 
+Microsoft's translations of its own software, the "Translation and UI Strings
+Glossaries", can be imported with :menuselection:`File --> Import into
+Translation Memory…` too. Download them from `Visual Studio Dev Essentials
+<https://my.visualstudio.com/downloads?pid=6822>`_ (the Local Translation
+Memory window, below, links there; you need a Microsoft account), then import
+the downloaded .zip file or the .csv files in it. Each file's
+translations go under the language in its name: an af-ZA file's under
+Afrikaans. The few rows with broken quoting in Microsoft's files are left out,
+and the notice after the import says how many. Microsoft's notice at the top of each file says how you
+may use them.
+
 To keep a file's translations out of the local TM, for example ones you are
 not yet sure of, untick :menuselection:`File --> Add to Local TM on Save` while
 the file is open. If saving it already added translations, Virtaal asks before

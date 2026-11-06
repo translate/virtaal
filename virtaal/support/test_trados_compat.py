@@ -158,7 +158,11 @@ def test_a_workbench_export_has_plain_text_and_its_languages(tmp_path):
 
 def test_the_tm_import_offers_workbench_files_when_translate_toolkit_reads_them():
     names = [name for name, _exts in trados_compat.TM_IMPORT_FORMATS]
-    expected = ['Trados Studio Translation Memory', 'MultiTerm XML Termbase']
+    expected = [
+        'Trados Studio Translation Memory',
+        'MultiTerm XML Termbase',
+        'Microsoft UI Strings Glossary',
+    ]
     try:
         from translate.storage import trados
     except ImportError:

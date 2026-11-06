@@ -512,6 +512,10 @@ msgid "XLIFF Translation File"
 msgstr ""
 
 #: devsupport/tmp_strings.py
+msgid "Microsoft UI Strings Glossary"
+msgstr ""
+
+#: devsupport/tmp_strings.py
 msgid "MultiTerm Termbase"
 msgstr ""
 
@@ -1639,6 +1643,13 @@ msgstr ""
 
 #: virtaal/plugins/tm/localtmdialog.py
 msgid "Imported"
+msgstr ""
+
+#. l10n: A link in the Local Translation Memory window to the page where
+#. Microsoft offers its translations of its software for download, to
+#. import with File > Import into Translation Memory
+#: virtaal/plugins/tm/localtmdialog.py
+msgid "Get Microsoft's UI strings glossaries"
 msgstr ""
 
 #: virtaal/plugins/tm/localtmdialog.py virtaal/plugins/tm/tmview.py

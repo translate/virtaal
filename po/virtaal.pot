@@ -1402,6 +1402,16 @@ msgstr ""
 msgid "Quote Query"
 msgstr ""
 
+#: virtaal/plugins/lookup/models/weblookup.py
+msgid "The URL must start with http:// or https://."
+msgstr ""
+
+#. l10n: Keep %(query)s as it is: the URL's place for the selected text.
+#: virtaal/plugins/lookup/models/weblookup.py
+#, python-format
+msgid "Without %(query)s the look-up always opens the same page."
+msgstr ""
+
 #. l10n: "virtaal-" is a literal prefix - leave it untranslated
 #: virtaal/plugins/lookup/models/weblookup.py
 msgid "Names starting with \"virtaal-\" are reserved."

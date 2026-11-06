@@ -64,6 +64,9 @@ dependencies = [
 
 [project.optional-dependencies]
 spellcheck = ["pyenchant==3.3.0"]
+# Trados Studio / MultiTerm .sdltb termbases; construct and tabulate are
+# access-parser's own unpinned dependencies.
+termbase = ["access-parser==0.0.6", "construct==2.10.70", "tabulate==0.10.0"]
 
 # Development and build tools, installed with `pip install --group NAME`
 # (pip 25.1+) or `uv sync --group NAME`; uv.lock has every package's

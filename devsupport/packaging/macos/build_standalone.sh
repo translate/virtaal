@@ -51,7 +51,7 @@ EOF
 CONSTRAINTS="$PWD/build/constraints.txt"
 devsupport/packaging/export_constraints.sh "$CONSTRAINTS"
 "$PYTHON" -m pip install -q -c "$CONSTRAINTS" setuptools wheel pyinstaller translate-toolkit
-"$PYTHON" -m pip install -q -c "$CONSTRAINTS" --no-build-isolation ".[spellcheck]"
+"$PYTHON" -m pip install -q -c "$CONSTRAINTS" --no-build-isolation ".[spellcheck,termbase]"
 "$PYTHON" devsupport/packaging/macos/check_build_venv.py
 
 # setup.py's mo-compile step runs unconditionally as a side effect of

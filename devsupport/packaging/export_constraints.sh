@@ -4,4 +4,4 @@
 set -eu
 uv export --quiet --locked --no-hashes --no-emit-project \
     --project "$(dirname "$0")/../.." \
-    --extra spellcheck --group build-app -o "$1"
+    --extra spellcheck --extra termbase --group build-app -o "$1"

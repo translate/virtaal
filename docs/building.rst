@@ -46,11 +46,12 @@ Required Packages
 The remaining Python packages above are all declared in ``pyproject.toml`` and
 installed automatically by ``pip install .`` - only GTK3/PyGObject/cairo
 and pycairo need installing separately first. ``pyproject.toml`` also
-has an extra, ``spellcheck`` (pyenchant), and dependency groups for
-development: ``test`` (see :doc:`testing`), ``docs`` (Sphinx),
-``type-check``, ``gtk`` (PyGObject and pycairo), ``build-app``
-(PyInstaller, dmgbuild), ``lint`` and ``manifest``. ``uv.lock`` has the
-exact version of every package, indirect ones included.
+has two extras, ``spellcheck`` (pyenchant) and ``termbase``
+(access-parser), and dependency groups for development: ``test`` (see
+:doc:`testing`), ``docs`` (Sphinx), ``type-check``, ``gtk`` (PyGObject
+and pycairo), ``build-app`` (PyInstaller, dmgbuild), ``lint`` and
+``manifest``. ``uv.lock`` has the exact version of every package,
+indirect ones included.
 
 .. _building#optional_packages:
 
@@ -70,6 +71,9 @@ These are not build dependencies but usually improve the user experience.
   - Linux: ``libgettextpo0`` or similar
   - macOS: Homebrew's ``gettext``, already installed with ``gtk+3``
   - Windows: ``gettextpo.dll``, part of gvsbuild's GTK3 build
+- access-parser (``pip install .[termbase]``) -- reads Trados Studio /
+  MultiTerm termbases (.sdltb); the Windows and macOS packages, the Flatpak and
+  the AppImage already include it
 - iso-codes -- if you want translated language names
 - glib-networking -- uses the desktop's proxy settings on Linux; usually
   installed with GTK
@@ -90,7 +94,7 @@ install Virtaal::
 To get ``uv.lock``'s versions in ``.venv`` instead, use
 `uv <https://docs.astral.sh/uv/>`_::
 
-  uv sync --extra spellcheck --group gtk
+  uv sync --extra spellcheck --extra termbase --group gtk
 
 .. _building#distribution_packagers:
 
@@ -197,7 +201,7 @@ translate-toolkit needs. In a shell set up for gvsbuild and MSVC as
 DLLs (it doesn't search ``PATH`` for them), build GtkSpell against
 pyenchant's enchant and build::
 
-  uv sync --python 3.14 --locked --no-editable --extra spellcheck --group gtk --group build-app
+  uv sync --python 3.14 --locked --no-editable --extra spellcheck --extra termbase --group gtk --group build-app
   .venv\Scripts\Activate.ps1
   Set-Content .venv\Lib\site-packages\sitecustomize.py "import os; os.add_dll_directory(r'C:\gtk\bin')"
   devsupport\packaging\windows\build_gtkspell.ps1 C:\gtkspell

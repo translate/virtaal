@@ -32,12 +32,12 @@ exact Linux packages:
 
 Run it the same way CI does (``--group`` needs pip 25.1 or newer)::
 
-  pip install .[spellcheck] --group test
+  pip install .[spellcheck,termbase] --group test
   pytest -rvxs virtaal
 
 Or with uv, at ``uv.lock``'s versions::
 
-  uv sync --extra spellcheck --group test --group gtk
+  uv sync --extra spellcheck --extra termbase --group test --group gtk
   uv run pytest -rvxs virtaal
 
 On Linux without a real display, wrap it in ``xvfb-run`` (CI does)::

@@ -7,6 +7,16 @@ resolution-markers = [
 ]
 
 [[package]]
+name = "access-parser"
+version = "0.0.6"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "construct" },
+    { name = "tabulate" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/cb/8f/2eb15ff25f58ae4674737aa3f5d6d7b44fc98d9a14c35f06c221a8950cc9/access_parser-0.0.6.tar.gz", hash = "sha256:4fe1eb197cd49fa0b8ac02320d8dd98e07795f6fc01a59061434f50c064b4c69", size = 17688, upload-time = "2025-01-23T17:41:40.493Z" }
+
+[[package]]
 name = "alabaster"
 version = "1.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -227,6 +237,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/d8/53/6f443c9a4a8358a93a6792e2acffb9d9d5cb0a5cfd8802644b7b1c9a02e4/colorama-0.4.6.tar.gz", hash = "sha256:08695f5cb7ed6e0531a20572697297273c47b8cae5a63ffc6d6ed5c201be6e44", size = 27697, upload-time = "2022-10-25T02:36:22.414Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d1/d6/3965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221/colorama-0.4.6-py2.py3-none-any.whl", hash = "sha256:4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6", size = 25335, upload-time = "2022-10-25T02:36:20.889Z" },
+]
+
+[[package]]
+name = "construct"
+version = "2.10.70"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/02/77/8c84b98eca70d245a2a956452f21d57930d22ab88cbeed9290ca630cf03f/construct-2.10.70.tar.gz", hash = "sha256:4d2472f9684731e58cc9c56c463be63baa1447d674e0d66aeb5627b22f512c29", size = 86337, upload-time = "2023-11-29T08:44:49.545Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b2/fb/08b3f4bf05da99aba8ffea52a558758def16e8516bc75ca94ff73587e7d3/construct-2.10.70-py3-none-any.whl", hash = "sha256:c80be81ef595a1a821ec69dc16099550ed22197615f4320b57cc9ce2a672cb30", size = 63020, upload-time = "2023-11-29T08:44:46.876Z" },
 ]
 
 [[package]]
@@ -1467,6 +1486,15 @@ wheels = [
 ]
 
 [[package]]
+name = "tabulate"
+version = "0.10.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/46/58/8c37dea7bbf769b20d58e7ace7e5edfe65b849442b00ffcdd56be88697c6/tabulate-0.10.0.tar.gz", hash = "sha256:e2cfde8f79420f6deeffdeda9aaec3b6bc5abce947655d17ac662b126e48a60d", size = 91754, upload-time = "2026-03-04T18:55:34.402Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/99/55/db07de81b5c630da5cbf5c7df646580ca26dfaefa593667fc6f2fe016d2e/tabulate-0.10.0-py3-none-any.whl", hash = "sha256:f0b0622e567335c8fabaaa659f1b33bcb6ddfe2e496071b743aa113f8774f2d3", size = 39814, upload-time = "2026-03-04T18:55:31.284Z" },
+]
+
+[[package]]
 name = "tomlkit"
 version = "0.15.3"
 source = { registry = "https://pypi.org/simple" }
@@ -1610,6 +1638,11 @@ dependencies = [
 spellcheck = [
     { name = "pyenchant" },
 ]
+termbase = [
+    { name = "access-parser" },
+    { name = "construct" },
+    { name = "tabulate" },
+]
 
 [package.dev-dependencies]
 build-app = [
@@ -1646,10 +1679,12 @@ type-check = [
 
 [package.metadata]
 requires-dist = [
+    { name = "access-parser", marker = "extra == 'termbase'", specifier = "==0.0.6" },
     { name = "babel", specifier = "==2.18.0" },
     { name = "bottle", specifier = "==0.13.5" },
     { name = "certifi", specifier = "==2026.11.20" },
     { name = "cheroot", specifier = "==11.1.2" },
+    { name = "construct", marker = "extra == 'termbase'", specifier = "==2.10.70" },
     { name = "diff-match-patch", specifier = "==20241021" },
     { name = "fluent-syntax", specifier = "==0.19.0" },
     { name = "lxml", specifier = "==6.2.1" },
@@ -1657,9 +1692,10 @@ requires-dist = [
     { name = "pycurl", specifier = "==7.49.1" },
     { name = "pyenchant", marker = "extra == 'spellcheck'", specifier = "==3.3.0" },
     { name = "pyyaml", specifier = "==6.0.4" },
+    { name = "tabulate", marker = "extra == 'termbase'", specifier = "==0.10.0" },
     { name = "translate-toolkit", extras = ["levenshtein"], specifier = "==3.21.3" },
 ]
-provides-extras = ["spellcheck"]
+provides-extras = ["spellcheck", "termbase"]
 
 [package.metadata.requires-dev]
 build-app = [

@@ -1436,9 +1436,8 @@ msgid "A web look-up with this name already exists."
 msgstr "이 이름으로 이미 웹 검색이 존재합니다."
 
 #: virtaal/plugins/migration.py
-msgid "Migrate settings from KBabel, Lokalize and/or Poedit to Virtaal."
-msgstr ""
-"KBabel, Localize 및/또는 Poedit에서 가상으로 설정을 마이그레이션합니다."
+msgid "Migrate settings from KBabel, Lokalize and/or Poedit to Virtaal"
+msgstr "KBabel, Localize 및/또는 Poedit에서 가상으로 설정을 마이그레이션합니다"
 
 #: virtaal/plugins/migration.py
 msgid "Migration Assistant"

@@ -250,14 +250,18 @@ class MainController(BaseController):
             import logging
 
             logging.exception('MainController.open_file(filename="%s")' % filename)
-            self.last_open_error = str(exc)
-            self.show_error(
-                filename
-                + ":\n"
-                + _("Could not open file.\n\n%(error_message)s\n\nTry opening a different file.")
-                % {'error_message': str(exc)}
-            )
+            self.show_open_error(filename, exc)
             return False
+
+    def show_open_error(self, filename, exc):
+        """Say that filename couldn't be opened, and why."""
+        self.last_open_error = str(exc)
+        self.show_error(
+            filename
+            + ":\n"
+            + _("Could not open file.\n\n%(error_message)s\n\nTry opening a different file.")
+            % {'error_message': str(exc)}
+        )
 
     def open_tutorial(self):
         # Save on the disk a localized version of the tutorial using the

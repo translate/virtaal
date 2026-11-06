@@ -1537,6 +1537,11 @@ msgstr ""
 msgid "Extendable"
 msgstr ""
 
+#. l10n: Shown over a terminology file that new terms can't be saved to
+#: virtaal/plugins/terminology/models/localfile/localfileview.py
+msgid "This glossary can't be changed"
+msgstr ""
+
 #: virtaal/plugins/terminology/models/localfile/localfileview.py
 msgid "Add Files"
 msgstr ""

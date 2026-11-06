@@ -308,6 +308,12 @@ class Virtaal:
         backup_path = pan_app.settings.config_recovery_backup
         if backup_path:
             self.main_controller.view.show_config_recovery_notice(backup_path)
+        if pan_app.reset_settings:
+            self.main_controller.view.show_info_notice(
+                # l10n: %s lists the settings by the names they have in the settings files.
+                _('Some settings were invalid, so Virtaal used their defaults instead: %s')
+                % ', '.join(pan_app.reset_settings)
+            )
 
     def _check_for_update(self):
         from virtaal.__version__ import ver

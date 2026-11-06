@@ -89,6 +89,7 @@ class TMModel(remotetm.TMModel):
         except (OSError, UnicodeError, ValueError, TypeError) as e:
             default = self.default_config["tmserver_bind"]
             logging.warning("Using %s for tmserver_bind: %r can't be used (%s)", default, host, e)
+            pan_app.note_reset("tmserver_bind")
             self.config["tmserver_bind"] = default
         # Relative to the config folder, not wherever Virtaal was started.
         self.config["tmdb"] = os.path.join(

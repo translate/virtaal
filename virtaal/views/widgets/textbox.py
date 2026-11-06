@@ -187,6 +187,8 @@ class TextBox(Gtk.TextView):
         self.role = role
         # Removes characters the unit's file format can't store, or None.
         self.text_filter = None
+        # Called with how many characters text_filter removed from one change.
+        self.on_filtered = None
         self.selector_textbox = selector_textbox or self
         self.selector_textboxes = [selector_textbox or self]
         self.selected_elem = None
@@ -303,7 +305,9 @@ class TextBox(Gtk.TextView):
 
             if self.text_filter is not None:
                 text = text.copy()
+                length = len(str(text))
                 text.apply_to_strings(self.text_filter)
+                self._report_filtered(length - len(str(text)))
 
             # We have to edit the existing .elem for the sake of the undo controller
             if self.placeables_controller:
@@ -1146,6 +1150,10 @@ class TextBox(Gtk.TextView):
                 'text-deleted', deleted, parent, index, self.buffer.props.cursor_position, self.elem
             )
 
+    def _report_filtered(self, removed):
+        if removed and self.on_filtered is not None:
+            self.on_filtered(removed)
+
     def _on_insert_text(self, buffer, iter, ins_text, length):
         if self.elem is None:
             return
@@ -1157,6 +1165,7 @@ class TextBox(Gtk.TextView):
         if self.text_filter is not None:
             filtered = self.text_filter(ins_text)
             if filtered != ins_text:
+                self._report_filtered(len(ins_text) - len(filtered))
                 # Insert the filtered text instead; this handler runs again for it.
                 buffer.stop_emission_by_name('insert-text')
                 if filtered:

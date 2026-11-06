@@ -193,6 +193,8 @@ class TextBox(Gtk.TextView):
         self.selected_elem_index = None
         self._suggestion = None
         self._completion_popup = None
+        # Hides the typed text while a suggestion shows its final form.
+        self._typed_tag = None
         # The tag table is shared (search highlight, gtkspell): remove only ours.
         self._placeable_tags = []
         # A selection is shown by tags over the placeables' own, so that
@@ -441,6 +443,7 @@ class TextBox(Gtk.TextView):
         return self.buffer.props.cursor_position
 
     def hide_suggestion(self):
+        self._show_typed()
         if not self.suggestion_is_visible():
             return
         selection = self.buffer.get_selection_bounds()
@@ -524,6 +527,28 @@ class TextBox(Gtk.TextView):
             return False
 
         GLib.idle_add(show)
+
+    def _accept_suggestion(self, suggestion):
+        """Insert suggestion's text; with a 'typed' count, its text is the
+        final form of the word, which replaces as many characters typed
+        before it (another case, digits or script)."""
+        start = suggestion['offset']
+        text = suggestion['text']
+        typed = suggestion.get('typed')
+        if not typed:
+            self.buffer.insert(self.buffer.get_iter_at_offset(start), text)
+            return
+        recording = self.undo_controller and not self.undo_controller.model.recording
+        if recording:
+            self.undo_controller.record_start()
+        start -= typed
+        self.buffer.delete(
+            self.buffer.get_iter_at_offset(start),
+            self.buffer.get_iter_at_offset(start + typed),
+        )
+        self.buffer.insert(self.buffer.get_iter_at_offset(start), text)
+        if recording:
+            self.undo_controller.record_stop()
 
     def _insert_candidate(self, text, start, end):
         # The selection-delete and the insert are one undo entry.
@@ -726,8 +751,29 @@ class TextBox(Gtk.TextView):
             ),
         )
         self.buffer.select_range(*iters)
+        self._hide_typed(self.suggestion)
         _ensure_suggestion_css(self.get_screen())
         self.get_style_context().add_class('suggestion')
+
+    def _hide_typed(self, suggestion):
+        """Show a final form instead of the typed text before it."""
+        typed = suggestion.get('typed')
+        if not typed:
+            return
+        if self._typed_tag is None:
+            self._typed_tag = self.buffer.create_tag(None, invisible=True)
+        offset = suggestion['offset']
+        self.buffer.apply_tag(
+            self._typed_tag,
+            self.buffer.get_iter_at_offset(offset - typed),
+            self.buffer.get_iter_at_offset(offset),
+        )
+
+    def _show_typed(self):
+        if self._typed_tag is not None:
+            self.buffer.remove_tag(
+                self._typed_tag, self.buffer.get_start_iter(), self.buffer.get_end_iter()
+            )
 
     def suggestion_is_visible(self):
         """Checks whether the current text suggestion is visible."""
@@ -1235,7 +1281,7 @@ class TextBox(Gtk.TextView):
                 self.refresh(update=True)
                 self.place_cursor(target_cursor_pos)
                 if suggestion is not None:
-                    self.suggestion = {'text': suggestion['text'], 'offset': target_cursor_pos}
+                    self.suggestion = {**suggestion, 'offset': target_cursor_pos}
             return False
 
         GLib.idle_add(do_refresh)
@@ -1250,10 +1296,7 @@ class TextBox(Gtk.TextView):
         if self.suggestion_is_visible():
             if event.keyval == Gdk.KEY_Tab:
                 self.hide_suggestion()
-                self.buffer.insert(
-                    self.buffer.get_iter_at_offset(self.suggestion['offset']),
-                    self.suggestion['text'],
-                )
+                self._accept_suggestion(self.suggestion)
                 self.suggestion = None
                 self.emit("changed")
                 return True

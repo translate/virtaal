@@ -12,6 +12,7 @@ gi.require_version('Gtk', '3.0')
 # After gi.require_version(), so GTK 3 is the version loaded.
 from gi.repository import Gtk  # noqa: E402
 
+from virtaal.common import pan_app  # noqa: E402
 from virtaal.models.langmodel import LanguageModel  # noqa: E402
 from virtaal.views.widgets.langadddialog import LanguageAddDialog  # noqa: E402
 
@@ -97,6 +98,28 @@ def test_check_input_sanity_rejects_a_langcode_with_a_space():
     dialog = _dialog_with_langcode('q m')
 
     assert dialog.check_input_sanity() != ''
+
+
+@pytest.mark.parametrize(
+    'code',
+    ['q,m', 'q|m', 'q=m', 'q;m', 'q#m', 'q/m', 'q\x01m', 'qmm.UTF-8', 'QMM', 'qmmm', 'qmm_'],
+)
+def test_check_input_sanity_rejects_a_langcode_that_is_not_one(code):
+    # These ended up in virtaal.ini and PO Language headers, or start-up
+    # replaced them (#4352).
+    dialog = _dialog_with_langcode(code)
+
+    assert dialog.check_input_sanity() != ''
+
+
+@pytest.mark.parametrize('code', ['qm', 'qmm', 'qmm_ZA', 'qmm-Latn-ZA', 'qmm@latin'])
+def test_check_input_sanity_accepts_a_langcode_start_up_keeps(code, tmp_path):
+    dialog = _dialog_with_langcode(code)
+    ini = tmp_path / 'virtaal.ini'
+    ini.write_text('[language]\ntargetlang = %s\n' % code)
+
+    assert dialog.check_input_sanity() == ''
+    assert pan_app.Settings(str(ini)).language['targetlang'] == code
 
 
 @pytest.mark.parametrize('code', ['af', 'AF', 'pt-BR'])

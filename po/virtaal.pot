@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.1.0-dev0\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-12-19 11:55+0000\n"
+"POT-Creation-Date: 2026-12-19 13:10+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2708,6 +2708,11 @@ msgstr ""
 
 #: virtaal/views/widgets/langadddialog.py
 msgid "Language code must not contain spaces."
+msgstr ""
+
+#. l10n: Leave the language codes in quotes as they are.
+#: virtaal/views/widgets/langadddialog.py
+msgid "Enter a language code such as \"af\", \"pt_BR\" or \"sr@latin\"."
 msgstr ""
 
 #: virtaal/views/widgets/langadddialog.py

@@ -553,6 +553,41 @@ def test_check_for_config_recovery_shows_the_notice_when_a_backup_exists(monkeyp
     assert shown == ['/tmp/backup.ini']
 
 
+def test_check_for_config_recovery_lists_the_settings_it_reset(monkeypatch):
+    # #4358
+    monkeypatch.setattr(pan_app.settings, 'config_recovery_backup', '')
+    monkeypatch.setattr(pan_app, 'reset_settings', ['windowwidth', 'min_quality'])
+    v = Virtaal.__new__(Virtaal)
+    shown = []
+    v.main_controller = SimpleNamespace(view=SimpleNamespace(show_info_notice=shown.append))
+
+    v._check_for_config_recovery()
+
+    assert shown == [
+        'Some settings were invalid, so Virtaal used their defaults instead: windowwidth, min_quality'
+    ]
+
+
+def test_check_for_config_recovery_also_lists_the_settings_it_reset(monkeypatch):
+    # The other files' settings, such as tm.ini's, are still read.
+    monkeypatch.setattr(pan_app.settings, 'config_recovery_backup', '/tmp/backup.ini')
+    monkeypatch.setattr(pan_app, 'reset_settings', ['min_quality'])
+    v = Virtaal.__new__(Virtaal)
+    shown = []
+    v.main_controller = SimpleNamespace(
+        view=SimpleNamespace(
+            show_config_recovery_notice=shown.append, show_info_notice=shown.append
+        )
+    )
+
+    v._check_for_config_recovery()
+
+    assert shown == [
+        '/tmp/backup.ini',
+        'Some settings were invalid, so Virtaal used their defaults instead: min_quality',
+    ]
+
+
 def test_check_for_config_recovery_does_nothing_without_a_backup(monkeypatch):
     monkeypatch.setattr(pan_app.settings, 'config_recovery_backup', '')
     v = Virtaal.__new__(Virtaal)

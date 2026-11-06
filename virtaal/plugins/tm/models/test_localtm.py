@@ -328,12 +328,22 @@ def test_check_config_replaces_a_host_that_cant_be_used(host, caplog):
     assert "can't be used" in caplog.text
 
 
+def test_check_config_notes_the_host_it_replaced():
+    # Start-up lists it (#4358).
+    model = _unchecked_model(tmserver_bind='no-such-host.invalid')
+
+    model._check_config()
+
+    assert pan_app.reset_settings == ['tmserver_bind']
+
+
 def test_check_config_keeps_a_usable_host():
     model = _unchecked_model(tmserver_bind='127.0.0.1')
 
     model._check_config()
 
     assert model.config['tmserver_bind'] == '127.0.0.1'
+    assert pan_app.reset_settings == []
 
 
 def test_check_config_puts_a_relative_tm_database_in_the_config_folder():

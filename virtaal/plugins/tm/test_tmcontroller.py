@@ -535,6 +535,15 @@ def test_select_match_pushes_undo_and_sets_the_focused_target():
     assert calls == [('push', 'textbox1'), ('set', 1, 'hallo')]
 
 
+@pytest.mark.parametrize('markup', [(1, 'x'), ('x', ['y']), (None, 'y')])
+def test_a_match_with_unreadable_markup_gives_its_text(markup):
+    # A server's reply can hold anything.
+    unit = SimpleNamespace(hasplural=lambda: False, rich_source=['x'])
+    match = {'target': 'hallo', 'source_markup': markup[0], 'target_markup': markup[1]}
+
+    assert TMController._rich_target(unit, match) is None
+
+
 # insert_match() #
 
 

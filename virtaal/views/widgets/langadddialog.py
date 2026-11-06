@@ -9,6 +9,7 @@
 from gi.repository import GLib, Gtk
 from translate.lang import data
 
+from virtaal.common import pan_app
 from virtaal.models.langmodel import LanguageModel
 from virtaal.views.baseview import BaseView
 from virtaal.views.widgets.util import entry_value, keep_one_line
@@ -136,6 +137,10 @@ class LanguageAddDialog:
 
         if any(c.isspace() for c in code):
             return _('Language code must not contain spaces.')
+
+        if not pan_app.is_language_code(code):
+            # l10n: Leave the language codes in quotes as they are.
+            return _('Enter a language code such as "af", "pt_BR" or "sr@latin".')
 
         if data.normalize_code(code) in {data.normalize_code(c) for c in LanguageModel.languages}:
             return _('Language code %s is already used.') % code

@@ -53,6 +53,8 @@ from the command line::
      ends the list; ``system`` and anything that isn't a language code are
      skipped with a warning. If none has a translation, and the list doesn't
      end in ``en``, Virtaal stops as it does for an unknown language.
+     Restarting for a UI language chosen in Preferences keeps the rest of
+     the list after it (``zu:af``, then German chosen: ``de:af``).
 
 Developer options
 =================

@@ -50,6 +50,9 @@ class StoreController(BaseController):
         self._loading_store = False
         self.project = None
         self.store = None
+        # The path the open store was read from, or None if it can't be
+        # read again (a temporary file).
+        self.opened_filename = None
         self._view = None
 
         self._controller_register_id = self.main_controller.connect(
@@ -254,6 +257,9 @@ class StoreController(BaseController):
             self._open_bundle(filename)
         else:
             self._open_plain(filename)
+        # A bundle's working copy, reopened by revert_file(), is the bundle.
+        opened = filename if extension == 'zip' else self.get_bundle_filename() or filename
+        self.opened_filename = None if forget_dir else os.path.abspath(opened)
 
         if len(self.store.get_units()) < 1:
             # clean up, otherwise self.store still contains the store

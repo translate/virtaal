@@ -623,6 +623,22 @@ def test_open_file_loads_and_shows_a_plain_file(monkeypatch):
     assert emitted == [True]
 
 
+def test_open_file_names_the_opened_file_only_once_it_has_opened(monkeypatch):
+    controller = _open_file_controller(monkeypatch, units=[object()])
+    controller.open_file('file.po')
+    opened = controller.store
+
+    def fail(filename):
+        raise OSError('unreadable')
+
+    controller._open_plain = fail
+    with pytest.raises(OSError):
+        controller.open_file('other.po')
+
+    assert controller.store is opened
+    assert controller.opened_filename == os.path.abspath('file.po')
+
+
 def test_open_file_raises_and_cleans_up_for_an_empty_store(monkeypatch):
     controller = _open_file_controller(monkeypatch, units=[])
     hidden = []
@@ -960,6 +976,19 @@ def plain_after_bundle(tmp_path):
     controller.open_file(str(plain))
     yield controller, bundle, plain
     if controller.project is not None:
+        _close_bundle(controller.project.store)
+
+
+def test_reverting_a_bundle_leaves_the_bundle_as_the_opened_file(tmp_path):
+    bundle = tmp_path / 'b.zip'
+    _make_bundle(bundle)
+    controller = _opening_controller()
+    controller.open_file(str(bundle))
+    try:
+        controller.revert_file()
+
+        assert controller.opened_filename == os.path.abspath(str(bundle))
+    finally:
         _close_bundle(controller.project.store)
 
 

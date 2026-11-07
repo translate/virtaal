@@ -161,9 +161,9 @@ class PlaceablesController(BaseController):
         for parser in general.parsers:
             if parser in (self.parsers + list(newparsers)):
                 sortedparsers.append(parser)
-        # Add parsers not in general.parsers
-        for parser in newparsers:
-            if parser not in general.parsers:
+        # Then the others, those already added first
+        for parser in self.parsers + list(newparsers):
+            if parser not in general.parsers and parser not in sortedparsers:
                 sortedparsers.append(parser)
 
         self.parsers = sortedparsers

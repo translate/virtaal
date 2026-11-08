@@ -11,6 +11,7 @@ from gi.repository import Gtk
 from translate.storage.placeables import general
 
 from virtaal.controllers.placeablescontroller import PlaceablesController
+from virtaal.support import formatplaceables
 from virtaal.views import placeablesguiinfo
 
 
@@ -114,3 +115,59 @@ def test_adding_a_parser_keeps_the_parsers_added_before_it():
         first,
         second,
     ]
+
+
+def _gating_controller(store=None, current_unit=None):
+    controller = _controller()
+    controller.main_controller.unit_controller.current_unit = current_unit
+    controller.main_controller.store_controller = SimpleNamespace(get_store=lambda: store)
+    controller.parsers = []
+    controller.emit = lambda signal: None
+    controller.add_parsers(*general.parsers, *controller.own_parsers)
+    return controller
+
+
+def test_the_format_parsers_go_before_the_toolkits():
+    parsers = _gating_controller().parsers
+    own = _controller().own_parsers
+
+    assert parsers[: len(own)] == own
+    assert parsers[len(own)] == general.parsers[0]
+
+
+def test_only_the_format_parsers_a_unit_can_call_for_are_offered():
+    own = _controller().own_parsers
+
+    assert formatplaceables.BracePlaceable.parse in own
+    for cls in (
+        formatplaceables.FluentPlaceable,
+        formatplaceables.ICUPlaceable,
+        formatplaceables.I18NextPlaceable,
+    ):
+        assert cls.parse not in own
+
+
+def test_get_parsers_follows_the_units_gettext_flags():
+    flagged = SimpleNamespace(typecomments=['#, python-brace-format\n'])
+    controller = _gating_controller(current_unit=SimpleNamespace(typecomments=[]))
+
+    assert formatplaceables.BracePlaceable.parse not in controller.get_parsers()
+    assert formatplaceables.ApplePlaceable.parse in controller.get_parsers()
+    assert formatplaceables.BracePlaceable.parse in controller.get_parsers(flagged)
+    assert general.XMLTagPlaceable.parse in controller.get_parsers(flagged)
+
+
+def test_get_parsers_leaves_out_a_disabled_format_parser():
+    flagged = SimpleNamespace(typecomments=['#, python-brace-format\n'])
+    controller = _gating_controller()
+    controller.remove_parsers(formatplaceables.BracePlaceable.parse)
+
+    assert formatplaceables.BracePlaceable.parse not in controller.get_parsers(flagged)
+
+
+def test_every_format_parser_has_a_label():
+    controller = _controller()
+    controller.parser_info = {}
+    controller._init_format_parser_descriptions()
+
+    assert set(controller.parser_info) == set(controller.own_parsers)

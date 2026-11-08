@@ -10,7 +10,10 @@ from translate.storage.placeables import StringElem, general
 from translate.storage.placeables import parse as parse_placeables
 
 from virtaal.common import GObjectWrapper, pan_app
-from virtaal.support import placeables_compat  # noqa: F401 - applies its patch on import
+from virtaal.support import (
+    formatplaceables,
+    placeables_compat,  # noqa: F401 - applies its patch on import
+)
 from virtaal.views import placeablesguiinfo
 
 from .basecontroller import BaseController
@@ -23,6 +26,9 @@ class PlaceablesController(BaseController):
     __gsignals__ = {
         'parsers-changed': (GObject.SignalFlags.RUN_FIRST, None, tuple()),
     }
+
+    own_parsers = [cls.parse for cls in formatplaceables.IN_USE]
+    """Virtaal's parsers, which go before translate-toolkit's."""
 
     parsers = []
     """The list of parsers that should be used by the main placeables C{parse()}
@@ -63,7 +69,7 @@ class PlaceablesController(BaseController):
         ]
 
         self.parsers = []
-        for parser in general.parsers:
+        for parser in general.parsers + self.own_parsers:
             classname = parser.__self__.__name__.lower()
             if classname in disabled:
                 continue
@@ -130,6 +136,7 @@ class PlaceablesController(BaseController):
             _('XML Tags'),
             _('XML tags, such as <b> and </i>'),
         )
+        self._init_format_parser_descriptions()
         # This code should eventually be used to add the SpacesPlaceable, but
         # it is not working well yet. We add the strings for translation so
         # that we won't need to break the string freeze later when it works.
@@ -149,6 +156,29 @@ class PlaceablesController(BaseController):
         (_('Placeholders (Drupal)'),)
         _('Placeholders in Drupal strings')
 
+    def _init_format_parser_descriptions(self):
+        fp = formatplaceables
+        self.parser_info[fp.BracePlaceable.parse] = (
+            _('Placeholders (brace)'),
+            _('Placeholders such as {name} in Python, C# and Perl strings'),
+        )
+        self.parser_info[fp.DotNetPlaceable.parse] = (
+            _('Placeholders (.NET)'),
+            _('Format items such as {0:N2} in .NET strings'),
+        )
+        self.parser_info[fp.ApplePlaceable.parse] = (
+            _('Placeholders (Apple)'),
+            _('Placeholders such as %@ in Apple strings'),
+        )
+        self.parser_info[fp.RubyPlaceable.parse] = (
+            _('Placeholders (Ruby)'),
+            _('Placeholders such as %{name} in Ruby strings'),
+        )
+        self.parser_info[fp.ShellVariablePlaceable.parse] = (
+            _('Variables (shell)'),
+            _('Variables such as $HOME in shell strings'),
+        )
+
     # METHODS #
     def add_parsers(self, *newparsers):
         """Add the specified parsers to the list of placeables parser functions."""
@@ -157,13 +187,13 @@ class PlaceablesController(BaseController):
 
         sortedparsers = []
 
-        # First add parsers from general.parsers in order
-        for parser in general.parsers:
+        # First the format parsers and general.parsers, in order
+        for parser in self.own_parsers + general.parsers:
             if parser in (self.parsers + list(newparsers)):
                 sortedparsers.append(parser)
         # Then the others, those already added first
         for parser in self.parsers + list(newparsers):
-            if parser not in general.parsers and parser not in sortedparsers:
+            if parser not in sortedparsers:
                 sortedparsers.append(parser)
 
         self.parsers = sortedparsers
@@ -178,20 +208,34 @@ class PlaceablesController(BaseController):
             elems = [elems]
 
         if parsers is None:
-            parsers = self.parsers
+            parsers = self.get_parsers()
 
         for elem in elems:
             parse_placeables(elem, parsers)
         return elems
+
+    def get_parsers(self, unit=None):
+        """The enabled parsers for unit (by default the current unit): a
+        format's own parsers only for its format and gettext flags (see
+        L{formatplaceables})."""
+        if unit is None:
+            unit = getattr(self.main_controller.unit_controller, 'current_unit', None)
+        store_controller = getattr(self.main_controller, 'store_controller', None)
+        store = store_controller.get_store() if store_controller is not None else None
+        wanted = formatplaceables.parsers_for(
+            formatplaceables.format_of(store), formatplaceables.unit_flags(unit)
+        )
+        return [p for p in self.parsers if p not in self.own_parsers or p in wanted]
 
     def get_parsers_for_textbox(self, textbox):
         """Get the parsers that should be applied to the given text box.
         This is intended for use by C{TextBox} to supply it with appropriate
         parsers, based on whether the text box is used for source- or target
         text."""
+        parsers = self.get_parsers()
         if textbox in self.main_controller.unit_controller.view.targets:
-            return [p for p in self.parsers if p.__self__ not in self.non_target_placeables]
-        return self.parsers
+            return [p for p in parsers if p.__self__ not in self.non_target_placeables]
+        return parsers
 
     def get_gui_info(self, placeable):
         """Get an appropriate C{StringElemGUI} or sub-class instance based on
@@ -233,7 +277,7 @@ class PlaceablesController(BaseController):
         unitview.enable_signals(['modified', 'insert-text', 'delete-text'])
 
     def _on_quit(self, main_ctrlr):
-        for parser in general.parsers:
+        for parser in general.parsers + self.own_parsers:
             classname = parser.__self__.__name__.lower()
             enabled = parser in self.parsers
             if classname in pan_app.settings.placeable_state or not enabled:

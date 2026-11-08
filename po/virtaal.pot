@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.1.0-dev0\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-12-23 20:59+0000\n"
+"POT-Creation-Date: 2026-12-23 22:15+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1133,6 +1133,48 @@ msgstr ""
 
 #: virtaal/controllers/placeablescontroller.py
 msgid "Placeholders in Drupal strings"
+msgstr ""
+
+#: virtaal/controllers/placeablescontroller.py
+msgid "Placeholders (brace)"
+msgstr ""
+
+#: virtaal/controllers/placeablescontroller.py
+#, python-brace-format
+msgid "Placeholders such as {name} in Python, C# and Perl strings"
+msgstr ""
+
+#: virtaal/controllers/placeablescontroller.py
+msgid "Placeholders (.NET)"
+msgstr ""
+
+#: virtaal/controllers/placeablescontroller.py
+msgid "Format items such as {0:N2} in .NET strings"
+msgstr ""
+
+#: virtaal/controllers/placeablescontroller.py
+msgid "Placeholders (Apple)"
+msgstr ""
+
+#: virtaal/controllers/placeablescontroller.py
+msgid "Placeholders such as %@ in Apple strings"
+msgstr ""
+
+#: virtaal/controllers/placeablescontroller.py
+msgid "Placeholders (Ruby)"
+msgstr ""
+
+#: virtaal/controllers/placeablescontroller.py
+#, python-brace-format
+msgid "Placeholders such as %{name} in Ruby strings"
+msgstr ""
+
+#: virtaal/controllers/placeablescontroller.py
+msgid "Variables (shell)"
+msgstr ""
+
+#: virtaal/controllers/placeablescontroller.py
+msgid "Variables such as $HOME in shell strings"
 msgstr ""
 
 #. l10n: this refers to updating a file to a new template (POT file)

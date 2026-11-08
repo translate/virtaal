@@ -1723,16 +1723,24 @@ jobs:
           grep -q "^marked: xqzwy$" /tmp/enchant-hu.txt
 
       - name: Time a long paste with spell checking
-        # A paste through the plugin leaves the app busy for well under 3 s
-        # (#4443), a 2,000-character one still checked. "gtkspell" lines
-        # are GtkSpell alone, for comparison.
+        # A paste through the plugin keeps the app busy for well under 3 s
+        # at once (#4443) and is fully marked within 15 s, long text a
+        # chunk at a time; a keystroke takes under 0.5 s, in long text too.
+        # "gtkspell" lines are GtkSpell alone, for comparison.
         timeout-minutes: 10
         run: |
           dist/Virtaal.app/Contents/MacOS/virtaal --run-module virtaal.support.spelling_timing en_GB /tmp/spelling-timing.txt
           cat /tmp/spelling-timing.txt
           grep -q "^plugin: checking$" /tmp/spelling-timing.txt
           grep -Eq "^plugin 2000: .*, [1-9][0-9]* marked$" /tmp/spelling-timing.txt
-          awk '/^plugin [0-9]+:/ { if ($7 + 0 >= 3) slow = 1 } /^typing:/ { if ($4 + 0 >= 0.5) slow = 1 } END { exit slow }' /tmp/spelling-timing.txt
+          # All of the 100,000-character paste's 4,000-character window is
+          # marked: more marks than in the 2,000-character paste.
+          marked() { sed -n "s/^plugin $1: .*, \([0-9]*\) marked$/\1/p" /tmp/spelling-timing.txt; }
+          [ "$(marked 100000)" -gt "$(marked 2000)" ]
+          awk '/^plugin [0-9]+:/ { if ($7 + 0 >= 3 || $10 + 0 >= 15) slow = 1 }
+               /^typing:/ { if ($4 + 0 >= 0.5) slow = 1 }
+               /^typing in/ { if ($6 + 0 >= 0.5) slow = 1 }
+               END { exit slow }' /tmp/spelling-timing.txt
 
       - name: Verify the bundled msgfmt check
         # The bundled libgettextpo, not the package manager's,

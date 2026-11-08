@@ -240,6 +240,24 @@ class TestSpellCheckerPlaceables(TestScaffolding):
             self.plugin.destroy()
             self.plugin = None
 
+    def test_long_text_is_marked_as_short_text_is(self, monkeypatch):
+        # Checked a chunk at a time: placeables left alone, the theme's colour.
+        textbox = self._english_target(monkeypatch)
+        # No GtkSpell checker on the source to make the tag first.
+        monkeypatch.setattr(self.lang_controller, '_source_lang', SimpleNamespace(code='xx'))
+        textbox.set_text('%(couXnt)s files renamd ' + 'files ' * 500)
+        textbox.buffer.place_cursor(textbox.buffer.get_start_iter())
+
+        self.plugin = self._start(monkeypatch, self.main_controller)
+        try:
+            textbox.spell_chunked.run_until_done()
+
+            assert _misspelled(textbox) == ['renamd']
+            assert _underline(textbox) == 'rgb(18,52,86)'
+        finally:
+            self.plugin.destroy()
+            self.plugin = None
+
     def test_text_boxes_made_after_starting_are_underlined_in_the_themes_colour(self, monkeypatch):
         textbox = self._english_target(monkeypatch)
         unit_view = _UnitView()

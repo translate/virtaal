@@ -25,6 +25,12 @@ Some examples of placeables that Virtaal can help you with:
 - Variables used in software localisation
 - Inline tags in XLIFF files
 
+Placeholders that are plain text in most files, such as ``{name}``,
+``%{name}`` or ``$HOME``, are placeables only in units whose gettext flags say
+so (``python-brace-format``, ``perl-brace-format``, ``csharp-format``,
+``ruby-format``, ``sh-format`` or ``objc-format``). Apple's ``%@`` and .NET's
+``{0:N2}`` are placeables everywhere.
+
 .. _placeables#selecting_and_inserting:
 
 Selecting and Inserting

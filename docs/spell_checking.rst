@@ -21,7 +21,9 @@ Windows
 The Windows package includes the English (US and UK) dictionaries. To add a
 Hunspell dictionary of your own, copy its ``.aff`` and ``.dic`` files into
 ``%LOCALAPPDATA%\enchant\hunspell``, where Virtaal also keeps the ones it
-downloads.
+downloads. For a language with no Hunspell dictionary there, Virtaal uses
+Windows' own spell checker if it can check that language, instead of
+downloading one.
 
 .. _spell_checking#macos:
 

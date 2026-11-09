@@ -25,8 +25,8 @@ Set-Location $RepoRoot
 $Python = "python"
 
 # The build dependencies, installed from uv.lock as docs/building.rst says.
-# pyenchant's Windows wheel is self-contained (libenchant + backends +
-# dictionaries) - virtaal.spec bundles its data/ dir from this install.
+# pyenchant's Python code; virtaal.spec bundles build_enchant.ps1's
+# enchant, not the wheel's.
 foreach ($dist in "pyinstaller", "pyenchant") {
     & $Python -c "import importlib.metadata; importlib.metadata.version('$dist')" 2>$null
     if ($LASTEXITCODE -ne 0) { throw "$dist isn't installed; see docs/building.rst" }
@@ -37,6 +37,12 @@ foreach ($dist in "pyinstaller", "pyenchant") {
 # is the documented way to trigger it without going through pip/build.
 & $Python setup.py --version | Out-Null
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+# The dictionaries bundled: en_US (the usual source language) and en_GB
+# (checks.po's target language). The rest are downloaded.
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue build\dictionaries\bundled
+& $Python devsupport\packaging\fetch_dictionaries.py build\dictionaries\bundled en_US en_GB
+if ($LASTEXITCODE) { throw "Couldn't fetch the bundled dictionaries" }
 
 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue build\virtaal, dist\virtaal
 
@@ -63,6 +69,9 @@ if ($env:VIRTAAL_BUILD_COMMIT) {
 "commit = `"$commit`"" | Set-Content -Path virtaal\_build_info.py -Encoding utf8
 Write-Host "Building from commit $commit"
 
+# PyInstaller imports pyenchant too: not the wheel's enchant, whose
+# folder it would then search for libraries.
+$env:PYENCHANT_LIBRARY_PATH = "C:\enchant\bin\libenchant.dll"
 & $Python -m PyInstaller -y devsupport\packaging\windows\virtaal.spec
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

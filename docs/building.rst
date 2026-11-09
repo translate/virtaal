@@ -198,13 +198,15 @@ does: with 3.15, the bundle can't load unicode-segmentation-rs, which
 translate-toolkit needs. In a shell set up for gvsbuild and MSVC as
 ``ci.yml``'s ``build-windows-installer`` job does, install
 ``uv.lock``'s versions of the Python packages, let Python load GTK3's
-DLLs (it doesn't search ``PATH`` for them), build GtkSpell against
-pyenchant's enchant and build::
+DLLs (it doesn't search ``PATH`` for them), build enchant with its
+hunspell and winspell (Windows' own spell checker) providers and
+GtkSpell against it, and build::
 
   uv sync --python 3.14 --locked --no-editable --extra spellcheck --extra termbase --group gtk --group build-app
   .venv\Scripts\Activate.ps1
   Set-Content .venv\Lib\site-packages\sitecustomize.py "import os; os.add_dll_directory(r'C:\gtk\bin')"
-  devsupport\packaging\windows\build_gtkspell.ps1 C:\gtkspell
+  devsupport\packaging\windows\build_enchant.ps1 C:\enchant
+  devsupport\packaging\windows\build_gtkspell.ps1 C:\gtkspell C:\enchant
   $env:PATH += ";C:\gtkspell\bin"
   $env:GI_TYPELIB_PATH += ";C:\gtkspell\lib\girepository-1.0"
   devsupport\packaging\windows\build_standalone.ps1

@@ -597,7 +597,7 @@ function Assert-VirtaalLogsClean {
     #>
     param([string[]]$AllowlistPatterns = @(), [switch]$AllowDebugLog)
     $AllowlistPatterns = $AllowlistPatterns + '^=== launch \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \| Virtaal .+ ===$'
-    # The bundled Windows build only ships pyenchant's own English
+    # The bundled Windows build only ships English hunspell
     # dictionaries (see devsupport/packaging/windows/virtaal.spec) -
     # opening a non-English file (po\af.po, used elsewhere in this
     # battery for an unrelated window-growth check) legitimately hits
@@ -613,8 +613,8 @@ function Assert-VirtaalLogsClean {
         '^Traceback \(most recent call last\):$',
         '^During handling of the above exception, another exception occurred:$',
         '^\s*File "translate\\filters\\spelling\.py", line \d+, in _get_checker$',
-        '^\s*File ".*\\enchant\\checker\\__init__\.py", line \d+, in __init__$',
-        '^\s*File ".*\\enchant\\tokenize\\__init__\.py", line \d+, in get_tokenizer$',
+        '^\s*File "(.*\\)?enchant\\checker\\__init__\.py", line \d+, in __init__$',
+        '^\s*File "(.*\\)?enchant\\tokenize\\__init__\.py", line \d+, in get_tokenizer$',
         '^\s*tokenize = get_tokenizer\(.*\)$',
         '^\s*raise (DefaultLanguageNotFoundError|TokenizerNotFoundError)\(.*\)( from None)?$',
         '^enchant\.errors\.(DefaultLanguageNotFoundError|TokenizerNotFoundError): .+$',

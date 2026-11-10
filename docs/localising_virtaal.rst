@@ -84,9 +84,11 @@ segmentation is used. Feel free to contribute something more advanced as needed
 for your language.
 
 Numbers from the source are suggested with the separators CLDR gives your
-language, in the digits of its default numbering system in CLDR. If
-translations into your language use other digits than CLDR's default (Latin
-digits where CLDR has native ones, or the other way round), let us know.
+language, in the digits of its default numbering system in CLDR, and then in
+your language's native digits where CLDR's default is another set and the
+native ones are decimal digits (Chinese numerals aren't). If translations into
+your language use other digits than CLDR's default (Latin digits where CLDR has
+native ones, or the other way round), let us know.
 
 .. _localising_virtaal#search:
 

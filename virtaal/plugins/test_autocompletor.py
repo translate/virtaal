@@ -277,7 +277,9 @@ def _languages_ac(target, source='en'):
     [
         ('af', ['1\xa0234,5', '2026', '0,25']),
         ('de', ['1.234,5', '2026', '0,25']),
-        ('hi', ['1,234.5', '2026', '0.25']),
+        # CLDR's default first, then the native digits it doesn't default to.
+        ('hi', ['1,234.5', '१,२३४.५', '2026', '२०२६', '0.25', '०.२५']),
+        ('ar', ['1,234.5', '١٬٢٣٤٫٥', '2026', '٢٠٢٦', '0.25', '٠٫٢٥']),
         ('bn_IN', ['১,২৩৪.৫', '২০২৬', '০.২৫']),
         ('ar_EG', ['١٬٢٣٤٫٥', '٢٠٢٦', '٠٫٢٥']),
     ],
@@ -313,6 +315,45 @@ def test_set_unit_leaves_versions_codes_dates_and_ids_as_they_are(source):
     # Each offered as the source writes it, not with Bengali digits.
     assert ac._fast_candidates
     assert all(c in source for c in ac._fast_candidates), ac._fast_candidates
+
+
+@pytest.mark.parametrize(
+    'typed, expected',
+    [
+        ('1', ('1,234.5', ',234.5')),
+        ('१', ('१,२३४.५', ',२३४.५')),
+        ('१,२', ('१,२३४.५', '३४.५')),
+    ],
+)
+def test_typing_a_digit_offers_the_number_in_the_typed_digits(typed, expected):
+    ac = _languages_ac('hi')
+    ac.set_unit(_unit('Copy 1,234.5 files'))
+
+    assert ac.autocomplete_fast(typed) == expected
+
+
+def test_a_digit_in_other_digits_than_any_form_offers_the_first_form():
+    ac = _languages_ac('hi')
+    ac.set_unit(_unit('Copy 1,234.5 files'))
+
+    assert ac.autocomplete_fast('১') == ('1,234.5', ',234.5')
+
+
+def test_a_number_typed_in_native_digits_counts_as_used():
+    # Arabic's native digits come with separators of their own.
+    ac = _languages_ac('ar')
+    ac.set_unit(_unit('Copy 1,234.5 of 1,500 files'))
+    target = '١٬٢٣٤٫٥ '
+
+    assert ac._ordered_fast_candidates(target) == ['1,500', '١٬٥٠٠', '1,234.5', '١٬٢٣٤٫٥']
+    assert ac.autocomplete_fast(target + '1', target + '1') == ('1,500', ',500')
+
+
+def test_a_language_with_native_digits_by_default_gets_one_form():
+    ac = _languages_ac('bn')
+    ac.set_unit(_unit('Copy 1,234.5 files'))
+
+    assert ac._fast_candidates == ['১,২৩৪.৫']
 
 
 def test_set_unit_offers_numbers_as_they_are_without_languages():

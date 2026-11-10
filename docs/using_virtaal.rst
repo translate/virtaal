@@ -72,8 +72,9 @@ placeable straight away, starting with those you haven't used yet.
 
 Case doesn't matter while you type: names keep their own case, and other words
 start with a capital at the start of a sentence. Numbers are suggested with
-your language's decimal and group separators and digits, and typing a digit in
-either script finds them. A name in capitals or CamelCase is suggested the way
+your language's decimal and group separators and digits, and also in its native
+digits where those aren't the usual ones; typing a digit in any script finds
+them, and typing your own digits picks that form. A name in capitals or CamelCase is suggested the way
 you last wrote it in this file, in Latin letters or in your own script, once
 you have written it in your own script in two units. You will see the
 auto-completion suggesting a possible word, and the suggestion can be accepted

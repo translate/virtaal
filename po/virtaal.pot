@@ -1922,6 +1922,15 @@ msgstr[1] ""
 msgid "Import into Translation Memory"
 msgstr ""
 
+#. l10n: Follows the number of translations added: rows
+#. of a Microsoft glossary file that couldn't be read
+#: virtaal/plugins/tm/tmview.py
+#, python-format
+msgid "Skipped %(count)d row that couldn't be read."
+msgid_plural "Skipped %(count)d rows that couldn't be read."
+msgstr[0] ""
+msgstr[1] ""
+
 #: virtaal/plugins/tm/tmview.py
 #, python-format
 msgid "Couldn't import '%(file)s' into the translation memory."

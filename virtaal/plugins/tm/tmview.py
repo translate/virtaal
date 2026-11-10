@@ -984,8 +984,41 @@ class TMView(BaseView, GObjectWrapper):
 
     def _on_store_saved(self, storecontroller):
         # Saved under another name: a file of its own in the TM.
-        if storecontroller.get_store_filename() != self._add_on_save_file:
-            self._show_add_on_save()
+        if storecontroller.get_store_filename() == self._add_on_save_file:
+            return
+        item = self.mnu_add_on_save
+        if item is not None and self._add_on_save_file and not item.get_active():
+            # Kept out of the TM, it stays out under its new name: excluding
+            # also removes anything its save added there.
+            self._add_on_save_file = storecontroller.get_store_filename()
+            self._opened += 1
+            opened = self._opened
+            name = os.path.basename(self._add_on_save_file)
+
+            def later(func, *args):
+                def run():
+                    if opened == self._opened:
+                        func(*args)
+                    return False
+
+                GLib.idle_add(run)
+
+            def failed():
+                # Its save is in the TM after all.
+                self._set_add_on_save(True)
+                self.controller.main_controller.view.show_error_dialog(
+                    message=_("Couldn't remove '%(file)s' from the translation memory.")
+                    % {'file': name}
+                )
+
+            self._exclude_model.set_exclude(
+                storecontroller,
+                True,
+                lambda: later(self.controller.local_tm_changed),
+                lambda: later(failed),
+            )
+            return
+        self._show_add_on_save()
 
     def _on_store_view_scroll(self, *args):
         # The list also scrolls to keep a growing target in view.

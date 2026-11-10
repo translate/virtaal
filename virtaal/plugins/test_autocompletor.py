@@ -12,6 +12,7 @@ import pytest
 from gi.repository import GLib, Gtk
 from translate.misc.multistring import multistring
 from translate.storage.placeables import StringElem, general
+from translate.storage.placeables import parse as parse_placeables
 from translate.storage.placeables.terminology import TerminologyPlaceable
 
 from virtaal.plugins import autocompletor
@@ -229,6 +230,58 @@ def test_set_unit_offers_the_sources_placeables_as_fast_candidates():
         'http://example.com/',
         '2026',
     ]
+
+
+def test_set_unit_takes_the_placeables_the_unit_editor_parsed():
+    # Parsing a 5,000-line source a second time took a second.
+    calls = []
+
+    def counting(text):
+        calls.append(text)
+
+    unit = _unit('Open %(name)s')
+    root = StringElem('')
+    root.sub = [parse_placeables(StringElem('Open %(name)s'), general.parsers)]
+    view = SimpleNamespace(unit=unit, sources=[_source_box(root)])
+    main_controller = SimpleNamespace(
+        placeables_controller=SimpleNamespace(parsers=[counting]),
+        unit_controller=SimpleNamespace(view=view),
+    )
+    ac = AutoCompletor(main_controller=main_controller, comp_len=1)
+
+    ac.set_unit(unit)
+
+    assert calls == []
+    assert ac._fast_candidates == ['%(name)s']
+    # Another unit than the one shown is parsed.
+    ac.set_unit(_unit('Close'))
+    assert calls == ['Close']
+
+
+def _source_box(elem, visible=True):
+    return SimpleNamespace(
+        elem=elem, get_parent=lambda: SimpleNamespace(get_visible=lambda: visible)
+    )
+
+
+def test_set_unit_skips_a_hidden_source_box():
+    # A plural source box the unit doesn't use keeps another unit's tree.
+    unit = _unit('Open %(name)s')
+    shown = StringElem('')
+    shown.sub = [parse_placeables(StringElem('Open %(name)s'), general.parsers)]
+    # The same text, parsed without the Python placeholder parser.
+    stale = StringElem('')
+    stale.sub = [StringElem('Open %(name)s')]
+    view = SimpleNamespace(unit=unit, sources=[_source_box(shown), _source_box(stale, False)])
+    main_controller = SimpleNamespace(
+        placeables_controller=SimpleNamespace(parsers=list(general.parsers)),
+        unit_controller=SimpleNamespace(view=view),
+    )
+    ac = AutoCompletor(main_controller=main_controller, comp_len=1)
+
+    ac.set_unit(unit)
+
+    assert ac._fast_candidates == ['%(name)s']
 
 
 def test_set_unit_leaves_out_punctuation_and_too_short_placeables():

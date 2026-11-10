@@ -19,7 +19,7 @@ from translate.storage.placeables import parse as parse_placeables
 from translate.storage.placeables.terminology import TerminologyPlaceable
 
 from virtaal.controllers.baseplugin import BasePlugin
-from virtaal.support.libi18n.numbers import localise_number
+from virtaal.support.libi18n.numbers import localise_number_forms
 from virtaal.views.widgets.textbox import TextBox
 
 
@@ -52,6 +52,9 @@ def _fold_table():
             table[code] = str(digit)
         elif len(char.lower()) == 1 and char.lower() != char:
             table[code] = char.lower()
+    # Arabic's decimal and group separators: ١٬٢٣٤٫٥ is 1,234.5.
+    table[0x066B] = '.'
+    table[0x066C] = ','
     return table
 
 
@@ -277,7 +280,9 @@ class AutoCompletor:
         """Complete the end of C{prefix} to one of the current unit's
         placeables or term translations, which may contain spaces and
         punctuation. Those not yet in C{target} as often as in the source
-        come first, each group in source order."""
+        come first, each group in source order; but a number typed in a
+        script's digits completes to its form in those digits if it has
+        one."""
         word, typed = self._complete_fast(prefix, target)
         return (word, word[len(typed) :]) if word else (None, '')
 
@@ -285,25 +290,41 @@ class AutoCompletor:
         """L{autocomplete_fast()}'s completion and the end of prefix it
         completes, which can be longer than the completion: a name's Latin
         letters for its form in another script."""
+        by_value = None
+        for candidate, typed in self._fast_matches(prefix, target):
+            if all(t == c for t, c in zip(typed, candidate) if t.isdecimal()):
+                return candidate, typed
+            if by_value is None:
+                by_value = candidate, typed
+        return by_value or (None, '')
+
+    def _fast_matches(self, prefix, target):
+        """(candidate, the typed part it completes) for each fast candidate
+        the end of prefix starts, in L{autocomplete_fast()}'s order."""
         folded_prefix = self.fold(prefix)
         for candidate in self._ordered_fast_candidates(target):
-            for i, folded in enumerate(self._folded[candidate]):
-                # The candidate's other forms (a name's Latin letters) may
-                # be typed in full.
-                first = max(0, len(prefix) - len(folded) + (i == 0))
-                for start in range(first, len(prefix)):
-                    typed = prefix[start:]
-                    if len(typed) < self.FAST_COMPLETION_LENGTH and not self._is_sigil(typed[0]):
-                        continue
-                    if not folded.startswith(folded_prefix[start:]):
-                        continue
-                    # Don't complete "ab" in "tab" to "about".
-                    if start > 0 and self._isword(prefix[start - 1]) and self._isword(folded[0]):
-                        continue
-                    if candidate in self._cased_candidates:
-                        candidate = self._cased(candidate, typed, self.at_start(prefix[:start]))
-                    return candidate, typed
-        return None, ''
+            match = self._fast_match(candidate, prefix, folded_prefix)
+            if match:
+                yield match
+
+    def _fast_match(self, candidate, prefix, folded_prefix):
+        for i, folded in enumerate(self._folded[candidate]):
+            # The candidate's other forms (a name's Latin letters) may be
+            # typed in full.
+            first = max(0, len(prefix) - len(folded) + (i == 0))
+            for start in range(first, len(prefix)):
+                typed = prefix[start:]
+                if len(typed) < self.FAST_COMPLETION_LENGTH and not self._is_sigil(typed[0]):
+                    continue
+                if not folded.startswith(folded_prefix[start:]):
+                    continue
+                # Don't complete "ab" in "tab" to "about".
+                if start > 0 and self._isword(prefix[start - 1]) and self._isword(folded[0]):
+                    continue
+                if candidate in self._cased_candidates:
+                    candidate = self._cased(candidate, typed, self.at_start(prefix[:start]))
+                return candidate, typed
+        return None
 
     def at_start(self, before):
         """Whether a word after C{before} in the target starts a sentence:
@@ -316,7 +337,8 @@ class AutoCompletor:
 
     @staticmethod
     def fold(text):
-        """text as matched: in lower case, digits of every script as 0-9 and
+        """text as matched: in lower case, with digits of every script as
+        0-9, Arabic's decimal and group separators as '.' and ',', and
         no-break or thin spaces as spaces, one character for one."""
         return text.translate(_fold_table())
 
@@ -524,8 +546,8 @@ class AutoCompletor:
                 if isinstance(node, TerminologyPlaceable):
                     found.extend((start, end, t, True) for t in sorted(node.translations))
                 elif isinstance(node, general.NumberPlaceable):
-                    number = self._number(text, start, str(node), languages)
-                    found.append((start, end, number, False))
+                    numbers = self._numbers(text, start, str(node), languages)
+                    found.extend((start, end, number, False) for number in numbers)
                 elif type(node) is not StringElem and not isinstance(
                     node, general.PunctuationPlaceable
                 ):
@@ -561,10 +583,11 @@ class AutoCompletor:
         return source.code, target.code
 
     @staticmethod
-    def _number(text, start, number, languages):
-        """number, found at start in text, in the target language's form,
-        unless it is part of a version, code, date or time or has no
-        target language."""
+    def _numbers(text, start, number, languages):
+        """number, found at start in text, in the target language's form
+        and then in its native digits if it has others, unless it
+        is part of a version, code, date or time or has no target
+        language."""
         end = start + len(number)
         before = text[start - 1] if start else ''
         after = text[end : end + 2]
@@ -576,8 +599,8 @@ class AutoCompletor:
             or after[:1] == '_'
             or (after[:1] in '.,-/:' and after[1:].isdecimal())
         ):
-            return number
-        return localise_number(number, *languages) or number
+            return [number]
+        return localise_number_forms(number, *languages) or [number]
 
     def _ordered_fast_candidates(self, target):
         if not target:

@@ -39,8 +39,9 @@ def test_an_empty_api_key_is_valid():
     assert valid(api_key_field(), '')
 
 
-def test_ok_is_only_sensitive_while_every_field_is_valid():
+def test_save_is_only_sensitive_while_every_field_is_valid():
     dialog = SettingsDialog(None, 'Server', _SERVER, {'host': 'localhost', 'port': '55555'})
+    assert dialog.btn_ok.get_label() == '_Save'
     assert dialog.btn_ok.get_sensitive()
 
     dialog.entries['port'].set_text('99999')
@@ -141,11 +142,11 @@ def test_a_secret_is_hidden_until_shown():
 
 
 def test_each_secret_has_its_own_show_label():
-    fields = (api_key_field(), Field('token', '_Token:', SECRET, show='_Show token'))
+    fields = (api_key_field(), Field('token', '_Token:', SECRET, show='Sho_w token'))
     dialog = SettingsDialog(None, 'Server', fields, {})
 
-    assert _show_button(dialog, 'api_key').get_label() == '_Show key'
-    assert _show_button(dialog, 'token').get_label() == '_Show token'
+    assert _show_button(dialog, 'api_key').get_label() == 'Sho_w key'
+    assert _show_button(dialog, 'token').get_label() == 'Sho_w token'
     _show_button(dialog, 'token').set_active(True)
     assert dialog.entries['token'].get_visibility()
     assert not dialog.entries['api_key'].get_visibility()

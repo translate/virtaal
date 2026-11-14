@@ -261,7 +261,7 @@ def test_the_token_is_hidden_with_its_own_show_label():
     from virtaal.views.widgets.settingsdialog import SECRET, SettingsDialog, valid
 
     token = TMModel.settings[2]
-    assert (token.kind, token.label, token.show) == (SECRET, '_Token:', '_Show token')
+    assert (token.kind, token.label, token.show) == (SECRET, '_Token:', 'Sho_w token')
     # Servers started without one take requests without it.
     assert valid(token, '')
     dialog = SettingsDialog(None, 'Remote Server', TMModel.settings, TMModel.default_config)

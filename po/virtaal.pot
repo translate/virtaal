@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.1.0-dev0\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-12-25 15:01+0000\n"
+"POT-Creation-Date: 2026-12-25 15:45+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -38,6 +38,10 @@ msgstr ""
 
 #: share/virtaal/virtaal.ui
 msgid "Add Missing Language"
+msgstr ""
+
+#: share/virtaal/virtaal.ui
+msgid "_Add"
 msgstr ""
 
 #: share/virtaal/virtaal.ui
@@ -101,6 +105,10 @@ msgstr ""
 
 #: share/virtaal/virtaal.ui
 msgid "_Edit Translation Language…"
+msgstr ""
+
+#: share/virtaal/virtaal.ui
+msgid "_Select"
 msgstr ""
 
 #: share/virtaal/virtaal.ui
@@ -924,6 +932,10 @@ msgid ""
 "file?"
 msgstr ""
 
+#: virtaal/controllers/maincontroller.py
+msgid "_Reload"
+msgstr ""
+
 #: virtaal/controllers/maincontroller.py virtaal/main.py
 #: virtaal/views/mainview.py
 #, python-format
@@ -1004,6 +1016,10 @@ msgstr ""
 
 #: virtaal/controllers/maincontroller.py
 msgid "Revert to the last saved copy and lose all changes?"
+msgstr ""
+
+#: virtaal/controllers/maincontroller.py
+msgid "_Revert"
 msgstr ""
 
 #. l10n: See http://en.wikipedia.org/wiki/CamelCase
@@ -1512,6 +1528,14 @@ msgid "Import data from other applications?"
 msgstr ""
 
 #: virtaal/plugins/migration.py
+msgid "_Import"
+msgstr ""
+
+#: virtaal/plugins/migration.py
+msgid "_Don’t Import"
+msgstr ""
+
+#: virtaal/plugins/migration.py
 msgid "Migration was successfully completed"
 msgstr ""
 
@@ -1952,7 +1976,7 @@ msgstr ""
 
 #. l10n: Shows the token's characters instead of dots
 #: virtaal/plugins/tm/models/remotetm.py
-msgid "_Show token"
+msgid "Sho_w token"
 msgstr ""
 
 #. l10n: A submenu of the target's context menu: the translation suggestions, to insert
@@ -2487,7 +2511,7 @@ msgstr ""
 msgid "_Cancel"
 msgstr ""
 
-#: virtaal/views/mainview.py virtaal/views/widgets/settingsdialog.py
+#: virtaal/views/mainview.py
 msgid "_OK"
 msgstr ""
 
@@ -2517,6 +2541,8 @@ msgid "_Don’t Save"
 msgstr ""
 
 #: virtaal/views/mainview.py virtaal/views/propertiesview.py
+#: virtaal/views/widgets/langadddialog.py
+#: virtaal/views/widgets/settingsdialog.py
 msgid "_Save"
 msgstr ""
 
@@ -2544,6 +2570,10 @@ msgstr ""
 
 #: virtaal/views/mainview.py
 msgid "Please enter the number of noun forms (plurals) to use"
+msgstr ""
+
+#: virtaal/views/mainview.py
+msgid "_Use"
 msgstr ""
 
 #: virtaal/views/mainview.py
@@ -2908,7 +2938,7 @@ msgstr ""
 
 #. l10n: Shows the API key's characters instead of dots
 #: virtaal/views/widgets/settingsdialog.py
-msgid "_Show key"
+msgid "Sho_w key"
 msgstr ""
 
 #: virtaal/views/widgets/shortcutswindow.py

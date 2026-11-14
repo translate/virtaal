@@ -43,7 +43,7 @@ class TMModel(BaseTMModel):
             _('_Token:'),
             SECRET,
             # l10n: Shows the token's characters instead of dots
-            show=_('_Show token'),
+            show=_('Sho_w token'),
         ),
     )
 

@@ -362,9 +362,12 @@ class Plugin(BasePlugin):
 
         self.autocorr = AutoCorrector(self.main_controller, acorpath=autocorrect_root_dir())
         self._autocorr_tried = set()
+        self._destroyed = False
 
         def on_cursor_change(cursor):
             def add_widgets():
+                if self._destroyed:
+                    return False
                 self.autocorr.clear_widgets()
                 for target in self.main_controller.unit_controller.view.targets:
                     self.autocorr.add_widget(target)
@@ -385,6 +388,9 @@ class Plugin(BasePlugin):
             self._autocorr_tried.add(lang)
 
             def reload():
+                # A download can finish after the plug-in is turned off.
+                if self._destroyed:
+                    return
                 self.autocorr.load_dictionary(lang, force=True)
                 on_cursor_change(None)
 
@@ -456,7 +462,14 @@ class Plugin(BasePlugin):
 
     def destroy(self):
         """Remove all signal-connections."""
+        self._destroyed = True
         self.autocorr.clear_widgets()
-        self.main_controller.store_controller.disconnect(self._store_loaded_id)
+        if self._store_loaded_id:
+            self.main_controller.store_controller.disconnect(self._store_loaded_id)
+            self._store_loaded_id = None
+        if self._target_lang_changed_id:
+            self.main_controller.lang_controller.disconnect(self._target_lang_changed_id)
+            self._target_lang_changed_id = None
         if getattr(self, '_cursor_changed_id', None):
             self.store_cursor.disconnect(self._cursor_changed_id)
+            self._cursor_changed_id = None

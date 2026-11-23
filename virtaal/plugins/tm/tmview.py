@@ -206,6 +206,11 @@ class TMView(BaseView, GObjectWrapper):
         self._mainwindow_press.set_propagation_phase(Gtk.PropagationPhase.NONE)
         self._mainwindow_press = None
         self._match_menu.destroy()
+        # Its shortcuts would still act on this view (#4898).
+        if self.menu.get_accel_group() is self.accel_group:
+            self.menu.set_accel_group(None)
+        self.controller.main_controller.view.remove_accel_group(self.accel_group)
+        self.tmwindow.destroy()
 
     def display_matches(self, matches):
         """Add the list of TM matches to those available and show the TM window."""

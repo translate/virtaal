@@ -133,6 +133,25 @@ def test_state_style_covers_the_states_needing_work(state_n, styled):
     assert theme.state_style(state_n) == expected
 
 
+@pytest.mark.parametrize('palette', [theme._default_theme, theme._inverse_theme])
+def test_row_separator_is_subtler_than_the_context_gap(palette):
+    separator = theme.str_to_rgba(palette['row_separator'])
+    gap = theme.str_to_rgba(palette['context_gap'])
+
+    assert 0 < separator.alpha < gap.alpha
+
+
+@pytest.mark.parametrize('set_theme', [theme.set_default, theme.set_inverse])
+def test_row_separator_follows_the_selected_theme(monkeypatch, set_theme):
+    monkeypatch.setattr(theme, 'current_theme', dict(theme.current_theme))
+    monkeypatch.setattr(theme, 'INVERSE', theme.INVERSE)
+
+    set_theme()
+
+    palette = theme._inverse_theme if set_theme is theme.set_inverse else theme._default_theme
+    assert theme.current_theme['row_separator'] == palette['row_separator']
+
+
 def test_state_style_follows_the_current_theme(monkeypatch):
     monkeypatch.setitem(theme.current_theme, 'fuzzy_row_bg', '#123456')
 

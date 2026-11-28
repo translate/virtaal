@@ -73,6 +73,8 @@ _default_theme = {
     'fuzzy_row_bg': 'grey',
     # line where units are hidden between two rows
     'context_gap': '#404040',
+    # line between two unit rows, see-through to follow the row background
+    'row_separator': 'rgba(0,0,0,0.12)',
     # selector text box border
     'selector_textbox': '#5096f3',
     # diffing markup:
@@ -94,6 +96,7 @@ _inverse_theme = {
     'warning_bg': '#900',
     'fuzzy_row_bg': '#474747',
     'context_gap': '#a0a0a0',
+    'row_separator': 'rgba(255,255,255,0.12)',
     'selector_textbox': '#cbdffb',
     'diff_insert_bg': '#005500',
     'diff_delete_bg': '#333',

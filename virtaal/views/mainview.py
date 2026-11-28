@@ -1622,14 +1622,10 @@ class MainView(BaseView):
         self.controller.unit_controller.view.finish_editing_and_advance()
 
     def _on_state_advance(self, _widget=None):
-        view = self.controller.unit_controller.view
-        view.advance_workflow_state(1)
-        view.finish_editing_and_advance()
+        self.controller.unit_controller.view.change_state_and_advance(1)
 
     def _on_state_reverse(self, _widget=None):
-        view = self.controller.unit_controller.view
-        view.advance_workflow_state(-1)
-        view.finish_editing_and_advance()
+        self.controller.unit_controller.view.change_state_and_advance(-1)
 
     def _on_recent_file_activated(self, chooser):
         self._open_recent_item(chooser.get_current_item())

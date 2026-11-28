@@ -351,3 +351,221 @@ class TestStateKeys(TestScaffolding):
         self._go_to(0)
 
         assert self._states()[2:4] == [100, 100]
+
+
+PLURAL_STATE_KEYS_PO = """msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\\n"
+"Plural-Forms: nplurals=%(nplurals)d; plural=%(plural)s;\\n"
+
+#, fuzzy
+msgid "One file"
+msgid_plural "%%d files"
+%(fuzzy)s
+#, fuzzy
+msgid "Two"
+msgstr "Twee"
+
+#, fuzzy
+msgid "Three"
+msgstr "Drie"
+
+msgid "One dog"
+msgid_plural "%%d dogs"
+%(translated)s
+msgid "Five"
+msgstr "Vyf"
+
+#, fuzzy
+msgid "One cat"
+msgid_plural "%%d cats"
+%(partial)s"""
+
+
+def _plural_po(nplurals, plural):
+    forms = range(nplurals)
+    return PLURAL_STATE_KEYS_PO % {
+        'nplurals': nplurals, 'plural': plural,
+        'fuzzy': ''.join('msgstr[%d] "Leer %d"\n' % (n, n) for n in forms),
+        'translated': ''.join('msgstr[%d] "Hond %d"\n' % (n, n) for n in forms),
+        'partial': ''.join('msgstr[%d] "%s"\n' % (n, 'Kat' if n < nplurals - 1 else '') for n in forms),
+    }
+
+
+class _PluralStateKeys(TestScaffolding):
+    """Ctrl+Enter and Ctrl+Shift+Enter in a plural unit change its state
+        once, on the first press, and move through the forms to the next
+        unit (#5093)."""
+
+    PO = None
+
+    def setup_class(self):
+        TestScaffolding.setup_class(self)
+        PlaceablesController(self.main_controller)
+        fd, self.path = tempfile.mkstemp(suffix='.po')
+        os.write(fd, self.PO.encode('utf-8'))
+        os.close(fd)
+
+    teardown_class = TestStateKeys.teardown_class
+    _go_to = TestStateKeys._go_to
+    _states = TestStateKeys._states
+
+    def setup_method(self):
+        TestStateKeys.setup_method(self)
+        self.view = self.unit_controller.view
+        self.changes = []
+        change = self.view.advance_workflow_state
+        def counted(offset):
+            self.changes.append(offset)
+            return change(offset)
+        self.view.advance_workflow_state = counted
+
+    def teardown_method(self):
+        del self.view.advance_workflow_state
+        TestStateKeys.teardown_method(self)
+
+    def _press(self, state, form=None):
+        if form is not None:
+            self.view.focus_text_view(self.view.targets[form])
+            _settle()
+        event = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+        event.key.keyval = Gdk.KEY_Return
+        event.key.state = state
+        event.key.window = self.window.get_window()
+        keymap = Gdk.Keymap.get_for_display(Gdk.Display.get_default())
+        found, keys = keymap.get_entries_for_keyval(Gdk.KEY_Return)
+        if found:
+            event.key.hardware_keycode = keys[0].keycode
+        event.set_device(Gdk.Display.get_default().get_default_seat().get_keyboard())
+        assert self.window.emit('key-press-event', event)
+        _settle_editing(self.treeview)
+
+    def _forms(self):
+        return sum(1 for target in self.view.targets if target.get_parent().props.visible)
+
+    def _assert_in_form(self, index, form):
+        assert self.store_controller.cursor.index == index
+        assert self.view.focused_target_n == form
+        assert self.view.targets[form].is_focus()
+
+    def _run_through(self, state, offset):
+        forms = self._forms()
+        index = self.store_controller.cursor.index
+        self._press(state, form=0)
+        for form in range(1, forms):
+            self._assert_in_form(index, form)
+            assert self.changes == [offset]
+            self._press(state)
+        assert self.changes == [offset]
+
+    def test_first_ctrl_enter_changes_the_state_and_moves_to_the_next_form(self):
+        self._go_to(0)
+        self._press(Gdk.ModifierType.CONTROL_MASK, form=0)
+
+        self._assert_in_form(0, 1)
+        assert self.changes == [1]
+        # The state is saved on leaving the unit.
+        self._go_to(2)
+        assert self._states()[:2] == [100, 30]
+
+    def test_ctrl_enter_through_every_form_changes_the_state_once(self):
+        self._go_to(0)
+        self._run_through(Gdk.ModifierType.CONTROL_MASK, 1)
+
+        assert self.store_controller.cursor.index == 1
+        assert self._states()[:3] == [100, 30, 30]
+
+    def test_ctrl_shift_enter_through_every_form_changes_the_state_once(self):
+        self._go_to(3)
+        self._run_through(Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK, -1)
+
+        assert self.store_controller.cursor.index == 4
+        assert self._states()[3:5] == [30, 100]
+
+    def test_ctrl_shift_enter_after_ctrl_enter_reverses_once_and_moves_on(self):
+        self._go_to(0)
+        forms = self._forms()
+        self._press(Gdk.ModifierType.CONTROL_MASK, form=0)
+        self._press(Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)
+        assert self.changes == [1, -1]
+        for form in range(2, forms):
+            self._assert_in_form(0, form)
+            self._press(Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)
+        assert self.changes == [1, -1]
+
+        assert self.store_controller.cursor.index == 1
+        assert self._states()[:2] == [30, 30]
+
+    def test_ctrl_enter_after_filling_an_empty_form_translates_the_unit(self):
+        # An empty form keeps the first press from translating the unit.
+        self._go_to(5)
+        forms = self._forms()
+        self._press(Gdk.ModifierType.CONTROL_MASK, form=0)
+        assert self.changes == [1]
+        for form in range(1, forms - 1):
+            self._press(Gdk.ModifierType.CONTROL_MASK)
+        self._assert_in_form(5, forms - 1)
+        target = self.view.targets[forms - 1]
+        target.buffer.place_cursor(target.buffer.get_end_iter())
+        target.buffer.begin_user_action()
+        target.buffer.insert_interactive_at_cursor('Katte', -1, True)
+        target.buffer.end_user_action()
+        _settle()
+        self._press(Gdk.ModifierType.CONTROL_MASK)
+
+        assert self.changes == [1] * forms
+        self._go_to(0)
+        assert self._states()[5] == 100
+
+    def test_ctrl_enter_in_the_last_form_changes_the_state_and_moves_on(self):
+        self._go_to(0)
+        self._press(Gdk.ModifierType.CONTROL_MASK, form=self._forms() - 1)
+
+        assert self.store_controller.cursor.index == 1
+        assert self.changes == [1]
+        assert self._states()[:2] == [100, 30]
+
+    def test_coming_back_to_the_unit_changes_the_state_again(self):
+        self._go_to(0)
+        self._press(Gdk.ModifierType.CONTROL_MASK, form=0)
+        self._go_to(2)
+        self._go_to(0)
+        self._press(Gdk.ModifierType.CONTROL_MASK, form=0)
+
+        assert self.changes == [1, 1]
+
+    def test_ctrl_enter_in_a_single_form_unit_moves_to_the_next_unit(self):
+        self._go_to(1)
+        self._press(Gdk.ModifierType.CONTROL_MASK, form=0)
+
+        assert self.store_controller.cursor.index == 2
+        assert self.changes == [1]
+        assert self._states()[1:3] == [100, 30]
+
+
+class TestTwoFormStateKeys(_PluralStateKeys):
+    PO = _plural_po(2, '(n != 1)')
+
+    def test_the_unit_has_two_forms(self):
+        self._go_to(0)
+        assert self._forms() == 2
+
+
+class TestThreeFormStateKeys(_PluralStateKeys):
+    PO = _plural_po(3, '(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2)')
+
+    def test_the_unit_has_three_forms(self):
+        self._go_to(0)
+        assert self._forms() == 3
+
+    def test_alternating_keys_change_the_state_each_time(self):
+        # Advance, reverse, advance.
+        self._go_to(0)
+        self._press(Gdk.ModifierType.CONTROL_MASK, form=0)
+        self._press(Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)
+        self._assert_in_form(0, 2)
+        self._press(Gdk.ModifierType.CONTROL_MASK)
+
+        assert self.changes == [1, -1, 1]
+        assert self.store_controller.cursor.index == 1
+        assert self._states()[:2] == [100, 30]

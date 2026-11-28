@@ -81,7 +81,7 @@ def test_set_model_selects_by_name_overriding_select_first():
 def test_move_state_moves_forward_within_bounds():
     navigator = _make_navigator(['one', 'two', 'three'])
 
-    navigator.move_state(1)
+    assert navigator.move_state(1) is True
 
     assert _selected_name(navigator) == 'two'
 
@@ -89,7 +89,7 @@ def test_move_state_moves_forward_within_bounds():
 def test_move_state_clamps_at_the_end():
     navigator = _make_navigator(['one', 'two', 'three'], select_name='three')
 
-    navigator.move_state(1)
+    assert navigator.move_state(1) is False
 
     assert _selected_name(navigator) == 'three'
 
@@ -105,7 +105,7 @@ def test_move_state_clamps_at_the_start():
 def test_move_state_refuses_to_move_onto_an_unselectable_row():
     navigator = _make_navigator(['one', 'skip', 'three'], unselectable=['skip'])
 
-    navigator.move_state(1)
+    assert navigator.move_state(1) is False
 
     assert _selected_name(navigator) == 'one'
 

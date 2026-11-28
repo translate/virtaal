@@ -609,30 +609,26 @@ def test_on_target_key_pressed_enter_focuses_the_next_visible_target():
     assert focused == [next_textbox]
 
 
-def test_on_target_key_pressed_ctrl_enter_advances_the_workflow_and_moves_on():
+def test_on_target_key_pressed_ctrl_enter_changes_the_state_and_moves_on():
     view = _view_for_key_press()
-    advanced = []
-    view.advance_workflow_state = lambda direction: advanced.append(direction)
-    key_press_calls = []
-    view._on_key_press_event = lambda widget, event: key_press_calls.append(event)
+    calls = []
+    view.change_state_and_advance = lambda offset: calls.append(offset)
 
     result = view._on_target_key_pressed(None, 'the-event', 'ctrl-enter', None)
 
     assert result is True
-    assert advanced == [1]
-    assert key_press_calls == ['the-event']
+    assert calls == [1]
 
 
-def test_on_target_key_pressed_ctrl_shift_enter_advances_the_workflow_backward():
+def test_on_target_key_pressed_ctrl_shift_enter_changes_the_state_backward():
     view = _view_for_key_press()
-    advanced = []
-    view.advance_workflow_state = lambda direction: advanced.append(direction)
-    view._on_key_press_event = lambda widget, event: None
+    calls = []
+    view.change_state_and_advance = lambda offset: calls.append(offset)
 
     result = view._on_target_key_pressed(None, 'the-event', 'ctrl-shift-enter', None)
 
     assert result is True
-    assert advanced == [-1]
+    assert calls == [-1]
 
 
 def test_on_target_key_pressed_alt_down_schedules_insert_placeable(monkeypatch):

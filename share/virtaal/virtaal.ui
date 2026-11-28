@@ -895,6 +895,7 @@ If you are translating from English to French then French would be your translat
                     <child>
                       <object class="GtkCheckMenuItem" id="mnu_checks">
                         <property name="visible">True</property>
+                        <property name="sensitive">False</property>
                         <property name="can_focus">False</property>
                         <property name="use_action_appearance">False</property>
                         <property name="label" translatable="yes">_Quality Checks</property>

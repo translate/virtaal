@@ -109,6 +109,10 @@ class TMView(BaseView, GObjectWrapper):
         self.mnu_suggestions.set_active(True)
         self.mnu_summon.connect('activate', lambda *_args: self.controller.summon())
 
+        has_file = self.controller.main_controller.store_controller.get_store() is not None
+        self.mnu_suggestions.set_sensitive(has_file)
+        self.mnu_summon.set_sensitive(has_file)
+
 
     # ACCESSORS #
     def _get_active(self):

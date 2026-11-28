@@ -786,17 +786,24 @@ def _real_builder():
     return builder
 
 
-def test_setup_menu_items_adds_a_translation_suggestions_toggle():
+def _view_for_menu_items(started, store=None):
     view = TMView.__new__(TMView)
     view.accel_group = Gtk.AccelGroup()
     view.isvisible = False
     view.summoned = False
-    started = []
     view.controller = SimpleNamespace(
-        main_controller=SimpleNamespace(view=SimpleNamespace(menubar=None, gui=_real_builder())),
+        main_controller=SimpleNamespace(
+            view=SimpleNamespace(menubar=None, gui=_real_builder()),
+            store_controller=SimpleNamespace(get_store=lambda: store)),
         update_suggestions=lambda: started.append('update'),
         summon=lambda: started.append('summon'),
     )
+    return view
+
+
+def test_setup_menu_items_adds_a_translation_suggestions_toggle():
+    started = []
+    view = _view_for_menu_items(started, store=object())
 
     view._setup_menu_items()
 
@@ -815,6 +822,25 @@ def test_setup_menu_items_adds_a_translation_suggestions_toggle():
     assert started == ['update', 'summon']
 
 
+def test_setup_menu_items_disables_both_items_with_no_file_open():
+    view = _view_for_menu_items([])
+
+    view._setup_menu_items()
+
+    assert view.mnu_suggestions.get_sensitive() is False
+    assert view.mnu_summon.get_sensitive() is False
+
+
+def test_setup_menu_items_enables_both_items_with_a_file_already_open():
+    # The plugin can be enabled in Preferences while a file is open.
+    view = _view_for_menu_items([], store=object())
+
+    view._setup_menu_items()
+
+    assert view.mnu_suggestions.get_sensitive() is True
+    assert view.mnu_summon.get_sensitive() is True
+
+
 class _FakeSignalSource(GObjectWrapper):
     __gtype_name__ = 'TMViewTestStoreController'
     __gsignals__ = {
@@ -827,6 +853,7 @@ def test_init_wires_key_bindings_menu_and_store_signals():
     main_window = Gtk.Window()
     store_controller = _FakeSignalSource()
     store_controller.view = SimpleNamespace(parent_widget=Gtk.ScrolledWindow())
+    store_controller.get_store = lambda: None
     added_accel_groups = []
     controller = SimpleNamespace(main_controller=SimpleNamespace(
         view=SimpleNamespace(menubar=None, gui=_real_builder(), main_window=main_window,

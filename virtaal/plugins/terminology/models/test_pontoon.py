@@ -373,6 +373,27 @@ def test_check_for_update_sends_a_mixed_case_codes_etag_after_a_reload(tmp_path)
     assert etags == ['abc123']
 
 
+def test_update_terms_forgets_a_mixed_case_codes_reloaded_etag_when_the_file_does_not_load(tmp_path, monkeypatch):
+    # After a reload the ETag of en__pt_BR.tbx is under en__pt_br.tbx
+    # (#4897); a cached file that no longer loads must drop that key too.
+    from virtaal.plugins.terminology.models import pontoon
+
+    (tmp_path / 'en__pt_BR.tbx').write_bytes(_tbx())
+
+    def unreadable(content, filename=''):
+        raise PermissionError(13, 'Permission denied', filename)
+
+    monkeypatch.setattr(pontoon, '_parse_tbx_basic', unreadable)
+    model = _model(tmp_path, source_lang='en', target_lang='pt_BR', config={'en__pt_br.tbx': 'abc'})
+    fetched = []
+    model._check_for_update = lambda srclang, tgtlang: fetched.append((srclang, tgtlang))
+
+    model.update_terms('en', 'pt_BR')
+
+    assert fetched == [('en', 'pt_BR')]
+    assert model.config == {}
+
+
 def test_process_header_derives_the_filename_and_extension_when_not_given(tmp_path):
     model = _model(tmp_path, source_lang='en', target_lang='af')
     model.init_matcher = lambda filename='': None

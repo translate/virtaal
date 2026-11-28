@@ -332,7 +332,8 @@ class TerminologyModel(BaseTerminologyModel):
         localfile = self._term_path(srclang, tgtlang)
         if self.init_matcher(localfile or ''):
             return True
-        for key in (os.path.basename(localfile),):
+        filename = os.path.basename(localfile)
+        for key in (filename, _config_key(filename)):
             self.config.pop(key, None)
         return False
 

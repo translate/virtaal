@@ -26,6 +26,8 @@ def _resolve_startup_path(startupfile):
 
 class _Deferer:
     _todo = []
+    # Called once the queue has run dry (see Virtaal._arm_startup_exit).
+    on_drained = None
 
     def __call__(self, func, *args):
         def next_job():
@@ -40,6 +42,8 @@ class _Deferer:
                 # when we get round to doing this one again.
                 return False
             func(*args)
+            if not self._todo and self.on_drained:
+                self.on_drained()
             return bool(self._todo)
 
         if not self._todo:
@@ -88,6 +92,8 @@ class Virtaal:
         self.defer = _Deferer()
         self.main_controller = main_controller
         self._install_signal_handlers()
+        import os
+        self._arm_startup_exit(os.environ.get('VIRTAAL_STARTUP_EXIT', ''))
 
         # WelcomeScreenController is always constructed (its 'store-closed'
         # handler is what re-shows it later if the user closes their file)
@@ -108,6 +114,45 @@ class Virtaal:
             wc.activate()
             self.defer(self._open_with_welcome)
 
+
+    def _arm_startup_exit(self, stage):
+        """For timing startup (docs/testing.rst): VIRTAAL_STARTUP_EXIT=shown
+        quits once the main window first draws, =idle once the deferred
+        startup jobs have all run."""
+        if not stage:
+            return
+        import logging
+
+        from gi.repository import Gtk
+
+        def quit_now():
+            if stage == 'idle' and self.defer._todo:
+                return GLib.SOURCE_REMOVE  # More jobs: on_drained fires again.
+            logging.info('VIRTAAL_STARTUP_EXIT=%s reached', stage)
+            # Not MainController.quit(): its hide() runs every pending
+            # job first, and its quit handlers save the settings.
+            plugin_controller = self.main_controller.plugin_controller
+            if plugin_controller:
+                plugin_controller.shutdown()
+            Gtk.main_quit()
+            return GLib.SOURCE_REMOVE
+
+        if stage == 'shown':
+            window = self.main_controller.view.main_window
+            handler = []
+
+            def on_draw(*args):
+                window.disconnect(handler[0])
+                GLib.idle_add(quit_now, priority=GLib.PRIORITY_HIGH)
+                return False
+            handler.append(window.connect('draw', on_draw))
+        elif stage == 'idle':
+            # Below the jobs' own PRIORITY_LOW, so whatever they queued
+            # with idle_add runs first.
+            self.defer.on_drained = lambda: GLib.idle_add(
+                quit_now, priority=GLib.PRIORITY_LOW + 100)
+        else:
+            logging.warning('Unknown VIRTAAL_STARTUP_EXIT value %r', stage)
 
     def _install_signal_handlers(self):
         """SIGTERM/SIGHUP (kill, logout, closing the terminal) keep a

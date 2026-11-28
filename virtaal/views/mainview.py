@@ -991,21 +991,6 @@ class MainView(BaseView):
         if pan_app.settings.general['maximized']:
             self.main_window.maximize()
         self.main_window.show()
-
-        # Uncomment this line to measure startup time until the window shows.
-        # It causes the program to quit immediately when the window is shown:
-        #self.main_window.connect('expose-event', lambda widget, event: Gtk.main_quit())
-
-        # Uncomment these lines to measure true startup time. It causes the
-        # program to quit immediately when the last thing added to the gobject
-        # idle queue during startup, is done.
-        #from gobject import idle_add, PRIORITY_LOW
-        #idle_add(Gtk.main_quit, priority=PRIORITY_LOW)
-
-        # Uncomment these lines to see which modules have already been imported
-        # at this stage. Keep in mind that something like pprint could affect
-        # the list.
-        #print "\n".join(sorted(sys.modules.keys()))
         Gtk.main()
 
     def show_input_dialog(self, title='', message=''):

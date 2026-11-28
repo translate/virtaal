@@ -110,6 +110,30 @@ so run the script first::
 See ``devsupport/testing/windows/Enable-VirtaalRtlDebug.ps1`` for
 installing this into a frozen build instead of a dev checkout.
 
+.. _testing#startup_time:
+
+Startup Time
+============
+
+``VIRTAAL_STARTUP_EXIT`` makes Virtaal quit at a stage of its startup,
+so ``time`` measures how long it takes to get there:
+
+``shown``
+  as soon as the main window first draws.
+
+``idle``
+  once the startup jobs queued after the window shows (controllers,
+  plugins) have all run.
+
+Run each twice and keep the second time, a warm start::
+
+  time VIRTAAL_STARTUP_EXIT=shown virtaal
+  time VIRTAAL_STARTUP_EXIT=idle virtaal devsupport/testfiles/checks.po
+
+To see where the time goes, run ``python -X importtime bin/virtaal`` or
+add ``--profile <filename>`` (:option:`virtaal --profile`). These exits save
+no settings.
+
 .. _testing#windows_ci:
 
 Windows CI Checks

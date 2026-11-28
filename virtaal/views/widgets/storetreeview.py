@@ -53,6 +53,10 @@ class StoreTreeView(Gtk.TreeView):
         # debounce-settled), used there to skip expensive per-allocate
         # editor-height remeasurement until the resize actually stops.
         self.is_resizing = False
+        # Set once a resize settles: restart editing after the next
+        # allocation, which lays the rows out at the new width.
+        self._restart_after_allocate = False
+        self._restart_idle_id = None
 
         # Throttles rapid key-repeat navigation - see _keyboard_move() (#3805).
         self._pending_move_offset = 0
@@ -125,6 +129,12 @@ class StoreTreeView(Gtk.TreeView):
         return True
 
     def _on_size_allocate(self, width_changed):
+        if self._restart_after_allocate and not self.is_resizing:
+            self._restart_after_allocate = False
+            # An editor started during an allocation stays unallocated.
+            if self._restart_idle_id is None:
+                self._restart_idle_id = GLib.idle_add(self._restart_editing_centred)
+            width_changed = False
         # A mid-drag cell_area here is intermediate, not final -
         # defer to _on_configure_settled()'s own restore (#3595).
         if width_changed:
@@ -447,21 +457,45 @@ class StoreTreeView(Gtk.TreeView):
         # is_resizing was True (see its own comment) - ask GTK to
         # re-request sizes now that it's settled, so the row(s) it
         # skipped get one real, correct measurement at the final width.
-        self.queue_resize()
+        # Only the column's queue_resize() drops the rows' cached heights;
+        # the tree view's own keeps them at the old width (#5076).
+        column = self.get_columns()[0] if self.get_columns() else None
+        if column:
+            column.queue_resize()
+        else:
+            self.queue_resize()
         # The restore _on_size_allocate() skipped during the drag -
         # unconditional, since the column width may already match (#3595).
-        column = self.get_columns()[0] if self.get_columns() else None
-        path, editcol = self.get_cursor()
-        if column and path is not None:
-            self._restart_editing(path, editcol or column)
+        # Not yet: until the rows are laid out again the cell is 1 pixel
+        # wide, or still the old size (#5076).
+        if column and self.get_cursor()[0] is not None:
+            self._restart_after_allocate = True
         return False  # one-shot: don't repeat this GLib.timeout_add
 
+    def _restart_editing_centred(self):
+        self._restart_idle_id = None
+        if self.is_resizing:
+            # Another resize started: wait for it to settle.
+            self._restart_after_allocate = True
+            return GLib.SOURCE_REMOVE
+        path, column = self.get_cursor()
+        if path is not None:
+            column = column or self.get_columns()[0]
+            self._restart_editing(path, column)
+            self.scroll_to_cell(path, column, True, 0.5, 0.0)
+        return GLib.SOURCE_REMOVE
+
     def _restart_editing(self, path, column):
-        """Re-place the editor after a resize, without taking focus from a
-            widget outside this tree view, such as the search box."""
+        """Re-place the editor after a resize, keeping its cursor and
+            selection, without taking focus from a widget outside this tree
+            view, such as the search box."""
         window = self.get_toplevel()
         focus = window.get_focus() if isinstance(window, Gtk.Window) else None
+        editor = next((child for child in self.get_children() if hasattr(child, 'get_editing_state')), None)
+        state = editor.get_editing_state() if editor else None
         self.set_cursor(path, column, start_editing=True)
+        if editor:
+            editor.restore_editing_state(state)
         if focus is None or focus is self or focus.is_ancestor(self) or window.get_focus() is focus:
             return
         if isinstance(focus, Gtk.Entry):
@@ -473,6 +507,9 @@ class StoreTreeView(Gtk.TreeView):
         if self._configure_timeout_id is not None:
             GLib.source_remove(self._configure_timeout_id)
             self._configure_timeout_id = None
+        if self._restart_idle_id is not None:
+            GLib.source_remove(self._restart_idle_id)
+            self._restart_idle_id = None
         self.cancel_pending_move()
 
     def _window_size(self):

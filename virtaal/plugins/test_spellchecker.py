@@ -51,7 +51,17 @@ def _text_view(text='', **attrs):
     """A stand-in text view holding text in a real buffer."""
     buffer = Gtk.TextBuffer()
     buffer.set_text(text)
+    attrs.setdefault('get_mapped', lambda: True)
     return SimpleNamespace(get_buffer=lambda: buffer, **attrs)
+
+
+def _hidden_text_view():
+    """A text view not shown yet, that records its 'map' handlers."""
+    handlers = {}
+    text_view = _text_view(get_mapped=lambda: False, handlers=handlers)
+    text_view.connect = lambda name, func: handlers.setdefault(name, func) and 1
+    text_view.disconnect = lambda handler_id: handlers.clear()
+    return text_view
 
 
 class _FakeChecker:
@@ -1025,3 +1035,47 @@ def test_a_downloaded_variant_dictionary_is_checked_without_a_restart(monkeypatc
     _run(scheduled)
 
     assert target.spell_lang == tag
+
+
+def test_a_hidden_text_box_is_checked_once_it_shows(monkeypatch):
+    plugin, created, scheduled = _lang_plugin(monkeypatch, {'en_US'})
+    text_view = _hidden_text_view()
+    plugin._on_unit_lang_changed(None, text_view, 'en')
+    _run(scheduled)
+
+    assert created == []
+    assert list(text_view.handlers) == ['map']
+
+    text_view.get_mapped = lambda: True
+    text_view.handlers['map'](text_view)
+    _run(scheduled)
+
+    assert text_view.handlers == {}
+    assert [c.attached_to for c in created] == [text_view]
+    assert text_view.spell_lang == 'en_US'
+
+
+def test_a_hidden_text_box_waits_for_one_map_only(monkeypatch):
+    plugin, created, scheduled = _lang_plugin(monkeypatch, {'en_US'})
+    text_view = _hidden_text_view()
+    plugin._on_unit_lang_changed(None, text_view, 'en')
+    _run(scheduled)
+    connected = []
+    text_view.connect = lambda name, func: connected.append(name)
+
+    plugin._check_again(text_view)
+    _run(scheduled)
+
+    assert connected == []
+
+
+def test_disabling_checking_forgets_a_hidden_text_box(monkeypatch):
+    plugin, created, scheduled = _lang_plugin(monkeypatch, {'en_US'})
+    text_view = _hidden_text_view()
+    plugin._on_unit_lang_changed(None, text_view, 'en')
+    _run(scheduled)
+
+    plugin._disable_checking(text_view)
+
+    assert text_view.handlers == {}
+    assert text_view.spell_map_handler is None

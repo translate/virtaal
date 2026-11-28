@@ -79,7 +79,12 @@ def _plugin_view(lang):
     class LangController(GObject.Object):
         __gsignals__ = {'dictionary-installed': (GObject.SignalFlags.RUN_FIRST, None, (object,))}
 
-    view = Gtk.TextView()
+    class ShownTextView(Gtk.TextView):
+        # The plugin leaves a text view that isn't on screen until it shows.
+        def get_mapped(self):
+            return True
+
+    view = ShownTextView()
     unit_view = UnitView()
     unit_view.sources, unit_view.targets = [], [view]
     lang_controller = LangController()

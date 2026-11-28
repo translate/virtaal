@@ -219,3 +219,135 @@ class TestEnterOnTheLastUnit(TestScaffolding):
         assert self.store_controller.cursor.index == 1
         assert unit_view.focused_target_n == 1
         assert unit_view.targets[1].is_focus()
+
+
+STATE_KEYS_PO = """msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\\n"
+
+#, fuzzy
+msgid "One"
+msgstr "Een"
+
+#, fuzzy
+msgid "Two"
+msgstr "Twee"
+
+#, fuzzy
+msgid "Three"
+msgstr "Drie"
+
+msgid "Four"
+msgstr ""
+
+#, fuzzy
+msgid "Five"
+msgstr "Vyf"
+
+msgid "Six"
+msgstr "Ses"
+
+msgid "Seven"
+msgstr "Sewe"
+
+msgid "Eight"
+msgstr "Agt"
+"""
+
+
+class TestStateKeys(TestScaffolding):
+    """Ctrl+Enter and Ctrl+Shift+Enter, pressed as real keys in the
+        main window, change the state of the unit they're pressed in only
+        (#5089)."""
+
+    def setup_class(self):
+        TestScaffolding.setup_class(self)
+        PlaceablesController(self.main_controller)
+        fd, self.path = tempfile.mkstemp(suffix='.po')
+        os.write(fd, STATE_KEYS_PO.encode('utf-8'))
+        os.close(fd)
+
+    def teardown_class(self):
+        self.main_controller.view.main_window.hide()
+        os.unlink(self.path)
+        TestScaffolding.teardown_class(self)
+
+    def setup_method(self):
+        self.store_controller.open_file(self.path)
+        self.window = self.main_controller.view.main_window
+        self.window.resize(800, 600)
+        self.window.show()
+        self.treeview = self.store_controller.view._treeview
+        _settle_editing(self.treeview)
+
+    def teardown_method(self):
+        self.store_controller.close_file()
+
+    def _go_to(self, index):
+        self.store_controller.cursor.index = index
+        _settle_editing(self.treeview)
+
+    def _states(self):
+        return [unit.get_state_n() for unit in self.store_controller.get_store().get_units()]
+
+    def _press(self, state):
+        # Through the window, as GTK delivers it: accelerators match the
+        # hardware keycode.
+        event = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+        event.key.keyval = Gdk.KEY_Return
+        event.key.state = state
+        event.key.window = self.window.get_window()
+        keymap = Gdk.Keymap.get_for_display(Gdk.Display.get_default())
+        found, keys = keymap.get_entries_for_keyval(Gdk.KEY_Return)
+        if found:
+            event.key.hardware_keycode = keys[0].keycode
+        event.set_device(Gdk.Display.get_default().get_default_seat().get_keyboard())
+        self.unit_controller.view.targets[0].grab_focus()
+        _settle()
+        assert self.window.emit('key-press-event', event)
+        _settle_editing(self.treeview)
+
+    def _type(self, text):
+        buffer = self.unit_controller.view.targets[0].buffer
+        buffer.place_cursor(buffer.get_end_iter())
+        buffer.begin_user_action()
+        buffer.insert_interactive_at_cursor(text, -1, True)
+        buffer.end_user_action()
+        _settle()
+
+    def test_ctrl_enter_leaves_the_next_unit_alone(self):
+        self._go_to(0)
+        self._press(Gdk.ModifierType.CONTROL_MASK)
+        assert self.store_controller.cursor.index == 1
+        assert self._states()[:3] == [100, 30, 30]
+
+        self._go_to(0)
+
+        assert self._states()[:3] == [100, 30, 30]
+
+    def test_ctrl_shift_enter_leaves_the_next_unit_alone(self):
+        self._go_to(5)
+        self._press(Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)
+        assert self.store_controller.cursor.index == 6
+        assert self._states()[5:] == [30, 100, 100]
+
+        self._go_to(5)
+
+        assert self._states()[5:] == [30, 100, 100]
+
+    def test_editing_the_next_unit_keeps_its_state(self):
+        self._go_to(1)
+        self._press(Gdk.ModifierType.CONTROL_MASK)
+        self._type('X')
+        self._go_to(4)
+
+        assert self._states()[1:3] == [100, 30]
+
+    def test_typing_in_an_empty_next_unit_translates_it(self):
+        self._go_to(2)
+        self._press(Gdk.ModifierType.CONTROL_MASK)
+        assert self.store_controller.cursor.index == 3
+        self._type('Vier')
+        self._go_to(0)
+
+        assert self._states()[2:4] == [100, 100]

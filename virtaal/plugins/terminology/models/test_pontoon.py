@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 from translate.storage.placeables.terminology import TerminologyPlaceable
 
+from virtaal.common import pan_app
 from virtaal.common.test_utils import fail_binary_writes
 from virtaal.plugins.terminology.models.pontoon import (
     TerminologyModel,
@@ -353,6 +354,23 @@ def test_process_header_saves_the_file_and_records_its_etag(tmp_path):
 
     assert (tmp_path / 'en__af.tbx').read_bytes() == _tbx()
     assert model.config == {'en__af.tbx': 'abc123'}
+
+
+def test_check_for_update_sends_a_mixed_case_codes_etag_after_a_reload(tmp_path):
+    # terminology.ini gives its keys back lowercased: en__pt_BR.tbx's
+    # ETag must still be found once saved and loaded again (#4897).
+    model = _model(tmp_path, source_lang='en', target_lang='pt_BR')
+    model.init_matcher = lambda filename='': None
+    model._process_header(_FakeRequest(), _tbx(), localfile=str(tmp_path / 'en__pt_BR.tbx'))
+    ini = str(tmp_path / 'terminology.ini')
+    pan_app.save_config(ini, model.config, 'pontoon')
+    model.config = pan_app.load_config(ini, 'pontoon')
+    etags = []
+    model.client = SimpleNamespace(get=lambda url, callback, etag, **kwargs: etags.append(etag))
+
+    model._check_for_update('en', 'pt_BR')
+
+    assert etags == ['abc123']
 
 
 def test_process_header_derives_the_filename_and_extension_when_not_given(tmp_path):

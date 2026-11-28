@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 from gi.repository import GObject
 
+from virtaal.common import pan_app
 from virtaal.plugins.tm.models.moses import TMModel
 
 
@@ -97,6 +98,21 @@ def test_init_plugin_creates_separate_clients_for_different_servers(monkeypatch)
     assert client_fr is not client_de
     assert client_fr.multilang is False
     assert client_de.multilang is False
+
+
+def test_a_mixed_case_pair_from_tm_ini_is_used(monkeypatch, tmp_path):
+    # tm.ini gives its keys back lowercased: a server set for en->pt_BR
+    # must still be used for pt_BR (#4897).
+    ini = str(tmp_path / 'tm.ini')
+    pan_app.save_config(ini, {'en->pt_BR': 'http://a'}, 'moses')
+    model = _model()
+    _init_plugin(monkeypatch, model, pan_app.load_config(ini, 'moses'))
+    model.source_lang, model.target_lang = 'en', 'pt_BR'
+
+    model.query(None, SimpleNamespace(source='hello'))
+
+    [client] = model.clients['en'].values()
+    assert client.translated == [('hello', model._handle_response, 'pt_BR')]
 
 
 # query() / _handle_response()

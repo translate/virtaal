@@ -281,11 +281,11 @@ intersphinx_mapping = {
 
 extlinks = {
     # :role: (URL, prefix)
-    'issue': ('https://github.com/translate/translate/issues/%s',
-              'issue '),
+    'issue': ('https://github.com/translate/virtaal/issues/%s', 'issue %s'),
     'man': ('http://linux.die.net/man/1/%s', ''),
     'wp': ('http://en.wikipedia.org/wiki/%s', ''),
-    'wiki': ('http://translate.sourceforge.net/wiki/%s', ''),
+    # The localization guide that replaced the translate.sourceforge.net wiki.
+    'wiki': ('https://docs.translatehouse.org/projects/localization-guide/en/latest/%s.html', ''),
 }
 
 # -- Options for Linkcheck -------------------------------------------------

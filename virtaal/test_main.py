@@ -107,6 +107,93 @@ def test_a_job_that_defers_more_work_schedules_a_fresh_idle_source(monkeypatch):
     assert ran == ['first', 'second']
 
 
+def test_next_job_calls_on_drained_after_the_last_job(monkeypatch):
+    defer = _deferer(monkeypatch)
+    scheduled = []
+    monkeypatch.setattr(GLib, 'idle_add', lambda func, priority=None: scheduled.append(func))
+    drained = []
+    defer.on_drained = lambda: drained.append(True)
+    defer(lambda: None)
+    defer(lambda: None)
+
+    scheduled[0]()
+    assert drained == []
+    scheduled[0]()
+    assert drained == [True]
+
+
+# Virtaal._arm_startup_exit() #
+
+class _FakeWindow:
+    def __init__(self):
+        self.handlers = {}
+
+    def connect(self, signal_name, func):
+        self.handlers[signal_name] = func
+        return 7
+
+    def disconnect(self, handler_id):
+        assert handler_id == 7
+        self.handlers.clear()
+
+
+def _startup_exit_virtaal(monkeypatch, pending_jobs=()):
+    from gi.repository import Gtk
+    v = Virtaal.__new__(Virtaal)
+    v.defer = _deferer(monkeypatch)
+    v.defer._todo.extend(pending_jobs)
+    calls = []
+    v.main_controller = SimpleNamespace(
+        plugin_controller=SimpleNamespace(shutdown=lambda: calls.append('shutdown')),
+        view=SimpleNamespace(main_window=_FakeWindow()))
+    monkeypatch.setattr(Gtk, 'main_quit', lambda: calls.append('main_quit'))
+    scheduled = []
+    monkeypatch.setattr(GLib, 'idle_add', lambda func, priority=None: scheduled.append((func, priority)))
+    return v, calls, scheduled
+
+
+def test_startup_exit_does_nothing_without_a_stage(monkeypatch):
+    v, calls, scheduled = _startup_exit_virtaal(monkeypatch)
+    v._arm_startup_exit('')
+
+    assert v.defer.on_drained is None
+    assert v.main_controller.view.main_window.handlers == {}
+
+
+def test_startup_exit_shown_quits_after_the_first_draw(monkeypatch):
+    v, calls, scheduled = _startup_exit_virtaal(monkeypatch, pending_jobs=[(print, ())])
+    v._arm_startup_exit('shown')
+    window = v.main_controller.view.main_window
+
+    assert window.handlers['draw']() is False
+    assert window.handlers == {}  # only the first draw
+    (quit_now, priority), = scheduled
+    assert priority == GLib.PRIORITY_HIGH
+    assert quit_now() == GLib.SOURCE_REMOVE
+    assert calls == ['shutdown', 'main_quit']
+
+
+def test_startup_exit_idle_waits_below_the_startup_jobs(monkeypatch):
+    v, calls, scheduled = _startup_exit_virtaal(monkeypatch)
+    v._arm_startup_exit('idle')
+
+    v.defer.on_drained()
+    (quit_now, priority), = scheduled
+    assert priority > GLib.PRIORITY_LOW
+    quit_now()
+    assert calls == ['shutdown', 'main_quit']
+
+
+def test_startup_exit_idle_leaves_newly_queued_jobs_to_run(monkeypatch):
+    v, calls, scheduled = _startup_exit_virtaal(monkeypatch)
+    v._arm_startup_exit('idle')
+
+    v.defer.on_drained()
+    v.defer._todo.append((print, ()))
+    scheduled[0][0]()
+    assert calls == []
+
+
 # Virtaal._install_signal_handlers() #
 
 def _fake_glib(unix_signal_add):

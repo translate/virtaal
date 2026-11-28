@@ -102,7 +102,8 @@ class _NotesView(Gtk.ScrolledWindow):
 
     def __init__(self):
         super().__init__()
-        self.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        # EXTERNAL, as the text boxes: no minimum width from the label (#5076).
+        self.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.AUTOMATIC)
         self.set_propagate_natural_height(True)
         self.set_margin_start(self.INDENT)
         self.set_margin_end(self.INDENT)
@@ -739,7 +740,9 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
             'notify::has-selection', lambda *args: self._update_edit_menu_sensitivity())
 
         scrollwnd = Gtk.ScrolledWindow()
-        scrollwnd.set_policy(Gtk.PolicyType.NEVER, scroll_policy)
+        # Not NEVER: that passes up the wrapped text view's last width as a
+        # minimum, and the editor stays wide after the window narrows (#5076).
+        scrollwnd.set_policy(Gtk.PolicyType.EXTERNAL, scroll_policy)
         # It never shows a scrollbar. GTK keeps an overlay indicator's
         # handler on the adjustment after unrealize, and a text view
         # still validating then logs criticals for it (#4398).

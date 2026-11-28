@@ -50,6 +50,7 @@ def test_hiddenimports_skip_tests_and_enchant_dialogs(common):
     assert common.not_test("virtaal.views.textbox")
     assert not common.not_test("virtaal.views.test_textbox")
     assert not common.not_test("virtaal.conftest")
+    assert not common.not_test("virtaal.views.widgets.demo_textbox")
     assert common.not_enchant_dialog("enchant.checker")
     assert not common.not_enchant_dialog("enchant.checker.GtkSpellCheckerDialog")
 

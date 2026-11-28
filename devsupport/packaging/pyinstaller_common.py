@@ -84,7 +84,7 @@ def datas(root):
 
 def not_test(name):
     leaf = name.rpartition(".")[2]
-    return not (leaf.startswith("test_") or leaf == "conftest")
+    return not (leaf.startswith(("test_", "demo_")) or leaf == "conftest")
 
 
 def not_enchant_dialog(name):

@@ -23,6 +23,7 @@
 
 import os
 import sys
+from functools import cache
 
 from virtaal.common.platform import platform
 
@@ -513,7 +514,9 @@ def _bind_library_domain(libintl, domain, locale_dir):
         libintl.bind_textdomain_codeset(domain, b"UTF-8")
 
 
+@cache
 def _posix_libintl():
+    # find_library() runs ldconfig, gcc and ld on Linux, about 3 ms.
     import ctypes
     import ctypes.util
     libname = None

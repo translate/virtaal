@@ -764,6 +764,8 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
     def _layout_update_notes(self, origin):
         if origin not in self._widgets['notes']:
             notes = _NotesView()
+            # A selectable label takes Enter to activate a link.
+            notes.label.connect('key-press-event', self._on_key_press_event)
             if origin == 'translator':
                 # Below the grid row with the targets, so the state
                 # buttons stay level with the target.

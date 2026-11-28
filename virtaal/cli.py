@@ -253,12 +253,6 @@ def _profile_runner(options, parser, startup_file):
 
 
 def _default_runner(startup_file):
-    if not pan_app.DEBUG:
-        try:
-            import psyco
-            psyco.full()
-        except Exception:
-            pass
     run_virtaal(startup_file)
     # virtaal.main.Virtaal disables the cyclic GC for the whole
     # run (see there for why), but normal CPython interpreter

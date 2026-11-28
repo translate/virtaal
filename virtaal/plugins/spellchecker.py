@@ -199,6 +199,10 @@ class Plugin(BasePlugin):
         # Drop any activation still waiting to run (#4441).
         text_view.spell_pending = None
         text_view.spell_wanted = None
+        handler = getattr(text_view, 'spell_map_handler', None)
+        if handler:
+            text_view.disconnect(handler)
+            text_view.spell_map_handler = None
         self._detach(text_view)
 
     def _detach(self, text_view):
@@ -260,9 +264,26 @@ class Plugin(BasePlugin):
     def _run_activation(self, text_view):
         text_view.spell_queued = False
         language = getattr(text_view, 'spell_pending', None)
-        if language is not None:
-            self._activate_checker(text_view, language)
+        if language is None:
+            return False
+        if not text_view.get_mapped():
+            # Each checker loads its own dictionary: leave the hidden
+            # plural form boxes until they show.
+            self._activate_on_map(text_view)
+            return False
+        self._activate_checker(text_view, language)
         return False
+
+    def _activate_on_map(self, text_view):
+        if getattr(text_view, 'spell_map_handler', None):
+            return
+
+        def on_map(widget):
+            widget.disconnect(widget.spell_map_handler)
+            widget.spell_map_handler = None
+            if self.gtkspell is not None:
+                self._queue_activation(widget)
+        text_view.spell_map_handler = text_view.connect('map', on_map)
 
     def _activate_checker(self, text_view, language):
         # All the expensive stuff in here called on idle.

@@ -20,6 +20,7 @@ from virtaal.controllers.placeablescontroller import PlaceablesController
 from virtaal.plugins import spellchecker
 from virtaal.plugins.spellchecker import Plugin
 from virtaal.views import theme
+from virtaal.views.widgets.textbox import TextBox
 
 try:
     gi.require_version('GtkSpell', '3.0')
@@ -118,7 +119,12 @@ class TestSpellCheckerPlaceables(TestScaffolding):
 
         assert _misspelled(textbox) == ['hxqere']
 
-    def _start(self, monkeypatch, main_controller):
+    def _start(self, monkeypatch, main_controller, mapped=True):
+        if mapped:
+            # These text boxes are never put in a shown window, so they stay
+            # unmapped; treat them as on screen, or the plugin would wait
+            # for them to show (see the test below that shows one).
+            monkeypatch.setattr(TextBox, 'get_mapped', lambda self: True)
         self.idle = []
         monkeypatch.setattr(spellchecker.GLib, 'idle_add', lambda func, *args, **kwargs: self.idle.append((func, args)))
         plugin = Plugin('spellchecker', main_controller)
@@ -147,6 +153,33 @@ class TestSpellCheckerPlaceables(TestScaffolding):
             plugin.destroy()
 
         assert all(GtkSpell.Checker.get_from_text_view(source) is None for source in view.sources)
+
+    def test_a_hidden_text_box_is_checked_once_it_shows(self, monkeypatch):
+        view = self.unit_controller.load_unit(factory.getobject("devsupport/testfiles/placeables.po").getunits()[6])
+        source = view.sources[0]
+        monkeypatch.setattr(self.lang_controller, '_source_lang', SimpleNamespace(code='en'))
+        monkeypatch.setattr(self.lang_controller, '_target_lang', SimpleNamespace(code='xx'))
+
+        plugin = self._start(monkeypatch, self.main_controller, mapped=False)
+        window = Gtk.Window()
+        try:
+            assert not source.get_mapped()
+            assert GtkSpell.Checker.get_from_text_view(source) is None
+
+            window.add(view)
+            window.show_all()
+            for _ in range(200):
+                if source.get_mapped() and not Gtk.events_pending():
+                    break
+                Gtk.main_iteration_do(False)
+            assert source.get_mapped()
+            self._run_idle()
+
+            assert GtkSpell.Checker.get_from_text_view(source).get_language() == 'en_US'
+        finally:
+            plugin.destroy()
+            window.remove(view)
+            window.destroy()
 
     def test_text_boxes_made_after_starting_are_checked(self, monkeypatch):
         view = self.unit_controller.load_unit(factory.getobject("devsupport/testfiles/placeables.po").getunits()[6])

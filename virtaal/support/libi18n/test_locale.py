@@ -302,6 +302,26 @@ def test_bind_libintl_posix_swallows_a_missing_symbol(monkeypatch):
     bind_libintl_posix('/tmp/some/locale/dir')  # must not raise
 
 
+@pytest.fixture(autouse=True)
+def _uncached_libintl():
+    # Tests replace find_library() and CDLL(), which _posix_libintl() caches
+    # (some replace _posix_libintl itself, so hold on to the real one).
+    posix_libintl = locale_module._posix_libintl
+    posix_libintl.cache_clear()
+    yield
+    posix_libintl.cache_clear()
+
+
+def test_posix_libintl_looks_the_library_up_once(monkeypatch):
+    looked_up = []
+    monkeypatch.setattr(ctypes.util, 'find_library', lambda name: looked_up.append(name) or 'libintl.so.8')
+    monkeypatch.setattr(ctypes, 'CDLL', lambda name: SimpleNamespace(name=name))
+
+    first = locale_module._posix_libintl()
+    assert locale_module._posix_libintl() is first
+    assert looked_up == ['intl']
+
+
 @pytest.fixture
 def fresh_library_defaults(monkeypatch):
     monkeypatch.setattr(locale_module, '_library_default_dirs', {})

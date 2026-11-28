@@ -72,6 +72,7 @@ modules:
       - pip3 install --verbose --exists-action=i --no-build-isolation
         --prefix=${FLATPAK_DEST} .
       - ./maketranslations
+      - python3 devsupport/packaging/flatpak/trim_data.py ${FLATPAK_DEST}
       - install -Dm644 share/applications/io.github.translate.Virtaal.desktop
         ${FLATPAK_DEST}/share/applications/io.github.translate.Virtaal.desktop
       - install -Dm644 share/metainfo/io.github.translate.Virtaal.metainfo.xml

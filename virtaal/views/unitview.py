@@ -419,6 +419,52 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
     def do_editing_done(self, *_args):
         pass
 
+    def get_editing_state(self):
+        """Where the focus, cursor and selection are in this editor: the
+            focused text box or note, else the target last used."""
+        for notes in self._widgets['notes'].values():
+            if notes.label.is_focus():
+                selected, start, end = notes.label.get_selection_bounds()
+                return {'unit': self.unit, 'widget': notes.label, 'focus': True,
+                        'bounds': (start, end) if selected else (0, 0)}
+        textbox = next((box for box in self.targets + self.sources if box.is_focus()), None)
+        has_focus = textbox is not None
+        if textbox is None:
+            target_n = self._focused_target_n or 0
+            if self.unit is not self._focused_unit or target_n >= len(self.targets):
+                return None
+            textbox = self.targets[target_n]
+        buf = textbox.buffer
+        return {'unit': self.unit, 'widget': textbox, 'focus': has_focus,
+                'bounds': (buf.get_iter_at_mark(buf.get_insert()).get_offset(),
+                           buf.get_iter_at_mark(buf.get_selection_bound()).get_offset()),
+                'scroll': textbox.get_parent().get_vadjustment().get_value()}
+
+    def restore_editing_state(self, state):
+        """Put back what L{get_editing_state} returned, once editing has
+            restarted on the same unit."""
+        if not state or state['unit'] is not self.unit:
+            return
+        widget = state['widget']
+        if isinstance(widget, Gtk.Label):
+            widget.grab_focus()
+            widget.select_region(*state['bounds'])
+            return
+        if not widget.get_parent().props.visible:
+            return
+        if widget in self.targets:
+            self._focused_target_n = self.targets.index(widget)
+        if state['focus']:
+            self._focusing_text_view = True
+            try:
+                widget.grab_focus()
+            finally:
+                self._focusing_text_view = False
+        buf = widget.buffer
+        insert, bound = (buf.get_iter_at_offset(min(offset, buf.get_char_count())) for offset in state['bounds'])
+        buf.select_range(insert, bound)
+        widget.get_parent().get_vadjustment().set_value(state['scroll'])
+
     def focus_text_view(self, textbox):
         # The focus-in this causes is reported below, once.
         self._focusing_text_view = True

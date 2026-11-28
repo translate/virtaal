@@ -5,6 +5,7 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import time
 from types import SimpleNamespace
 
 import gi
@@ -12,7 +13,9 @@ import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
 from gi.repository import Gdk, GLib, Gtk
+from translate.storage import pypo
 
+from virtaal.views.widgets.storecellrenderer import _content_width
 from virtaal.views.widgets.storetreemodel import StoreTreeModel
 from virtaal.views.widgets.storetreeview import StoreTreeView
 
@@ -48,6 +51,9 @@ def _make_view(column_width, cursor, is_resizing=False):
         set_cursor=lambda *args, **kwargs: calls.append((args, kwargs)),
         _restart_editing=lambda path, column: calls.append(((path, column), {'start_editing': True})),
         is_resizing=is_resizing,
+        _restart_after_allocate=False,
+        _restart_idle_id=None,
+        _restart_editing_centred=lambda: calls.append('restart centred'),
         schedule_revalidate_visible_estimated_rows=lambda: None,
     )
     return view, column, calls
@@ -94,6 +100,31 @@ def test_on_size_allocate_is_a_noop_when_the_width_is_unchanged():
 
     assert calls == []
 
+
+
+def test_on_size_allocate_after_a_resize_settles_restarts_editing_once(monkeypatch):
+    # Only now are the rows laid out at the new width (#5076).
+    monkeypatch.setattr(GLib, 'idle_add', lambda func: func() or 'idle-id')
+    path, editcol = object(), object()
+    view, column, calls = _make_view(column_width=1, cursor=(path, editcol))
+    view._restart_after_allocate = True
+
+    StoreTreeView._set_column_width(view, 800)
+    StoreTreeView._on_size_allocate(view, True)
+    StoreTreeView._on_size_allocate(view, False)
+
+    assert calls == ['restart centred']
+    assert view._restart_after_allocate is False
+
+
+def test_on_size_allocate_mid_resize_keeps_the_restart_for_later():
+    view, column, calls = _make_view(column_width=798, cursor=(object(), None), is_resizing=True)
+    view._restart_after_allocate = True
+
+    StoreTreeView._on_size_allocate(view, False)
+
+    assert calls == []
+    assert view._restart_after_allocate is True
 
 def test_on_size_allocate_does_nothing_extra_without_a_current_row():
     view, column, calls = _make_view(column_width=1, cursor=(None, None))
@@ -703,21 +734,20 @@ def test_on_configure_event_cancels_a_previous_pending_timer(monkeypatch):
     assert view._configure_timeout_id == 'new-timer-id'
 
 
-def test_on_configure_settled_clears_state_and_restarts_editing():
-    # Also does its own, unconditional set_cursor(start_editing=True) -
-    # _on_size_allocate()'s own call was skipped throughout the drag
-    # and might never fire here either (#3595).
-    path, editcol = object(), object()
+def test_on_configure_settled_clears_state_and_restarts_editing_after_the_next_allocation():
+    # Also restarts editing unconditionally - _on_size_allocate()'s own
+    # call was skipped throughout the drag and might never fire here
+    # either (#3595) - once the rows are laid out at the new width.
     calls = []
     column = _FakeColumn(798)
+    column.queue_resize = lambda: calls.append('column.queue_resize')
     view = SimpleNamespace(
         _configure_timeout_id='timer-id',
         is_resizing=True,
+        _restart_after_allocate=False,
         queue_resize=lambda: calls.append('queue_resize'),
         get_columns=lambda: [column],
-        get_cursor=lambda: (path, editcol),
-        set_cursor=lambda *args, **kwargs: calls.append((args, kwargs)),
-        _restart_editing=lambda path, column: calls.append(((path, column), {'start_editing': True})),
+        get_cursor=lambda: (object(), None),
         _window_size=lambda: None,
     )
 
@@ -726,13 +756,130 @@ def test_on_configure_settled_clears_state_and_restarts_editing():
     assert result is False
     assert view._configure_timeout_id is None
     assert view.is_resizing is False
-    assert calls == ['queue_resize', ((path, editcol), {'start_editing': True})]
+    # The column's queue_resize(), not the tree view's: only it drops the
+    # rows' heights measured at the old width (#5076).
+    assert calls == ['column.queue_resize']
+    assert view._restart_after_allocate is True
+
+
+def test_on_configure_settled_without_a_cursor_restarts_nothing():
+    column = _FakeColumn(798)
+    column.queue_resize = lambda: None
+    view = SimpleNamespace(
+        _configure_timeout_id='timer-id', is_resizing=True, _restart_after_allocate=False,
+        get_columns=lambda: [column], get_cursor=lambda: (None, None),
+        _window_size=lambda: None,
+    )
+
+    StoreTreeView._on_configure_settled(view)
+
+    assert view._restart_after_allocate is False
+
+
+def test_on_configure_settled_without_a_column_resizes_the_tree_view():
+    calls = []
+    view = SimpleNamespace(
+        _configure_timeout_id='timer-id',
+        is_resizing=True,
+        _restart_after_allocate=False,
+        queue_resize=lambda: calls.append('queue_resize'),
+        get_columns=lambda: [],
+        get_cursor=lambda: (None, None),
+        _window_size=lambda: None,
+    )
+
+    assert StoreTreeView._on_configure_settled(view) is False
+    assert calls == ['queue_resize']
+    assert view._restart_after_allocate is False
+
+
+def test_restart_editing_centred_restarts_and_centres_the_current_row():
+    path, editcol = object(), object()
+    calls = []
+    view = SimpleNamespace(
+        is_resizing=False,
+        get_cursor=lambda: (path, editcol),
+        get_columns=lambda: [object()],
+        _restart_editing=lambda *args: calls.append(('restart',) + args),
+        scroll_to_cell=lambda *args: calls.append(('scroll',) + args),
+    )
+
+    assert StoreTreeView._restart_editing_centred(view) is GLib.SOURCE_REMOVE
+    assert calls == [('restart', path, editcol), ('scroll', path, editcol, True, 0.5, 0.0)]
+
+
+
+def test_restart_editing_centred_waits_for_a_resize_started_since():
+    calls = []
+    view = SimpleNamespace(
+        is_resizing=True, _restart_after_allocate=False,
+        get_cursor=lambda: (object(), None),
+        _restart_editing=lambda *args: calls.append('restart'),
+    )
+
+    assert StoreTreeView._restart_editing_centred(view) is GLib.SOURCE_REMOVE
+    assert calls == []
+    assert view._restart_after_allocate is True
+
+def test_restart_editing_centred_does_nothing_once_the_cursor_is_gone():
+    # E.g. the file was closed before the idle ran.
+    view = SimpleNamespace(is_resizing=False, get_cursor=lambda: (None, None))
+
+    assert StoreTreeView._restart_editing_centred(view) is GLib.SOURCE_REMOVE
+
+
+def _settle(seconds=0.5):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        Gtk.main_iteration_do(False)
+
+
+def test_rows_fit_their_text_after_a_resize_settles():
+    # Each row keeps the height measured while the window was wide until
+    # the column itself is resized (#5076).
+    units = []
+    for words in (5, 40, 80, 20, 120):
+        unit = pypo.pounit(' '.join(['Words that wrap'] * words))
+        unit.target = ' '.join(['Woorde wat vou'] * words)
+        units.append(unit)
+    treeview = _real_storetreeview()
+    language = SimpleNamespace(code='en')
+    treeview.view.controller.get_store = lambda: units
+    treeview.view.controller.main_controller.lang_controller = SimpleNamespace(
+        source_lang=language, target_lang=language)
+    treeview.view._treeview = treeview
+    treeview.set_model(units)
+    # No unit editor here: the row it would be in is left out below.
+    treeview.get_model().set_editable(Gtk.TreePath((len(units) - 1,)))
+    treeview.view.get_unit_celleditor = lambda unit: Gtk.Label()
+    scrolled = Gtk.ScrolledWindow()
+    scrolled.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.AUTOMATIC)
+    scrolled.add(treeview)
+    window = Gtk.Window()
+    window.add(scrolled)
+    window.connect('configure-event', treeview.on_configure_event)
+    window.show_all()
+    try:
+        for width in (1000, 500):
+            window.resize(width, 600)
+            _settle()
+            # The debounce: is_resizing ends 200 ms after the last configure.
+            _settle()
+        column = treeview.get_columns()[0]
+        renderer = treeview.renderer
+        width = _content_width(window) - 32
+        for row, unit in enumerate(units[:-1]):
+            renderer.unit = unit
+            height = treeview.get_cell_area(Gtk.TreePath((row,)), column).height
+            assert height == renderer._compute_exact_height(treeview, width), row
+    finally:
+        window.destroy()
 
 
 def test_on_destroy_cancels_a_pending_timer(monkeypatch):
     removed = []
     monkeypatch.setattr(GLib, 'source_remove', removed.append)
-    view = SimpleNamespace(_configure_timeout_id='timer-id', _move_throttle_id=None)
+    view = SimpleNamespace(_configure_timeout_id='timer-id', _move_throttle_id=None, _restart_idle_id=None)
     view.cancel_pending_move = lambda: StoreTreeView.cancel_pending_move(view)
 
     StoreTreeView._on_destroy(view, None)
@@ -744,7 +891,7 @@ def test_on_destroy_cancels_a_pending_timer(monkeypatch):
 def test_on_destroy_cancels_a_pending_move_throttle_timer(monkeypatch):
     removed = []
     monkeypatch.setattr(GLib, 'source_remove', removed.append)
-    view = SimpleNamespace(_configure_timeout_id=None, _move_throttle_id='timer-id')
+    view = SimpleNamespace(_configure_timeout_id=None, _move_throttle_id='timer-id', _restart_idle_id=None)
     view.cancel_pending_move = lambda: StoreTreeView.cancel_pending_move(view)
 
     StoreTreeView._on_destroy(view, None)
@@ -753,8 +900,20 @@ def test_on_destroy_cancels_a_pending_move_throttle_timer(monkeypatch):
     assert view._move_throttle_id is None
 
 
+
+def test_on_destroy_cancels_a_pending_editing_restart(monkeypatch):
+    removed = []
+    monkeypatch.setattr(GLib, 'source_remove', removed.append)
+    view = SimpleNamespace(_configure_timeout_id=None, _move_throttle_id=None, _restart_idle_id='idle-id')
+    view.cancel_pending_move = lambda: StoreTreeView.cancel_pending_move(view)
+
+    StoreTreeView._on_destroy(view, None)
+
+    assert removed == ['idle-id']
+    assert view._restart_idle_id is None
+
 def test_on_destroy_does_nothing_without_a_pending_timer():
-    view = SimpleNamespace(_configure_timeout_id=None, _move_throttle_id=None)
+    view = SimpleNamespace(_configure_timeout_id=None, _move_throttle_id=None, _restart_idle_id=None)
     view.cancel_pending_move = lambda: StoreTreeView.cancel_pending_move(view)
 
     StoreTreeView._on_destroy(view, None)  # must not raise

@@ -51,6 +51,7 @@ class ChecksUnitView(BaseView):
         mainview = self.controller.main_controller.view
         self.mnu_checks = mainview.gui.get_object('mnu_checks')
         self.mnu_checks.connect('activate', self._on_activated)
+        self.mnu_checks.set_sensitive(self.controller.main_controller.store_controller.get_store() is not None)
 
     def _create_popup_content(self):
         vb = Gtk.VBox(spacing=4, border_width=6)

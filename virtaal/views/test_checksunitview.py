@@ -12,9 +12,9 @@ from gi.repository import Gtk
 from virtaal.views.checksunitview import ChecksUnitView
 
 
-def _make_view():
+def _make_view(store=None):
     main_window = Gtk.Window()
-    store_controller = SimpleNamespace(connect=lambda *args: None)
+    store_controller = SimpleNamespace(connect=lambda *args: None, get_store=lambda: store)
     main_controller = SimpleNamespace(
         view=SimpleNamespace(
             main_window=main_window,
@@ -39,6 +39,36 @@ def _update(view, failures):
 
 def _rows(view):
     return [(name.get_text(), desc.get_text()) for name, desc in view.check_rows]
+
+
+def test_the_menu_item_starts_disabled_before_the_view_is_built():
+    # The view is built when the first file opens.
+    builder = Gtk.Builder()
+    builder.add_from_file('share/virtaal/virtaal.ui')
+
+    assert builder.get_object('mnu_checks').get_sensitive() is False
+
+
+def test_the_menu_item_is_disabled_with_no_file_open():
+    view = _make_view()
+
+    assert view.mnu_checks.get_sensitive() is False
+
+
+def test_the_menu_item_is_enabled_with_a_file_already_open():
+    view = _make_view(store=object())
+
+    assert view.mnu_checks.get_sensitive() is True
+
+
+def test_the_menu_item_follows_the_file_being_loaded_and_closed():
+    view = _make_view()
+
+    view._on_store_loaded(None)
+    assert view.mnu_checks.get_sensitive() is True
+
+    view._on_store_closed(None)
+    assert view.mnu_checks.get_sensitive() is False
 
 
 def test_failures_fill_the_popup_and_the_button():

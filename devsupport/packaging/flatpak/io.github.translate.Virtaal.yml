@@ -24,6 +24,18 @@ cleanup:
   - /share/man
   - "*.la"
   - "*.a"
+  # Docs, Vala bindings, the Python dependencies' own test suites, type
+  # stubs and PyInstaller hooks, and Bottle's script copy of bottle.py:
+  # nothing the app reads.
+  - /share/doc
+  - /share/gtk-doc
+  - /share/vala
+  - /lib/python3*/site-packages/*/test
+  - /lib/python3*/site-packages/*/tests
+  - /lib/python3*/site-packages/*/__pyinstaller
+  - "*.pyi"
+  - /bin/bottle.py
+  - /bin/__pycache__
 
 modules:
   # Generated via flatpak-builder-tools' flatpak-pip-generator against
@@ -69,6 +81,12 @@ modules:
       - mkdir -p ${FLATPAK_DEST}/share/mime/packages
       - sed '/<magic/,/<\/magic>/d' share/mime/packages/virtaal-mimetype.xml
         > ${FLATPAK_DEST}/share/mime/packages/io.github.translate.Virtaal.xml
+    # Virtaal's own test suite and widget demos; a source or pip install
+    # still has them.
+    cleanup:
+      - test_*
+      - conftest.*
+      - demo_*
     sources:
       - type: dir
         path: ../../..

@@ -11,28 +11,58 @@ symbols, with the digits of the locale's default numbering system."""
 import copy
 
 from babel import Locale, UnknownLocaleError
+from babel.core import get_locale_identifier, parse_locale
 from babel.units import format_unit
 
 from virtaal.support.libi18n.cldr_numbering_systems import DIGITS
 
 LATIN = "0123456789"
 
-# gettext's @modifiers as CLDR subtags.
-_MODIFIERS = {"latin": "_Latn", "cyrillic": "_Cyrl", "valencia": "_ES_VALENCIA"}
+# gettext's @modifiers as CLDR (script, territory, variant) subtags.
+_MODIFIERS = {
+    "latin": ("Latn", None, None),
+    "cyrillic": ("Cyrl", None, None),
+    "valencia": (None, "ES", "VALENCIA"),
+}
+
+
+def _babel_codes(lang):
+    """Babel identifiers for a UI language code, most specific first.
+        Like gettext's own catalog lookup, the territory goes before the
+        script or @modifier, and the bare language comes last, so a code
+        without data of its own (es_AR in a bundle that keeps only es)
+        still gets its language's formats."""
+    code, _, modifier = lang.partition("@")
+    try:
+        language, territory, script, variant = parse_locale(code)[:4]
+    except ValueError:
+        return []
+    mod_script, mod_territory, mod_variant = _MODIFIERS.get(modifier, (None, None, None))
+    script = script or mod_script
+    variant = variant or mod_variant
+    codes = [
+        (language, territory or mod_territory, script, variant),
+        (language, mod_territory, script, variant),
+        (language, territory, None, None),
+        (language, None, None, None),
+    ]
+    return list(dict.fromkeys(get_locale_identifier(parts) for parts in codes))
 
 
 def ui_locale(lang=None):
     """The Babel Locale for a UI language code such as "pt_BR" or
-        "sr@latin" (the current UI language by default), or CLDR's root
-        locale for one Babel doesn't know."""
+        "sr@latin" (the current UI language by default), falling back as
+        _babel_codes() does, or CLDR's root locale for a language Babel
+        doesn't know."""
     if lang is None:
         from virtaal.common import pan_app
         lang = pan_app.ui_language or "en"
-    code, _, modifier = lang.partition("@")
-    try:
-        return Locale.parse(code + _MODIFIERS.get(modifier, ""))
-    except (ValueError, UnknownLocaleError):
-        return Locale.parse("root")
+    for code in _babel_codes(lang):
+        try:
+            return Locale.parse(code)
+        except (ValueError, UnknownLocaleError):
+            pass
+    return Locale.parse("root")
 
 
 def localise_digits(text, locale=None):

@@ -909,7 +909,8 @@ def _gap_renderer(rows, unit_index, n=10):
     model = StoreTreeModel(store, rows=rows)
     renderer = StoreCellRenderer(SimpleNamespace(controller=SimpleNamespace(get_store=lambda: store)))
     renderer.unit = store[unit_index]
-    return renderer, SimpleNamespace(get_model=lambda: model, get_allocation=lambda: SimpleNamespace(height=0))
+    return renderer, SimpleNamespace(get_model=lambda: model, get_allocation=lambda: SimpleNamespace(height=0),
+                                     get_cursor=lambda: (None, None))
 
 
 @pytest.mark.parametrize('rows, unit_index, edges', [
@@ -935,6 +936,9 @@ class _RecordingCairo:
     def __init__(self):
         self.rectangles = []
         self.filled = False
+        self.fills = []  # (rgba, rectangles) in paint order
+        self._rgba = None
+        self._path = []
 
     def save(self):
         pass
@@ -943,13 +947,16 @@ class _RecordingCairo:
         pass
 
     def set_source_rgba(self, *rgba):
-        pass
+        self._rgba = rgba
 
     def rectangle(self, *rect):
         self.rectangles.append(rect)
+        self._path.append(rect)
 
     def fill(self):
         self.filled = True
+        self.fills.append((self._rgba, self._path))
+        self._path = []
 
 
 def test_paint_gaps_draws_a_line_on_each_hidden_edge():
@@ -979,6 +986,79 @@ def test_paint_gaps_puts_the_bottom_line_above_the_last_rows_scroll_padding():
     renderer._paint_gaps(cr, treeview, SimpleNamespace(x=0, y=100, width=300, height=140))
 
     assert cr.rectangles[-1] == (0, 138, 300, 2)
+
+
+# _paint_separator() #
+
+def _rgba(colour):
+    rgba = Gdk.RGBA()
+    rgba.parse(colour)
+    return (rgba.red, rgba.green, rgba.blue, rgba.alpha)
+
+
+def test_paint_separator_draws_a_theme_line_along_the_rows_top(monkeypatch):
+    monkeypatch.setitem(storecellrenderer.current_theme, 'row_separator', '#123456')
+    renderer, treeview = _gap_renderer(None, 5)
+    cr = _RecordingCairo()
+
+    renderer._paint_separator(cr, treeview, SimpleNamespace(x=0, y=100, width=300, height=40))
+
+    assert cr.fills == [(_rgba('#123456'), [(0, 100, 300, 1)])]
+
+
+def test_paint_separator_draws_nothing_above_the_first_row():
+    renderer, treeview = _gap_renderer([2, 3, 7], 2)
+    cr = _RecordingCairo()
+
+    renderer._paint_separator(cr, treeview, SimpleNamespace(x=0, y=0, width=300, height=40))
+
+    assert cr.fills == []
+
+
+def test_paint_separator_leaves_the_row_below_the_editor_to_the_editors_row():
+    renderer, treeview = _gap_renderer(None, 5)
+    treeview.get_cursor = lambda: ((4,), None)
+    cr = _RecordingCairo()
+
+    renderer._paint_separator(cr, treeview, SimpleNamespace(x=0, y=100, width=300, height=40))
+
+    assert cr.fills == []
+
+
+def test_paint_separator_draws_the_editors_row_top_and_bottom_line():
+    renderer, treeview = _gap_renderer(None, 5)
+    renderer.editable = True
+    cr = _RecordingCairo()
+
+    renderer._paint_separator(cr, treeview, SimpleNamespace(x=0, y=100, width=300, height=40))
+
+    assert cr.rectangles == [(0, 100, 300, 1), (0, 139, 300, 1)]
+
+
+def test_paint_separator_draws_no_line_below_the_last_row():
+    renderer, treeview = _gap_renderer(None, 9)
+    renderer.editable = True
+    cr = _RecordingCairo()
+
+    renderer._paint_separator(cr, treeview, SimpleNamespace(x=0, y=100, width=300, height=40))
+
+    assert cr.rectangles == [(0, 100, 300, 1)]
+
+
+def test_do_render_paints_the_context_gap_over_the_separator(monkeypatch):
+    monkeypatch.setitem(storecellrenderer.current_theme, 'row_separator', '#123456')
+    monkeypatch.setitem(storecellrenderer.current_theme, 'context_gap', '#654321')
+    renderer, treeview = _gap_renderer([2, 3, 7], 7)
+    renderer.editable = True
+    cr = _RecordingCairo()
+
+    renderer.do_render(cr, treeview, SimpleNamespace(x=0, y=100, width=300, height=40), None,
+                       Gtk.CellRendererState(0))
+
+    assert cr.fills == [
+        (_rgba('#123456'), [(0, 100, 300, 1)]),
+        (_rgba('#654321'), [(0, 100, 300, 2), (0, 138, 300, 2)]),
+    ]
 
 
 # _clear_last_row_padding() #

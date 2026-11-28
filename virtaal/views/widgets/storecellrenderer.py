@@ -323,6 +323,38 @@ class StoreCellRenderer(Gtk.CellRenderer):
         cr.restore()
 
     GAP_LINE_WIDTH = 2
+    SEPARATOR_WIDTH = 1
+
+    def _separator_edges(self, treeview):
+        """Separators along this row's top and bottom: on top of every
+            row but the first. Below the editor, the editor's row draws it
+            against its frame, else the frame doubles it."""
+        get_model = getattr(treeview, 'get_model', None)
+        model = get_model() if get_model else None
+        if not isinstance(model, StoreTreeModel):
+            return False, False
+        row = self._row(treeview, self.view.controller.get_store())
+        if row is None:
+            return False, False
+        if self.editable:
+            return row > 0, row < model.row_count() - 1
+        path = treeview.get_cursor()[0]
+        return row > 0 and (path is None or path[0] != row - 1), False
+
+    def _paint_separator(self, cr, treeview, background_area):
+        top, bottom = self._separator_edges(treeview)
+        if not (top or bottom):
+            return
+        rgba = str_to_rgba(current_theme['row_separator'])
+        cr.save()
+        cr.set_source_rgba(rgba.red, rgba.green, rgba.blue, rgba.alpha)
+        if top:
+            cr.rectangle(background_area.x, background_area.y, background_area.width, self.SEPARATOR_WIDTH)
+        if bottom:
+            cr.rectangle(background_area.x, background_area.y + background_area.height - self.SEPARATOR_WIDTH,
+                         background_area.width, self.SEPARATOR_WIDTH)
+        cr.fill()
+        cr.restore()
 
     def _gap_edges(self, treeview):
         """Whether units are hidden right above and right below this row."""
@@ -378,6 +410,7 @@ class StoreCellRenderer(Gtk.CellRenderer):
         if not self.editable:
             self._paint_state_background_if_selected(window, background_area, flags)
         # Also for the editable row, under its editor.
+        self._paint_separator(window, widget, background_area)
         self._paint_gaps(window, widget, background_area)
         if self.editable:
             return True

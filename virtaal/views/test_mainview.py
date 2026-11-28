@@ -2836,32 +2836,26 @@ def test_on_next_unit_advances_the_unit_view():
     assert calls == ['advanced']
 
 
-def test_on_state_advance_advances_the_workflow_state_forward():
+def test_on_state_advance_changes_the_state_forward():
     view = MainView.__new__(MainView)
     calls = []
-    unit_view = SimpleNamespace(
-        advance_workflow_state=lambda offset: calls.append(('advance', offset)),
-        finish_editing_and_advance=lambda: calls.append('advanced'),
-    )
+    unit_view = SimpleNamespace(change_state_and_advance=calls.append)
     view.controller = SimpleNamespace(unit_controller=SimpleNamespace(view=unit_view))
 
     view._on_state_advance()
 
-    assert calls == [('advance', 1), 'advanced']
+    assert calls == [1]
 
 
-def test_on_state_reverse_advances_the_workflow_state_backward():
+def test_on_state_reverse_changes_the_state_backward():
     view = MainView.__new__(MainView)
     calls = []
-    unit_view = SimpleNamespace(
-        advance_workflow_state=lambda offset: calls.append(('advance', offset)),
-        finish_editing_and_advance=lambda: calls.append('advanced'),
-    )
+    unit_view = SimpleNamespace(change_state_and_advance=calls.append)
     view.controller = SimpleNamespace(unit_controller=SimpleNamespace(view=unit_view))
 
     view._on_state_reverse()
 
-    assert calls == [('advance', -1), 'advanced']
+    assert calls == [-1]
 
 
 def test_on_documentation_opens_the_docs_url(monkeypatch):

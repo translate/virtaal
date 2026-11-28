@@ -96,21 +96,23 @@ class ListNavigator(Gtk.HBox):
 
     # METHODS #
     def move_state(self, offset):
+        """@returns: Whether the selection moved."""
         # XXX: Adapted from ActivityEntry._on_key_press_event
         #      (from the hamster-applet project)
         model, itr = self.tvw_items.get_selection().get_selected()
-        path = model.get_path(itr)
-        i = path[0] + offset
+        current = model.get_path(itr)[0]
+        i = current + offset
         # keep it in the sane borders
         i = min(max(i, 0), len(self.tvw_items.get_model()) - 1)
 
         target_itr = model.get_iter(i)
         target_name = model.get_value(target_itr, self.COL_DISPLAY)
         if target_name in self.unselectable:
-            return
+            return False
 
         self.tvw_items.scroll_to_cell(i, use_align=True, row_align=0.4)
         self.tvw_items.set_cursor(i)
+        return i != current
 
     def set_model(self, model, unselectable=None, select_first=True, select_name=None):
         """Set the model for the C{Gtk.TreeView} in the pop-up window.

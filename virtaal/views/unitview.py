@@ -179,6 +179,9 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
         self.controller = controller
         self._focused_target_n = None
         self._focused_unit = None
+        # The direction (1, -1) Ctrl+Enter/Ctrl+Shift+Enter last changed
+        # this unit's state in, until they leave it or another unit loads.
+        self._last_state_change = None
         self.gui = self.load_builder_file(["virtaal", "virtaal.ui"], root='UnitEditor', domain="virtaal")
 
         self.must_advance = False
@@ -512,6 +515,7 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
             src.select_elem(elem=None)
 
         self.unit = unit
+        self._last_state_change = None
         self._set_background(unit_style(unit).get('background'))
         self.disable_signals(['modified', 'insert-text', 'delete-text'])
         self._update_editor_gui()
@@ -682,15 +686,13 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
     def _on_target_key_pressed(self, textbox, event, eventname, next_textbox):
         if not eventname:
             return False
-        if eventname in  ('enter', 'ctrl-enter', 'ctrl-shift-enter'):
+        if eventname in ('ctrl-enter', 'ctrl-shift-enter'):
+            self.change_state_and_advance(1 if eventname == 'ctrl-enter' else -1)
+            return True
+        if eventname == 'enter':
             if next_textbox is not None and next_textbox.get_parent().props.visible:
                 self.focus_text_view(next_textbox)
             else:
-                if eventname == 'ctrl-enter':
-                    #Ctrl+Enter means additionally advance the unit in the workflow
-                    self.advance_workflow_state(1)
-                elif eventname == 'ctrl-shift-enter':
-                    self.advance_workflow_state(-1)
                 # textbox is the last text view in this unit, so we need to move on
                 # to the next one.
                 self._on_key_press_event(None, event)
@@ -956,10 +958,29 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
     def advance_workflow_state(self, offset):
         """Move the current unit's workflow state one step forward
         (offset=1) or back (offset=-1) - shared by Ctrl+Enter/
-        Ctrl+Shift+Enter and the Navigation menu's equivalent items."""
+        Ctrl+Shift+Enter and the Navigation menu's equivalent items.
+        @returns: Whether the state changed."""
         if not self.unit.STATE:
+            return False
+        return self._widgets['state'].move_state(offset)
+
+    def change_state_and_advance(self, offset):
+        """Ctrl+Enter (offset=1) and Ctrl+Shift+Enter (offset=-1): change
+            the unit's workflow state, then move to the next plural form,
+            or from the last form to the next unit.
+
+            A press changes the state unless the last change on this unit
+            went the same way, until they move on from the last form or
+            another unit is loaded (#5093)."""
+        if self._last_state_change != offset and self.advance_workflow_state(offset):
+            self._last_state_change = offset
+        target_n = (self._focused_target_n or 0) if self._focused_unit is self.unit else 0
+        next_n = target_n + 1
+        if next_n < len(self.targets) and self.targets[next_n].get_parent().props.visible:
+            self.focus_text_view(self.targets[next_n])
             return
-        self._widgets['state'].move_state(offset)
+        self._last_state_change = None
+        self.finish_editing_and_advance()
 
     def update_state(self, newstate):
         """Update it without emitting any signals or recreating anything."""

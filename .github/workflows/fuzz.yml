@@ -28,6 +28,10 @@ env:
   # Abort a stalled git fetch so actions/checkout retries it (#4476).
   GIT_HTTP_LOW_SPEED_LIMIT: 1000
   GIT_HTTP_LOW_SPEED_TIME: 60
+  # Install lxml from a wheel, also in pip's isolated build environment:
+  # a release without one for the runner's Python would be built from
+  # source, which needs libxml2 headers or a compiler some jobs lack.
+  PIP_ONLY_BINARY: lxml
 
 jobs:
   fuzz-linux:
@@ -219,16 +223,10 @@ jobs:
       - name: Install Python dependencies
         run: |
           pip install --upgrade pip
-          pip install pycairo
-          pip install pygobject
-          pip install python-Levenshtein
-          pip install pycurl
-          pip install lxml
-          pip install diff_match_patch
-          pip install cheroot
+          pip install pycairo==1.29.1 pygobject==3.58.0
 
       - name: Install virtaal
-        run: pip install . pytest
+        run: pip install .[test]
 
       - name: Test the fuzzer
         run: python -m pytest -p no:cacheprovider devsupport/testing/fuzz

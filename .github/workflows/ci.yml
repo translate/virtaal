@@ -33,6 +33,10 @@ env:
   # Abort a stalled git fetch so actions/checkout retries it (#4476).
   GIT_HTTP_LOW_SPEED_LIMIT: 1000
   GIT_HTTP_LOW_SPEED_TIME: 60
+  # Install lxml from a wheel, also in pip's isolated build environment:
+  # a release without one for the runner's Python would be built from
+  # source, which needs libxml2 headers or a compiler some jobs lack.
+  PIP_ONLY_BINARY: lxml
 
 jobs:
   pre-commit:
@@ -680,10 +684,10 @@ jobs:
         # slower on Windows than the equivalent single batched install.
         run: |
           pip install --upgrade pip
-          pip install pycairo==1.29.1 pygobject==3.58.0 python-Levenshtein pycurl lxml diff_match_patch cheroot pytest pytest-xdist pytest-cov pytest-timeout
+          pip install pycairo==1.29.1 pygobject==3.58.0
 
       - name: Install virtaal
-        run: pip install .
+        run: pip install .[test]
 
       - name: Compile-check all Python files
         if: steps.queue.outputs.tested != 'true'
@@ -821,7 +825,7 @@ jobs:
         # own step comment for why.
         run: |
           pip install --upgrade pip
-          pip install setuptools==84.0.0 wheel==0.48.0 pycairo==1.29.1 pygobject==3.58.0 python-Levenshtein pycurl lxml diff_match_patch cheroot pyinstaller==6.22.3
+          pip install setuptools==84.0.0 wheel==0.48.0 pycairo==1.29.1 pygobject==3.58.0 pyinstaller==6.22.3
 
       - name: Install virtaal
         run: pip install .[spellcheck]

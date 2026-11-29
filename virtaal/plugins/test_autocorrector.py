@@ -152,6 +152,28 @@ def test_autocorrect_replaces_a_known_abbreviation(tmp_path):
     assert reprange == (3, 6)
 
 
+PUNCTUATION_DOCUMENT_LIST = """<?xml version="1.0" encoding="utf-8"?>
+<block-list:block-list xmlns:block-list="http://openoffice.org/2001/block-list">
+  <block-list:block block-list:abbreviated-name="(c)" block-list:name="\u00a9"/>
+  <block-list:block block-list:abbreviated-name="--" block-list:name="\u2013"/>
+</block-list:block-list>
+""".encode('utf-8')
+
+
+@pytest.mark.parametrize('src, reprange, replacement', [
+    ('Copyright (c)', (10, 13), '\u00a9'),
+    ('(c)', (0, 3), '\u00a9'),
+    ('um --', (3, 5), '\u2013'),
+])
+def test_autocorrect_replaces_a_key_that_starts_with_punctuation(tmp_path, src, reprange, replacement):
+    # \b can't match before "(" or "-", so these never fired (#4895).
+    _write_document_list(tmp_path, 'pt_BR', PUNCTUATION_DOCUMENT_LIST)
+    corrector = AutoCorrector(main_controller=None, acorpath=str(tmp_path))
+    corrector.load_dictionary('pt_BR')
+
+    assert corrector.autocorrect(src, len(src)) == (reprange, replacement)
+
+
 def test_autocorrect_with_no_dictionary_does_nothing(tmp_path):
     corrector = AutoCorrector(main_controller=None, acorpath=str(tmp_path))
 

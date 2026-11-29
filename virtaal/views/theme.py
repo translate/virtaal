@@ -69,6 +69,8 @@ _default_theme = {
     'ph_placeable_bg': '#f7f7f7',
     # warning background for things like no search result
     'warning_bg': '#f66',
+    # misspelled word underline, libadwaita's error colour
+    'spelling_underline': '#c30000',
     # row colour for fuzzy strings, pale enough for dim text to keep 4.5:1
     'fuzzy_row_bg': '#fce6ac',
     # line where units are hidden between two rows
@@ -94,6 +96,7 @@ _inverse_theme = {
     'markup_warning_fg': '#ffa0a0',
     'ph_placeable_bg': '#101010',
     'warning_bg': '#900',
+    'spelling_underline': '#ff938c',
     'fuzzy_row_bg': '#433c28',
     'context_gap': '#a0a0a0',
     'row_separator': 'rgba(255,255,255,0.12)',
@@ -176,6 +179,12 @@ def update_style(widget):
                 'fuzzy_row_bg', 'warning_bg', 'context_gap'):
         current_theme[key] = _distinguishable_from(bg, fg, current_theme[key])
 
+    # A misspelled word's underline needs 3:1 against the text box (WCAG 1.4.11).
+    underline = current_theme['spelling_underline']
+    if wcag_contrast_ratio(bg, underline) < 3:
+        other = (_default_theme if INVERSE else _inverse_theme)['spelling_underline']
+        current_theme['spelling_underline'] = max(underline, other, key=lambda c: wcag_contrast_ratio(bg, c))
+
     url_fg = rgba_to_str(_style.get_color(Gtk.StateFlags.LINK))
     if has_good_contrast(bg, url_fg):
         current_theme["url_fg"] = url_fg
@@ -197,6 +206,15 @@ def _luminance_contrast_ratio(c1, c2):
     l1 = _luminance(c1)
     l2 = _luminance(c2)
     l1, l2 = max(l1, l2), min(l1, l2)
+    return (l1 + 0.05) / (l2 + 0.05)
+
+def wcag_contrast_ratio(c1, c2):
+    """WCAG 2's contrast ratio of two colours."""
+    def luminance(c):
+        c = str_to_rgba(c)
+        return sum(weight * (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4)
+                   for weight, v in zip((0.2126, 0.7152, 0.0722), (c.red, c.green, c.blue)))
+    l1, l2 = sorted((luminance(c1), luminance(c2)), reverse=True)
     return (l1 + 0.05) / (l2 + 0.05)
 
 def has_good_contrast(c1, c2):

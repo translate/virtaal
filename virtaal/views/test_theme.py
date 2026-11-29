@@ -179,16 +179,6 @@ def test_rgba_to_str_keeps_leading_zeros():
         assert theme.rgba_to_str(theme.str_to_rgba(value)) == value
 
 
-def _contrast(c1, c2):
-    """WCAG 2's contrast ratio."""
-    def luminance(c):
-        c = theme.str_to_rgba(c)
-        return sum(weight * (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4)
-                   for weight, v in zip((0.2126, 0.7152, 0.0722), (c.red, c.green, c.blue)))
-    l1, l2 = sorted((luminance(c1), luminance(c2)), reverse=True)
-    return (l1 + 0.05) / (l2 + 0.05)
-
-
 def _over(color, background, alpha):
     c, bg = theme.str_to_rgba(color), theme.str_to_rgba(background)
     mixed = [alpha * a + (1 - alpha) * b for a, b in zip((c.red, c.green, c.blue), (bg.red, bg.green, bg.blue))]
@@ -216,7 +206,7 @@ def test_text_on_a_fuzzy_row_is_readable(variant, palette):
         'markup_warning_fg': palette['markup_warning_fg'],
     }
     for name, color in texts.items():
-        assert _contrast(color, background) >= 4.5, name
+        assert theme.wcag_contrast_ratio(color, background) >= 4.5, name
 
 
 @pytest.mark.parametrize('variant, palette', _PALETTES)
@@ -225,4 +215,67 @@ def test_a_fuzzy_row_stands_out_from_a_normal_row(variant, palette):
 
     # update_style() swaps a colour below this for black or white.
     assert theme.has_reasonable_contrast(base, background)
-    assert _contrast(palette['context_gap'], background) >= 3
+    assert theme.wcag_contrast_ratio(palette['context_gap'], background) >= 3
+
+
+# Adwaita's text box backgrounds, which the unit editor's text boxes keep on
+# fuzzy and selected rows too; the dark palette also clears those rows.
+@pytest.mark.parametrize('palette, backgrounds', [
+    (theme._default_theme, ['#ffffff']),
+    (theme._inverse_theme, ['#2d2d2d', theme._inverse_theme['fuzzy_row_bg'], '#15539e']),
+])
+def test_spelling_underline_stands_out_from_the_text_background(palette, backgrounds):
+    for background in backgrounds:
+        assert theme.wcag_contrast_ratio(palette['spelling_underline'], background) >= 3, background
+
+
+def test_spelling_underline_is_lighter_in_the_dark_palette():
+    assert theme.wcag_contrast_ratio(theme._inverse_theme['spelling_underline'], '#000') > \
+        theme.wcag_contrast_ratio(theme._default_theme['spelling_underline'], '#000')
+
+
+def test_update_style_swaps_a_spelling_underline_lost_in_the_background(monkeypatch):
+    # Dark text on a dark grey text box still reads as a light theme.
+    monkeypatch.setattr(theme, 'current_theme', dict(theme.current_theme))
+    monkeypatch.setattr(theme, 'INVERSE', theme.INVERSE)
+    label = Gtk.Label()
+    provider = Gtk.CssProvider()
+    provider.load_from_data(b'@define-color theme_base_color #404040; * { color: #000; }')
+    label.get_style_context().add_provider(provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    theme.update_style(label)
+
+    assert theme.INVERSE is False
+    assert theme.current_theme['spelling_underline'] == theme._inverse_theme['spelling_underline']
+
+
+def test_update_style_takes_the_better_spelling_underline_when_neither_stands_out(monkeypatch):
+    monkeypatch.setattr(theme, 'current_theme', dict(theme.current_theme))
+    monkeypatch.setattr(theme, 'INVERSE', theme.INVERSE)
+    label = Gtk.Label()
+    provider = Gtk.CssProvider()
+    provider.load_from_data(b'@define-color theme_base_color #a04040; * { color: #000; }')
+    label.get_style_context().add_provider(provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    theme.update_style(label)
+
+    assert theme.current_theme['spelling_underline'] == theme._inverse_theme['spelling_underline']
+
+
+@pytest.mark.parametrize('c1, c2, ratio', [('#000', '#fff', 21), ('#767676', '#fff', 4.54), ('#fff', '#fff', 1)])
+def test_wcag_contrast_ratio(c1, c2, ratio):
+    # #767676 is the lightest grey with 4.5:1 on white.
+    assert theme.wcag_contrast_ratio(c1, c2) == pytest.approx(ratio, abs=0.01)
+
+
+def test_update_style_keeps_the_palettes_spelling_underline(monkeypatch):
+    monkeypatch.setattr(theme, 'current_theme', dict(theme.current_theme))
+    monkeypatch.setattr(theme, 'INVERSE', theme.INVERSE)
+    label = Gtk.Label()
+    provider = Gtk.CssProvider()
+    provider.load_from_data(b'@define-color theme_base_color #ffffff; * { color: #000; }')
+    label.get_style_context().add_provider(provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    theme.update_style(label)
+
+    assert theme.current_theme['spelling_underline'] == theme._default_theme['spelling_underline']

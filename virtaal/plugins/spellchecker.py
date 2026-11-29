@@ -15,6 +15,7 @@ from virtaal.common.platform import platform
 from virtaal.controllers.baseplugin import BasePlugin, PluginUnsupported
 from virtaal.support.enchant_compat import enchant_tag, find_dictionary, import_enchant
 from virtaal.support.libi18n.locale import rebind_library_domain
+from virtaal.views.theme import current_theme, str_to_rgba
 
 # GtkSpell finds each word's ends from the whole line it's on, so
 # checking text takes time growing with the square of its lines' lengths
@@ -47,6 +48,13 @@ class _NoIsoCodesWarnings:
     def _log(domain, level, message, *data):
         if not _ISO_CODES_WARNING_RE.match(message):
             GLib.log_default_handler(domain, level, message, None)
+
+
+def _color_underline(text_view):
+    """Draw text_view's misspelled words' underline in the theme's colour."""
+    tag = text_view.get_buffer().get_tag_table().lookup('gtkspell-misspelled')
+    if tag is not None:
+        tag.props.underline_rgba = str_to_rgba(current_theme['spelling_underline'])
 
 
 def _gtkspell_text(msgid):
@@ -142,6 +150,9 @@ class Plugin(BasePlugin):
         self._signal_tracker.connect(self.unit_view, 'textview-language-changed', self._on_unit_lang_changed)
         self.lang_controller = main_controller.lang_controller
         self._signal_tracker.connect(self.lang_controller, 'dictionary-installed', self._on_dictionary_installed)
+        # Connected after MainView's handlers, which pick the theme.
+        for signal in ('style-set', 'style-updated'):
+            self._signal_tracker.connect(main_controller.view.main_window, signal, self._on_style_updated)
 
         # For some reason the i18n of gtkspell doesn't work on Windows, so we
         # intervene. We also don't want the Languages submenu, so we remove it.
@@ -284,6 +295,7 @@ class Plugin(BasePlugin):
                 # Setting the language checks the text again.
                 spell.set_language(language)
             text_view.spell_lang = language
+            _color_underline(text_view)
         except Exception as e:
             logging.exception("Could not initialize spell checking: %s", e)
             self.destroy()
@@ -319,6 +331,10 @@ class Plugin(BasePlugin):
             self._on_unit_lang_changed(self.unit_view, text_view, lang_controller.source_lang.code)
         for text_view in self.unit_view.targets:
             self._on_unit_lang_changed(self.unit_view, text_view, lang_controller.target_lang.code)
+
+    def _on_style_updated(self, widget, *args):
+        for text_view in self.unit_view.sources + self.unit_view.targets:
+            _color_underline(text_view)
 
     def _on_apply_tag(self, buffer, tag, start, end, textbox):
         """Don't mark words in placeables (variables, tags) as misspelled."""

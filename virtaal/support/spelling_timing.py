@@ -87,6 +87,7 @@ def _plugin_view(lang):
     controller = type('MainController', (), {})()
     controller.unit_controller = type('UnitController', (), {'view': unit_view})
     controller.lang_controller = lang_controller
+    controller.view = type('MainView', (), {'main_window': Gtk.Window()})
     plugin = Plugin('spellchecker', controller)
     _pump()
     return plugin, view

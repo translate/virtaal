@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import gi
 import pytest
-from gi.repository import GObject
+from gi.repository import GObject, Gtk, Pango
 from test_scaffolding import TestScaffolding
 from translate.storage import factory
 
@@ -19,6 +19,7 @@ from virtaal.common import SignalTracker
 from virtaal.controllers.placeablescontroller import PlaceablesController
 from virtaal.plugins import spellchecker
 from virtaal.plugins.spellchecker import Plugin
+from virtaal.views import theme
 
 try:
     gi.require_version('GtkSpell', '3.0')
@@ -26,6 +27,11 @@ try:
     from gi.repository import GtkSpell
 except (ImportError, ValueError):
     GtkSpell = None
+
+
+def _underline(textbox):
+    tag = textbox.buffer.get_tag_table().lookup('gtkspell-misspelled')
+    return tag.props.underline_rgba.to_string() if tag.props.underline_rgba_set else None
 
 
 def _misspelled(textbox):
@@ -113,12 +119,16 @@ class TestSpellCheckerPlaceables(TestScaffolding):
         assert _misspelled(textbox) == ['hxqere']
 
     def _start(self, monkeypatch, main_controller):
-        idle = []
-        monkeypatch.setattr(spellchecker.GLib, 'idle_add', lambda func, *args, **kwargs: idle.append((func, args)))
+        self.idle = []
+        monkeypatch.setattr(spellchecker.GLib, 'idle_add', lambda func, *args, **kwargs: self.idle.append((func, args)))
         plugin = Plugin('spellchecker', main_controller)
-        for func, args in idle:
-            func(*args)
+        self._run_idle()
         return plugin
+
+    def _run_idle(self):
+        while self.idle:
+            func, args = self.idle.pop(0)
+            func(*args)
 
     def test_starting_checks_each_text_box_in_its_language(self, monkeypatch):
         view = self.unit_controller.load_unit(factory.getobject("devsupport/testfiles/placeables.po").getunits()[6])
@@ -142,7 +152,8 @@ class TestSpellCheckerPlaceables(TestScaffolding):
         view = self.unit_controller.load_unit(factory.getobject("devsupport/testfiles/placeables.po").getunits()[6])
         textbox = view.targets[0]
         unit_view = _UnitView()
-        main_controller = SimpleNamespace(unit_controller=SimpleNamespace(view=unit_view), lang_controller=self.lang_controller)
+        main_controller = SimpleNamespace(unit_controller=SimpleNamespace(view=unit_view), lang_controller=self.lang_controller,
+                                          view=self.main_controller.view)
         self.plugin = self._start(monkeypatch, main_controller)
 
         unit_view.emit('targets-created', [textbox])
@@ -153,3 +164,65 @@ class TestSpellCheckerPlaceables(TestScaffolding):
         self.checker.recheck_all()
 
         assert _misspelled(textbox) == ['renamd']
+
+    def _english_target(self, monkeypatch):
+        view = self.unit_controller.load_unit(factory.getobject("devsupport/testfiles/placeables.po").getunits()[6])
+        monkeypatch.setattr(self.lang_controller, '_source_lang', SimpleNamespace(code='en'))
+        monkeypatch.setattr(self.lang_controller, '_target_lang', SimpleNamespace(code='en'))
+        monkeypatch.setitem(theme.current_theme, 'spelling_underline', '#123456')
+        return view.targets[0]
+
+    def test_misspelled_words_are_underlined_in_the_themes_colour(self, monkeypatch):
+        # #5098
+        textbox = self._english_target(monkeypatch)
+
+        self.plugin = self._start(monkeypatch, self.main_controller)
+        try:
+            assert _underline(textbox) == 'rgb(18,52,86)'
+            assert textbox.buffer.get_tag_table().lookup('gtkspell-misspelled').props.underline == Pango.Underline.ERROR
+        finally:
+            self.plugin.destroy()
+            self.plugin = None
+
+    def test_text_boxes_made_after_starting_are_underlined_in_the_themes_colour(self, monkeypatch):
+        textbox = self._english_target(monkeypatch)
+        unit_view = _UnitView()
+        main_controller = SimpleNamespace(unit_controller=SimpleNamespace(view=unit_view), lang_controller=self.lang_controller,
+                                          view=self.main_controller.view)
+        plugin = self._start(monkeypatch, main_controller)
+        try:
+            unit_view.targets = [textbox]
+            unit_view.emit('targets-created', [textbox])
+            unit_view.emit('textview-language-changed', textbox, 'en')
+            self._run_idle()
+
+            assert _underline(textbox) == 'rgb(18,52,86)'
+        finally:
+            plugin.destroy()
+
+    _THEME_SETTINGS = ('gtk-theme-name', 'gtk-application-prefer-dark-theme')
+
+    @pytest.mark.parametrize('signal', [('style-updated',), ('style-set', None)])
+    @pytest.mark.parametrize('dark', [True, False])
+    def test_the_underline_follows_a_theme_switch(self, monkeypatch, dark, signal):
+        textbox = self._english_target(monkeypatch)
+        main_window = self.main_controller.view.main_window
+        settings = Gtk.Settings.get_default()
+        monkeypatch.setattr(theme, 'INVERSE', theme.INVERSE)
+        self.plugin = self._start(monkeypatch, self.main_controller)
+        original = [settings.get_property(name) for name in self._THEME_SETTINGS]
+        try:
+            for name, value in zip(self._THEME_SETTINGS, ('Adwaita', dark)):
+                settings.set_property(name, value)
+            while Gtk.events_pending():
+                Gtk.main_iteration_do(False)
+            main_window.emit(*signal)
+
+            palette = theme._inverse_theme if dark else theme._default_theme
+            assert _underline(textbox) == theme.str_to_rgba(palette['spelling_underline']).to_string()
+        finally:
+            for name, value in zip(self._THEME_SETTINGS, original):
+                settings.set_property(name, value)
+            main_window.emit('style-updated')
+            self.plugin.destroy()
+            self.plugin = None

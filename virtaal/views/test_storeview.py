@@ -569,3 +569,131 @@ class TestThreeFormStateKeys(_PluralStateKeys):
         assert self.changes == [1, -1, 1]
         assert self.store_controller.cursor.index == 1
         assert self._states()[:2] == [100, 30]
+
+
+def _event_window(widget):
+    """The input-only window a no-window button gets its clicks through."""
+    alloc = widget.get_allocation()
+    for child in widget.get_window().get_children():
+        if child.get_window_type() == Gdk.WindowType.CHILD and \
+                child.get_geometry()[:] == (alloc.x, alloc.y, alloc.width, alloc.height):
+            return child
+    raise AssertionError('No event window for %r' % widget)
+
+
+class TestStateButtons(_PluralStateKeys):
+    """After a click on a state button, Enter, Ctrl+Enter and
+        Ctrl+Shift+Enter work as in the target (#5103)."""
+
+    PO = _plural_po(2, '(n != 1)')
+
+    def _click(self, button):
+        # A real press and release, as the mouse gives them: emitting
+        # "clicked" doesn't move the focus.
+        window = _event_window(button)
+        pointer = Gdk.Display.get_default().get_default_seat().get_pointer()
+        for event_type in (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.BUTTON_RELEASE):
+            event = Gdk.Event.new(event_type)
+            event.button.window = window
+            event.button.button = 1
+            event.button.x = event.button.y = 2.0
+            event.button.time = Gtk.get_current_event_time()
+            event.set_device(pointer)
+            Gtk.main_do_event(event)
+        _settle()
+
+    def _key(self, keyval, state=Gdk.ModifierType(0)):
+        event = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+        event.key.keyval = keyval
+        event.key.state = state
+        event.key.window = self.window.get_window()
+        keymap = Gdk.Keymap.get_for_display(Gdk.Display.get_default())
+        found, keys = keymap.get_entries_for_keyval(keyval)
+        if found:
+            event.key.hardware_keycode = keys[0].keycode
+        event.set_device(Gdk.Display.get_default().get_default_seat().get_keyboard())
+        self.window.emit('key-press-event', event)
+        _settle_editing(self.treeview)
+
+    def _state_name(self):
+        return self.view._widgets['state'].btn_popup.get_label()
+
+    def _click_in_form(self, form, button):
+        self.view.focus_text_view(self.view.targets[form])
+        _settle()
+        name = self._state_name()
+        self._click(button)
+        assert self._state_name() != name
+        assert self.view.targets[form].is_focus()
+
+    def test_enter_after_a_click_moves_to_the_next_unit(self):
+        self._go_to(1)
+        self._click_in_form(0, self.view._widgets['state'].btn_forward)
+        self._key(Gdk.KEY_Return)
+
+        assert self.store_controller.cursor.index == 2
+        assert self._states()[1] == 100
+        assert self.changes == []
+
+    def test_ctrl_enter_after_a_click_moves_on_as_from_the_target(self):
+        self._go_to(4)
+        self._click_in_form(0, self.view._widgets['state'].btn_back)
+        self._key(Gdk.KEY_Return, Gdk.ModifierType.CONTROL_MASK)
+
+        assert self.store_controller.cursor.index == 5
+        assert self.changes == [1]
+        assert self._states()[4] == 100
+
+    def test_ctrl_enter_after_a_forward_click_moves_through_the_forms(self):
+        # The click was this unit's change forward: no second one.
+        self._go_to(0)
+        self._click_in_form(0, self.view._widgets['state'].btn_forward)
+        self._key(Gdk.KEY_Return, Gdk.ModifierType.CONTROL_MASK)
+        self._assert_in_form(0, 1)
+        self._key(Gdk.KEY_Return, Gdk.ModifierType.CONTROL_MASK)
+
+        assert self.store_controller.cursor.index == 1
+        assert self.changes == []
+        assert self._states()[0] == 100
+
+    def test_ctrl_shift_enter_after_a_back_click_moves_through_the_forms(self):
+        self._go_to(3)
+        self._click_in_form(0, self.view._widgets['state'].btn_back)
+        self._key(Gdk.KEY_Return, Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)
+        self._assert_in_form(3, 1)
+        self._key(Gdk.KEY_Return, Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)
+
+        assert self.store_controller.cursor.index == 4
+        assert self.changes == []
+        assert self._states()[3] == 30
+
+    def test_ctrl_enter_after_a_back_click_changes_the_state_forward(self):
+        self._go_to(3)
+        self._click_in_form(0, self.view._widgets['state'].btn_back)
+        self._key(Gdk.KEY_Return, Gdk.ModifierType.CONTROL_MASK)
+
+        self._assert_in_form(3, 1)
+        assert self.changes == [1]
+
+    def test_enter_after_picking_a_state_from_the_list_moves_to_the_next_unit(self):
+        statenav = self.view._widgets['state']
+        self._go_to(1)
+        self.view.focus_text_view(self.view.targets[0])
+        _settle()
+        self._click(statenav.btn_popup)
+        assert statenav.btn_popup.get_active()
+        # Picking a row as a click in the list does.
+        statenav.tvw_items.set_cursor(2)
+        statenav.btn_popup.hide_popup()
+        _settle()
+        assert self._state_name() == 'Translated'
+        assert self.view.targets[0].is_focus()
+        self._key(Gdk.KEY_Return)
+
+        assert self.store_controller.cursor.index == 2
+        assert self._states()[1] == 100
+
+    def test_the_state_buttons_can_still_take_the_focus(self):
+        statenav = self.view._widgets['state']
+        for button in (statenav.btn_back, statenav.btn_popup, statenav.btn_forward):
+            assert button.get_can_focus()

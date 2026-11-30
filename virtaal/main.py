@@ -216,18 +216,32 @@ class Virtaal:
         self.defer(self._load_extras)
 
     def _open_with_welcome(self):
-        from virtaal.controllers.langcontroller import LanguageController
-        from virtaal.controllers.modecontroller import ModeController
-        from virtaal.controllers.placeablescontroller import PlaceablesController
-        from virtaal.controllers.unitcontroller import UnitController
-
+        # Each controller is imported in its own job: on X11 this first
+        # job can run before the window draws, and importing them all
+        # takes about 10 ms.
         defer = self.defer
         main_controller = self.main_controller
 
-        defer(UnitController, main_controller.store_controller)
-        defer(ModeController, main_controller)
-        defer(LanguageController, main_controller)
-        defer(PlaceablesController, main_controller)
+        def unit_controller():
+            from virtaal.controllers.unitcontroller import UnitController
+            UnitController(main_controller.store_controller)
+
+        def mode_controller():
+            from virtaal.controllers.modecontroller import ModeController
+            ModeController(main_controller)
+
+        def language_controller():
+            from virtaal.controllers.langcontroller import LanguageController
+            LanguageController(main_controller)
+
+        def placeables_controller():
+            from virtaal.controllers.placeablescontroller import PlaceablesController
+            PlaceablesController(main_controller)
+
+        defer(unit_controller)
+        defer(mode_controller)
+        defer(language_controller)
+        defer(placeables_controller)
         self.defer(self._load_extras)
 
     def _load_extras(self):

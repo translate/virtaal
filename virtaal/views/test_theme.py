@@ -177,3 +177,52 @@ def test_unit_style_of_a_format_without_states_follows_fuzzy(fuzzy, styled):
 def test_rgba_to_str_keeps_leading_zeros():
     for value in ('#0a0a0a', '#ff0000', '#000000', '#ffffff'):
         assert theme.rgba_to_str(theme.str_to_rgba(value)) == value
+
+
+def _contrast(c1, c2):
+    """WCAG 2's contrast ratio."""
+    def luminance(c):
+        c = theme.str_to_rgba(c)
+        return sum(weight * (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4)
+                   for weight, v in zip((0.2126, 0.7152, 0.0722), (c.red, c.green, c.blue)))
+    l1, l2 = sorted((luminance(c1), luminance(c2)), reverse=True)
+    return (l1 + 0.05) / (l2 + 0.05)
+
+
+def _over(color, background, alpha):
+    c, bg = theme.str_to_rgba(color), theme.str_to_rgba(background)
+    mixed = [alpha * a + (1 - alpha) * b for a, b in zip((c.red, c.green, c.blue), (bg.red, bg.green, bg.blue))]
+    return '#' + ''.join('%02x' % round(v * 255) for v in mixed)
+
+
+# Adwaita's colours: the base (a normal row), the text in rows and editor
+# labels, and the foreground of buttons such as the failing checks'.
+# Its dim-label is the text at 55% opacity.
+_ADWAITA = {
+    'light': {'base': '#ffffff', 'text': '#000000', 'fg': '#2e3436'},
+    'dark': {'base': '#2d2d2d', 'text': '#ffffff', 'fg': '#eeeeec'},
+}
+_PALETTES = [('light', theme._default_theme), ('dark', theme._inverse_theme)]
+
+
+@pytest.mark.parametrize('variant, palette', _PALETTES)
+def test_text_on_a_fuzzy_row_is_readable(variant, palette):
+    # #5101
+    adwaita, background = _ADWAITA[variant], palette['fuzzy_row_bg']
+    texts = {
+        'text': adwaita['text'],
+        'fg': adwaita['fg'],
+        'dim-label': _over(adwaita['text'], background, 0.55),
+        'markup_warning_fg': palette['markup_warning_fg'],
+    }
+    for name, color in texts.items():
+        assert _contrast(color, background) >= 4.5, name
+
+
+@pytest.mark.parametrize('variant, palette', _PALETTES)
+def test_a_fuzzy_row_stands_out_from_a_normal_row(variant, palette):
+    base, background = _ADWAITA[variant]['base'], palette['fuzzy_row_bg']
+
+    # update_style() swaps a colour below this for black or white.
+    assert theme.has_reasonable_contrast(base, background)
+    assert _contrast(palette['context_gap'], background) >= 3

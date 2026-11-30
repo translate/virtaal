@@ -313,6 +313,7 @@ def _uncached_libintl():
 
 
 def test_posix_libintl_looks_the_library_up_once(monkeypatch):
+    monkeypatch.setattr(os, 'confstr', lambda name: (_ for _ in ()).throw(ValueError(name)), raising=False)
     looked_up = []
     monkeypatch.setattr(ctypes.util, 'find_library', lambda name: looked_up.append(name) or 'libintl.so.8')
     monkeypatch.setattr(ctypes, 'CDLL', lambda name: SimpleNamespace(name=name))

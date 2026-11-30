@@ -9,11 +9,12 @@ import os
 import tempfile
 
 import pytest
-from gi.repository import Gdk, GLib
+from gi.repository import Gdk, GLib, Gtk
 from test_scaffolding import TestScaffolding
 from translate.storage import factory, workflow
 
 from virtaal.controllers.placeablescontroller import PlaceablesController
+from virtaal.views import placeablesguiinfo, theme
 from virtaal.views.theme import current_theme
 
 
@@ -380,6 +381,91 @@ class TestUnitController(TestScaffolding):
         self.unit_controller.restore_state(workflow.StateEnum.NEEDS_WORK, False)
 
         assert calls == [current_theme['fuzzy_row_bg']]
+
+    _THEME_SETTINGS = ('gtk-theme-name', 'gtk-application-prefer-dark-theme')
+
+    def _switch_theme(self, dark, signal):
+        settings = Gtk.Settings.get_default()
+        for name, value in zip(self._THEME_SETTINGS, ('Adwaita', dark)):
+            settings.set_property(name, value)
+        self.main_controller.view.main_window.emit(*signal)
+
+    @pytest.mark.parametrize('signal', [('style-updated',), ('style-set', None)])
+    @pytest.mark.parametrize('dark', [True, False])
+    @pytest.mark.parametrize('picked', [False, True])
+    def test_the_editor_background_follows_a_theme_switch(self, monkeypatch, dark, signal, picked):
+        # #5100: a fuzzy unit, or one just set to Needs work, stays open.
+        monkeypatch.setattr(theme, 'INVERSE', theme.INVERSE)
+        settings = Gtk.Settings.get_default()
+        original = [settings.get_property(name) for name in self._THEME_SETTINGS]
+        try:
+            self._switch_theme(not dark, signal)
+            unit = self._translated_unit()
+            if picked:
+                self.unit_controller.set_current_state(workflow.StateEnum.NEEDS_WORK, from_user=True)
+            else:
+                unit.markfuzzy(True)
+                self.unit_controller.load_unit(self.trans_store.getunits()[1])
+                self.unit_controller.load_unit(unit)
+            calls = []
+            monkeypatch.setattr(self.unit_controller.view, '_set_background', calls.append)
+
+            self._switch_theme(dark, signal)
+
+            palette = theme._inverse_theme if dark else theme._default_theme
+            assert calls and calls[-1] == palette['fuzzy_row_bg']
+        finally:
+            for name, value in zip(self._THEME_SETTINGS, original):
+                settings.set_property(name, value)
+            self.main_controller.view.main_window.emit('style-updated')
+
+    @staticmethod
+    def _colours_at(textbox, offset):
+        """The text and background colours at offset, from its top tags."""
+        fg = bg = None
+        for tag in textbox.buffer.get_iter_at_offset(offset).get_tags():
+            if tag.props.foreground_set:
+                fg = tag.props.foreground_rgba.to_string()
+            if tag.props.background_set:
+                bg = tag.props.background_rgba.to_string()
+        return fg, bg
+
+    @pytest.mark.parametrize('dark', [True, False])
+    def test_the_editor_text_follows_a_theme_switch(self, monkeypatch, dark):
+        # #5100: the text boxes kept the old theme's text colours.
+        if not getattr(self.main_controller, 'placeables_controller', None):
+            PlaceablesController(self.main_controller)
+        monkeypatch.setattr(theme, 'INVERSE', theme.INVERSE)
+        settings = Gtk.Settings.get_default()
+        original = [settings.get_property(name) for name in self._THEME_SETTINGS]
+        try:
+            self._switch_theme(not dark, ('style-updated',))
+            units = self.trans_store.getunits()
+            unit = next(u for u in units if u.source.startswith('%prog'))
+            # A real load, in this theme.
+            self.unit_controller.load_unit(next(u for u in units if u is not unit))
+            source = self.unit_controller.load_unit(unit).sources[0]
+            assert source.selected_elem is not None
+            # The editor isn't in a shown window here.
+            monkeypatch.setattr(source, 'is_visible', lambda: True)
+
+            self._switch_theme(dark, ('style-updated',))
+
+            style = source.get_style_context()
+            base = style.lookup_color('theme_base_color')[1].to_string()
+            text = style.get_color(style.get_state()).to_string()
+            selected = source.elem.find(source.selected_elem)
+            plain = next(leaf for leaf in source.elem.flatten()
+                         if type(leaf.gui_info) is placeablesguiinfo.StringElemGUI and leaf is not source.selected_elem)
+            palette = theme._inverse_theme if dark else theme._default_theme
+            assert self._colours_at(source, source.elem.find(plain)) == (text, base)
+            assert self._colours_at(source, selected) == tuple(
+                theme.str_to_rgba(palette[key]).to_string()
+                for key in ('selected_placeable_fg', 'selected_placeable_bg'))
+        finally:
+            for name, value in zip(self._THEME_SETTINGS, original):
+                settings.set_property(name, value)
+            self.main_controller.view.main_window.emit('style-updated')
 
     def test_loading_a_non_fuzzy_unit_clears_the_editor_background(self, monkeypatch):
         units = self.trans_store.getunits()

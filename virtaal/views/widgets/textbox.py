@@ -567,6 +567,15 @@ class TextBox(Gtk.TextView):
         # scroll_to_iter(), this waits for the rebuilt buffer's line heights.
         self.scroll_mark_onscreen(self.buffer.get_insert())
 
+    def restyle(self):
+        """Redraw the text in the theme's current colours: its tags
+            keep the colours they were made with."""
+        gui_info = getattr(self.selected_elem, 'gui_info', None)
+        if gui_info is not None:
+            gui_info.fg = current_theme['selected_placeable_fg']
+            gui_info.bg = current_theme['selected_placeable_bg']
+        self.refresh(update=True)
+
     def refresh(self, preserve_selection=True, update=False):
         """Refresh the text box by setting its text to the current text."""
         if not self.props.visible:

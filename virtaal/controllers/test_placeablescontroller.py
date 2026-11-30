@@ -23,8 +23,8 @@ class _FakeTextbox:
     def is_visible(self):
         return self.props.visible and self._parent_visible
 
-    def refresh(self):
-        self._calls.append(('refresh', self.name))
+    def restyle(self):
+        self._calls.append(('restyle', self.name))
 
 
 def _controller(sources=(), targets=()):
@@ -62,7 +62,7 @@ def test_style_set_updates_the_colours_before_redrawing_the_text(monkeypatch):
 
     _controller(sources=[source], targets=[target])._on_style_set(None)
 
-    assert calls == [('update_style', source), ('refresh', 'source'), ('refresh', 'target')]
+    assert calls == [('update_style', source), ('restyle', 'source'), ('restyle', 'target')]
 
 
 def test_style_set_ignores_hidden_text_boxes(monkeypatch):
@@ -73,7 +73,7 @@ def test_style_set_ignores_hidden_text_boxes(monkeypatch):
 
     _controller(sources=[hidden], targets=[target])._on_style_set(None)
 
-    assert calls == [('update_style', target), ('refresh', 'target')]
+    assert calls == [('update_style', target), ('restyle', 'target')]
 
 
 
@@ -87,4 +87,4 @@ def test_style_set_ignores_text_boxes_in_a_hidden_container(monkeypatch):
 
     _controller(targets=[target, unused_plural])._on_style_set(None)
 
-    assert calls == [('update_style', target), ('refresh', 'target')]
+    assert calls == [('update_style', target), ('restyle', 'target')]

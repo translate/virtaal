@@ -7,7 +7,7 @@
 
 import signal
 import sys
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 
 import pytest
 from gi.repository import GLib
@@ -404,23 +404,38 @@ def test_open_startup_file_shows_the_welcome_screen_and_failure_notice_with_the_
     assert calls[-1] == 'hidden-on-next-open'
 
 
-def test_open_with_welcome_defers_controller_construction_and_load_extras():
+def test_open_with_welcome_builds_each_controller_in_its_own_job(monkeypatch):
+    # Fake modules: each controller is imported only when its job runs.
+    events = []
+
+    def fake_module(module, name):
+        def __getattr__(attr):
+            if attr != name:
+                raise AttributeError(attr)  # The import system's own probes.
+            events.append(('import', name))
+            return lambda arg: events.append(('build', name, arg))
+        fake = ModuleType('virtaal.controllers.' + module)
+        fake.__getattr__ = __getattr__
+        monkeypatch.setitem(sys.modules, fake.__name__, fake)
+
+    names = (('unitcontroller', 'UnitController'), ('modecontroller', 'ModeController'),
+             ('langcontroller', 'LanguageController'), ('placeablescontroller', 'PlaceablesController'))
+    for module, name in names:
+        fake_module(module, name)
     v = Virtaal.__new__(Virtaal)
-    v.main_controller = SimpleNamespace(store_controller='store-controller')
-    deferred = []
-    v.defer = lambda func, *args: deferred.append((func, args))
+    jobs = []
+    v.defer = lambda func, *args: jobs.append((func, args))
+    v.main_controller = SimpleNamespace(store_controller='store controller')
 
     v._open_with_welcome()
+    assert events == []
+    for func, args in jobs[:4]:
+        func(*args)
 
-    from virtaal.controllers.langcontroller import LanguageController
-    from virtaal.controllers.modecontroller import ModeController
-    from virtaal.controllers.placeablescontroller import PlaceablesController
-    from virtaal.controllers.unitcontroller import UnitController
-    assert deferred == [
-        (UnitController, ('store-controller',)), (ModeController, (v.main_controller,)),
-        (LanguageController, (v.main_controller,)), (PlaceablesController, (v.main_controller,)),
-        (v._load_extras, ()),
-    ]
+    args = {'UnitController': 'store controller'}
+    assert events == [event for _module, name in names
+                      for event in (('import', name), ('build', name, args.get(name, v.main_controller)))]
+    assert jobs[4] == (v._load_extras, ())
 
 
 # Virtaal._load_extras() #

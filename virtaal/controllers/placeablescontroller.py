@@ -222,16 +222,16 @@ class PlaceablesController(BaseController):
         # is_visible(), not props.visible: unused plural targets are hidden by
         # their container and still hold the last plural unit's text.
         textboxes = [tb for tb in unitview.sources + unitview.targets if tb.is_visible()]
-        # Before the refresh below, so text is redrawn in the new colours.
+        # Before restyling below, so text is redrawn in the new colours.
         # With no file open there is no text box yet; a bare TextView has
         # the same colours.
         placeablesguiinfo.update_style(textboxes[0] if textboxes else Gtk.TextView())
 
-        # refresh() emits 'changed'; a colour redisplay is not an edit, so
+        # restyle() emits 'changed'; a colour redisplay is not an edit, so
         # suppress it the way load_unit() does.
         unitview.disable_signals(['modified', 'insert-text', 'delete-text'])
         for textbox in textboxes:
-            textbox.refresh()
+            textbox.restyle()
         unitview.enable_signals(['modified', 'insert-text', 'delete-text'])
 
     def _on_quit(self, main_ctrlr):

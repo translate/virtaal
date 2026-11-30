@@ -187,6 +187,8 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
         self.must_advance = False
         self._modified = False
         self._bg_provider = None
+        # The state the editor is styled for; None for the unit's saved one.
+        self._style_state = None
 
         self.connect('key-press-event', self._on_key_press_event)
 
@@ -208,6 +210,10 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
         tbl_editor.set_margin_end(rendering.UNIT_MARGIN)
         self._setup_menus()
         self.unit = None
+        # After MainView's handlers, which switch the theme's colours.
+        main_window = controller.main_controller.view.main_window
+        main_window.connect('style-set', self._on_style_set)
+        main_window.connect('style-updated', self._on_style_set)
 
     def _setup_menus(self):
         maingui = self.controller.main_controller.view.gui
@@ -516,7 +522,8 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
 
         self.unit = unit
         self._last_state_change = None
-        self._set_background(unit_style(unit).get('background'))
+        self._style_state = None
+        self._update_background()
         self.disable_signals(['modified', 'insert-text', 'delete-text'])
         self._update_editor_gui()
         self.enable_signals(['modified', 'insert-text', 'delete-text'])
@@ -988,9 +995,21 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
 
     def update_state_style(self, state_n):
         """Style the unit for its current, not yet saved, workflow state."""
-        self._set_background(state_style(state_n).get('background'))
+        self._style_state = state_n
+        self._update_background()
+
+    def _update_background(self):
+        if self._style_state is None:
+            style = unit_style(self.unit)
+        else:
+            style = state_style(self._style_state)
+        self._set_background(style.get('background'))
 
     # EVENT HANDLERS #
+    def _on_style_set(self, _widget, _prev_style=None):
+        if self.unit is not None:
+            self._update_background()
+
     def _on_state_changed(self, listnav, newstate):
         if self.controller.current_unit._workflow:
             self.controller.set_current_state(newstate, from_user=True)

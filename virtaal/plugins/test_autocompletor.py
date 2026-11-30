@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 from gi.repository import GLib, Gtk
 
+from virtaal.plugins import autocompletor
 from virtaal.plugins.autocompletor import AutoCompletor, Plugin
 from virtaal.views.widgets.textbox import TextBox
 
@@ -91,6 +92,22 @@ def test_add_words_from_units_keeps_vowel_signs_viramas_and_zwnj_inside_words(wo
     ac.add_words_from_units([unit])
 
     assert ac._word_list == [word]
+
+
+def test_the_word_pattern_is_built_on_first_use(monkeypatch):
+    # A start with no file never splits words; building it takes ms.
+    built = []
+    marks = autocompletor._combining_marks
+    monkeypatch.setattr(autocompletor, '_combining_marks', lambda: built.append(True) or marks())
+    autocompletor._wordsep_re.cache_clear()
+    ac = _ac(comp_len=1)
+    assert built == []
+
+    ac.add_words_from_units([SimpleNamespace(target='hello world')])
+    ac.add_words_from_units([SimpleNamespace(target='again there')])
+
+    assert built == [True]
+    assert set(ac._word_list) == {'hello', 'world', 'again', 'there'}
 
 
 def test_add_words_from_units_skips_a_unit_with_no_target():

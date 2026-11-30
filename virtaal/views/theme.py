@@ -69,8 +69,8 @@ _default_theme = {
     'ph_placeable_bg': '#f7f7f7',
     # warning background for things like no search result
     'warning_bg': '#f66',
-    # row colour for fuzzy strings
-    'fuzzy_row_bg': 'grey',
+    # row colour for fuzzy strings, pale enough for dim text to keep 4.5:1
+    'fuzzy_row_bg': '#fce6ac',
     # line where units are hidden between two rows
     'context_gap': '#404040',
     # line between two unit rows, see-through to follow the row background
@@ -94,7 +94,7 @@ _inverse_theme = {
     'markup_warning_fg': '#ffa0a0',
     'ph_placeable_bg': '#101010',
     'warning_bg': '#900',
-    'fuzzy_row_bg': '#474747',
+    'fuzzy_row_bg': '#433c28',
     'context_gap': '#a0a0a0',
     'row_separator': 'rgba(255,255,255,0.12)',
     'selector_textbox': '#cbdffb',

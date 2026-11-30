@@ -7,6 +7,7 @@
 
 """Contains the AutoCompletor class."""
 
+import functools
 import itertools
 import re
 import unicodedata
@@ -35,12 +36,20 @@ def _combining_marks():
     )
 
 
+@functools.cache
+def _wordsep_re():
+    # Built on first use: listing the combining marks takes about 8 ms.
+    return re.compile(r'[^\w%s]+' % _combining_marks())
+
+
 class AutoCompletor:
     """
     Does auto-completion of registered words in registered widgets.
     """
 
-    wordsep_re = re.compile(r'[^\w%s]+' % _combining_marks())
+    @property
+    def wordsep_re(self):
+        return _wordsep_re()
 
     MAX_WORDS = 10000
     DEFAULT_COMPLETION_LENGTH = 4 # The default minimum length of a word that may

@@ -44,6 +44,8 @@ class ChecksUnitView(BaseView):
         self.lbl_btnchecks.set_ellipsize(Pango.EllipsizeMode.END)
         self.btn_checks = PopupWidgetButton(widget, label=None, popup_pos=POS_SE_NE, main_window=main_window, sticky=True)
         self.btn_checks.set_property('relief', Gtk.ReliefStyle.NONE)
+        # As the state buttons: a click leaves the focus in the text box.
+        self.btn_checks.props.focus_on_click = False
         self.btn_checks.set_update_popup_geometry_func(self.update_geometry)
         self.btn_checks.add(self.lbl_btnchecks)
 

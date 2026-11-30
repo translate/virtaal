@@ -114,6 +114,13 @@ def test_the_unseen_button_is_named_and_out_of_the_focus_chain():
     assert view.btn_checks.get_accessible().get_name() == view.lbl_btnchecks.get_text()
 
 
+def test_a_click_on_the_button_leaves_the_focus_in_the_text_box():
+    # Enter after a click still moves on (#5103).
+    view = _make_view()
+
+    assert not view.btn_checks.props.focus_on_click
+
+
 def test_pressing_the_button_before_any_failures_pops_up_nothing():
     view = _make_view()
 

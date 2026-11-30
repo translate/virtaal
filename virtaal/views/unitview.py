@@ -179,8 +179,9 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
         self.controller = controller
         self._focused_target_n = None
         self._focused_unit = None
-        # The direction (1, -1) Ctrl+Enter/Ctrl+Shift+Enter last changed
-        # this unit's state in, until they leave it or another unit loads.
+        # The direction (1, -1) Ctrl+Enter/Ctrl+Shift+Enter or a state
+        # button last changed this unit's state in, until they leave it or
+        # another unit loads.
         self._last_state_change = None
         self.gui = self.load_builder_file(["virtaal", "virtaal.ui"], root='UnitEditor', domain="virtaal")
 
@@ -927,6 +928,15 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
             )
             statenav.btn_back.get_accessible().set_name(_("Previous state"))
             statenav.btn_forward.get_accessible().set_name(_("Next state"))
+            # A click leaves the focus in the text box, so Enter and typing
+            # carry on there.
+            statenav.btn_back.props.focus_on_click = False
+            statenav.btn_forward.props.focus_on_click = False
+            # The state list keeps the focus while open, for the arrow
+            # keys, and hands it back on closing.
+            statenav.btn_popup.connect('hidden', self._on_state_list_hidden)
+            statenav.connect('back-clicked', self._on_state_button_clicked, -1)
+            statenav.connect('forward-clicked', self._on_state_button_clicked, 1)
             statenav.connect('selection-changed', self._on_state_changed)
             self._widgets['vbox_right'].pack_end(statenav, False, True, 0)
             self._widgets['state'] = statenav
@@ -976,9 +986,9 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
             the unit's workflow state, then move to the next plural form,
             or from the last form to the next unit.
 
-            A press changes the state unless the last change on this unit
-            went the same way, until they move on from the last form or
-            another unit is loaded (#5093)."""
+            A press changes the state unless the last change on this unit,
+            by a press or a state button, went the same way, until they
+            move on from the last form or another unit is loaded (#5093)."""
         if self._last_state_change != offset and self.advance_workflow_state(offset):
             self._last_state_change = offset
         target_n = (self._focused_target_n or 0) if self._focused_unit is self.unit else 0
@@ -1014,6 +1024,14 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
         if self.controller.current_unit._workflow:
             self.controller.set_current_state(newstate, from_user=True)
         self.modified()
+
+    def _on_state_button_clicked(self, _listnav, offset):
+        self._last_state_change = offset
+
+    def _on_state_list_hidden(self, button):
+        target_n = self._focused_target_n or 0
+        if button.is_focus() and target_n < len(self.targets):
+            self.targets[target_n].grab_focus()
 
     def _on_key_press_event(self, _widget, event, *_args):
         if event.keyval == Gdk.KEY_Return or event.keyval == Gdk.KEY_KP_Enter:

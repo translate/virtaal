@@ -57,13 +57,25 @@ def library_locale_dir(namespace):
     return None
 
 
+def find_libintl():
+    """The libintl library for ctypes.CDLL(), or None for gettext built
+        into the C library, as glibc's is and GTK uses there. Saves
+        find_library() running ldconfig, gcc and ld each start."""
+    try:
+        if os.confstr("CS_GNU_LIBC_VERSION"):
+            return None
+    except (AttributeError, ValueError, OSError):
+        pass
+    import ctypes.util
+    return ctypes.util.find_library("intl")
+
+
 def _libintl_default_dir(domain):
     """Where libintl looks for domain's catalogs unless told
         otherwise, or None."""
     import ctypes
-    import ctypes.util
     try:
-        name = ctypes.util.find_library("intl")
+        name = find_libintl()
         libintl = ctypes.CDLL(name) if name else ctypes.CDLL(None)
         bindtextdomain = libintl.bindtextdomain
     except (OSError, AttributeError):

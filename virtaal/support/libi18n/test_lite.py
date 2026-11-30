@@ -8,6 +8,8 @@
 import gettext
 import os
 
+import pytest
+
 from virtaal.support.libi18n import lite
 
 UPSTREAM_HEADER = "Content-Type: text/plain; charset=UTF-8\nPlural-Forms: nplurals=2; plural=(n != 1);\n"
@@ -174,6 +176,22 @@ def test_is_unused_catalog_drops_unread_library_and_pycountry_domains():
 
 def test_library_locale_dir_is_none_for_a_missing_library():
     assert lite.library_locale_dir("NoSuchNamespace") is None
+
+
+def test_find_libintl_uses_gettext_built_into_glibc(monkeypatch):
+    import ctypes.util
+    monkeypatch.setattr(os, "confstr", lambda name: "glibc 2.42", raising=False)
+    monkeypatch.setattr(ctypes.util, "find_library", lambda name: pytest.fail("ran find_library()"))
+
+    assert lite.find_libintl() is None
+
+
+def test_find_libintl_looks_the_library_up_without_glibc(monkeypatch):
+    import ctypes.util
+    monkeypatch.setattr(os, "confstr", lambda name: (_ for _ in ()).throw(ValueError(name)), raising=False)
+    monkeypatch.setattr(ctypes.util, "find_library", lambda name: "/opt/homebrew/lib/lib%s.dylib" % name)
+
+    assert lite.find_libintl() == "/opt/homebrew/lib/libintl.dylib"
 
 
 def test_upstream_locale_dir_of_a_gi_library(monkeypatch):

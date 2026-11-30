@@ -516,14 +516,14 @@ def _bind_library_domain(libintl, domain, locale_dir):
 
 @cache
 def _posix_libintl():
-    # find_library() runs ldconfig, gcc and ld on Linux, about 3 ms.
     import ctypes
-    import ctypes.util
+
+    from virtaal.support.libi18n.lite import find_libintl
     libname = None
     if platform.is_mac and platform.is_frozen and platform.bundle_dir:
         libname = _bundled_macos_libintl(platform.bundle_dir)
     if libname is None:
-        libname = ctypes.util.find_library('intl')
+        libname = find_libintl()
     return ctypes.CDLL(libname) if libname else ctypes.CDLL(None)
 
 

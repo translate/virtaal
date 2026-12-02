@@ -31,6 +31,9 @@ KNOWN_BUGS = [
          cases=ALL, strict=False),
     dict(issue=5063, sweep=['random', 'target', 'target-xliff', 'autocorrect'], kind='critical', match='updating_count > 0',
          cases=ALL, strict=False),
+    # A single machine translation suggestion still sizes a scrollbar below zero.
+    dict(issue=4400, sweep=['service-apertium', 'service-google', 'service-moses'], kind='critical',
+         match='gtk_box_gadget_distribute', cases=ALL, strict=False),
     # Malformed files (#4388).
     # Not filed in Virtaal: to report to translate-toolkit after 1.0.0.
     dict(upstream='translate-toolkit: XLIFF entity references', sweep='file-xlf', kind='save-unreadable',

@@ -11,10 +11,11 @@ The sweep (sweep.py) puts every corpus value through every text input in
 a fixed order, and opens and saves malformed files and awkward paths. The
 random part then drives the real controllers
 (navigate, switch mode, edit with corpus text, search, undo, save,
-close/reopen, resize, edit and quit) for --duration-seconds, after native
-crashes and timing problems, such as a live GTK object graph torn down in
-a way that isn't safe against Python's garbage collection. Quitting ends
-the process; the next one goes on with the time left.
+close/reopen, resize, switch between light and dark, edit and quit) for
+--duration-seconds, after native crashes and timing problems, such as a
+live GTK object graph torn down in a way that isn't safe against Python's
+garbage collection. Quitting ends the process; the next one goes on with
+the time left.
 
 Both run as child processes with an isolated, offline config. This
 process matches their failures against known_bugs.py and writes a summary
@@ -371,6 +372,7 @@ class Fuzzer:
             (10, 'close_reopen', self._act_close_reopen),
             (10, 'resize_window', self._act_resize_window),
             (10, 'advance_state', self._act_advance_state),
+            (5, 'switch_theme', self._act_switch_theme),
             # Each quit starts a new process.
             (0.2, 'edit_quit', self._act_edit_quit),
         ]
@@ -456,6 +458,12 @@ class Fuzzer:
             return
         self._load_current_unit()
         self.unit_controller.view.advance_workflow_state(self.rng.choice([1, -1]))
+
+    def _act_switch_theme(self):
+        # What MainView does when the system appearance changes.
+        settings = self.Gtk.Settings.get_default()
+        dark = settings.get_property('gtk-application-prefer-dark-theme')
+        settings.set_property('gtk-application-prefer-dark-theme', not dark)
 
     def _act_edit_quit(self):
         # As closing the window does, from the main loop; the save prompt

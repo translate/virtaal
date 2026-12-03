@@ -107,8 +107,9 @@ def parse_dictionaries_xcu(xml_bytes, dict_format='DICT_SPELL'):
     return result
 
 
-# Where a code's regions have different dictionaries, the region to use
-# (#4675). Virtaal's pt is European Portuguese, so not CLDR's likely
+# Where a code's regions have different dictionaries (#4675), or
+# Pontoon has its terminology only with a region (#5131), the region
+# to use. Virtaal's pt is European Portuguese, so not CLDR's likely
 # region (BR). Tried in order, each also as its bare language;
 # ca@valencia falls back to Catalan, zh_HK to Traditional Chinese.
 DEFAULT_REGIONS = {
@@ -117,9 +118,19 @@ DEFAULT_REGIONS = {
     'de': ['de_DE'],
     'en': ['en_US'],
     'es': ['es_ES'],
+    'fy': ['fy_NL'],
+    'ga': ['ga_IE'],
+    'gu': ['gu_IN'],
+    'hy': ['hy_AM'],
+    'nan': ['nan_TW'],
+    'nb': ['nb_NO'],
+    'ne': ['ne_NP'],
+    'nn': ['nn_NO'],
+    'pa': ['pa_IN'],
     'pt': ['pt_PT'],
     'sr': ['sr_RS'],
     'sr@latin': ['sr_Latn_RS'],
+    'sv': ['sv_SE'],
     'zh_HK': ['zh_TW'],
 }
 

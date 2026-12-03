@@ -19,6 +19,7 @@ from translate.storage.placeables.terminology import TerminologyPlaceable
 from virtaal.common import pan_app
 from virtaal.common.langpath import is_safe_lang_code, path_inside
 from virtaal.common.utils import write_file_atomically
+from virtaal.support.dictionary_source import lookup_codes
 from virtaal.support.httpclient import HTTPClient
 
 from .basetermmodel import BaseTerminologyModel
@@ -351,16 +352,42 @@ def _is_english(langcode):
     return bool(normalized) and normalized.split('-')[0] == 'en'
 
 
+# Pontoon's locales with a region or variant, spelled as its file
+# names are (case matters), and the languages it has only with one.
+_PONTOON_REGIONAL = (
+    'ca-valencia', 'en-CA', 'en-GB', 'en-ZA', 'es-AR', 'es-CL', 'es-ES',
+    'es-MX', 'fy-NL', 'ga-IE', 'gu-IN', 'hi-IN', 'hy-AM', 'nan-tw',
+    'nb-NO', 'ne-NP', 'nn-NO', 'pa-IN', 'pa-PK', 'pap-AW', 'pt-BR',
+    'pt-PT', 'rm-sursilv', 'rm-vallader', 'sv-SE', 'zh-CN', 'zh-HK',
+    'zh-TW',
+)
+_PONTOON_REGIONAL_BY_LOWER = {code.lower(): code for code in _PONTOON_REGIONAL}
+_PONTOON_REGION_ONLY = frozenset(
+    ('en', 'fy', 'ga', 'gu', 'hy', 'nan', 'nb', 'ne', 'nn', 'pa', 'sv', 'zh'))
+
+
 def _pontoon_locale_code(langcode):
-    """Convert a Virtaal-style language code (e.g. "en_GB") to the exact
-        form Pontoon's own static file naming expects. Two things
-        normalize_code() alone doesn't get right for this specific server:
-        it lowercases the whole code (Pontoon's server is case-sensitive
-        and serves "en-GB.tbx", not "en-gb.tbx" - the lowercase form
-        404s), and Virtaal's own codes use an underscore
-        separator where Pontoon's file names use a hyphen. Language
-        subtag lowercase, region subtag uppercase - the standard BCP 47
-        casing convention, not something Pontoon invented."""
+    """The Pontoon locale for a Virtaal language code: the code itself
+        if Pontoon has it, else the first of lookup_codes() it has
+        (sv: sv-SE), else the bare language (bn_IN: bn)."""
+    code = langcode.replace('-', '_')
+    lang = code.split('@')[0].split('_')[0].lower()
+    candidates = [code] + lookup_codes(code)
+    if '@' not in code:
+        candidates += lookup_codes(lang)
+    for candidate in candidates:
+        pontoon = _bcp47_code(candidate)
+        if pontoon.lower() in _PONTOON_REGIONAL_BY_LOWER:
+            return _PONTOON_REGIONAL_BY_LOWER[pontoon.lower()]
+        if pontoon == lang and lang not in _PONTOON_REGION_ONLY:
+            return pontoon
+    return _bcp47_code(code)
+
+
+def _bcp47_code(langcode):
+    """A Virtaal-style language code (e.g. "en_GB") with a hyphen and
+        the region uppercase ("en-GB"): Pontoon's file names are
+        case-sensitive."""
     normalized = normalize_code(langcode)
     parts = normalized.split('-')
     if len(parts) > 1:

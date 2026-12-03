@@ -8,12 +8,12 @@
 import logging
 import os
 
-from translate.search.match import terminologymatcher
 from translate.storage import factory
 from translate.storage.placeables.terminology import TerminologyPlaceable
 
 from virtaal.common import pan_app
 from virtaal.plugins.terminology.models.basetermmodel import BaseTerminologyModel
+from virtaal.support.match_compat import terminologymatcher
 
 from .localfileview import LocalFileView
 

@@ -11,7 +11,6 @@ import time
 from urllib.parse import quote
 
 from translate.lang.data import normalize_code
-from translate.search.match import terminologymatcher
 from translate.storage import factory
 from translate.storage.base import TranslationStore
 from translate.storage.placeables.terminology import TerminologyPlaceable
@@ -21,6 +20,7 @@ from virtaal.common.langpath import is_safe_lang_code, path_inside
 from virtaal.common.utils import write_file_atomically
 from virtaal.support.dictionary_source import lookup_codes
 from virtaal.support.httpclient import HTTPClient
+from virtaal.support.match_compat import terminologymatcher
 
 from .basetermmodel import BaseTerminologyModel
 

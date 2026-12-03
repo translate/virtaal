@@ -292,6 +292,7 @@ SR_XCU = b"""<?xml version="1.0" encoding="UTF-8"?>
     ('zh-HK', ['zh_HK', 'zh_TW']),
     ('sr@latin', ['sr@latin', 'sr_Latn_RS']),
     ('af', ['af']),
+    ('sv', ['sv_SE', 'sv']),
 ])
 def test_lookup_codes(code, codes):
     assert lookup_codes(code) == codes

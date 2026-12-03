@@ -106,6 +106,62 @@ def test_pontoon_locale_code_does_not_lowercase_the_whole_code():
     assert _pontoon_locale_code('pt_br') == 'pt-BR'
 
 
+@pytest.mark.parametrize('code, pontoon', [
+    # Pontoon has these only with a region (#5131).
+    ('sv', 'sv-SE'),
+    ('nb', 'nb-NO'),
+    ('nn', 'nn-NO'),
+    ('fy', 'fy-NL'),
+    ('ga', 'ga-IE'),
+    ('gu', 'gu-IN'),
+    ('hy', 'hy-AM'),
+    ('ne', 'ne-NP'),
+    ('pa', 'pa-IN'),
+    ('nan', 'nan-tw'),
+    ('nan_TW', 'nan-tw'),
+    ('sv_FI', 'sv-SE'),
+    # Pontoon has only the bare language.
+    ('bn_IN', 'bn'),
+    ('af_ZA', 'af'),
+    # Pontoon writes the variant in lowercase.
+    ('ca@valencia', 'ca-valencia'),
+    # Unchanged: Pontoon has these as they are.
+    ('en_GB', 'en-GB'),
+    ('pt_BR', 'pt-BR'),
+    ('pt', 'pt'),
+    ('es', 'es'),
+    ('de', 'de'),
+    ('af', 'af'),
+    ('zh_TW', 'zh-TW'),
+    ('zh_HK', 'zh-HK'),
+    ('pa_PK', 'pa-PK'),
+    # No default region: Simplified or Traditional.
+    ('zh', 'zh'),
+])
+def test_pontoon_locale_code_finds_the_locale_pontoon_has(code, pontoon):
+    assert _pontoon_locale_code(code) == pontoon
+
+
+def test_pontoon_locale_code_does_not_fall_back_across_scripts():
+    # Pontoon's sr is Cyrillic and it has no Latin Serbian.
+    assert _pontoon_locale_code('sr@latin') != 'sr'
+
+
+def test_a_regional_pontoon_locale_keeps_the_cache_file_name(tmp_path):
+    fetched = []
+    model = _model(
+        tmp_path,
+        source_lang='en',
+        target_lang='sv',
+        client=SimpleNamespace(get=lambda url, *args, **kwargs: fetched.append(url)),
+    )
+
+    model._check_for_update('en', 'sv')
+
+    assert fetched == ['https://pontoon.mozilla.org/terminology/sv-SE.tbx']
+    assert model.curr_term_filename == 'en__sv.tbx'
+
+
 # _parse_tbx_basic(): Pontoon's TBX-Basic export, parsed directly since
 # translate-toolkit's own tbx.py targets the older MARTIF-rooted TBX.
 

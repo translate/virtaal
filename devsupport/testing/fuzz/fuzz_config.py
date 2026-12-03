@@ -225,6 +225,7 @@ def child(case_path, results_path):
         case = json.load(f)
     import gi
     gi.require_version('Gtk', '3.0')
+    gi.require_version('Gdk', '3.0')
     from gi.repository import GLib
     from record import Recorder
     sys.path.insert(1, os.path.abspath(os.path.join(HERE, '..', '..', '..')))

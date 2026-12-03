@@ -761,6 +761,7 @@ def main():
     global GLib, Gtk
     import gi
     gi.require_version('Gtk', '3.0')
+    gi.require_version('Gdk', '3.0')
     from gi.repository import GLib, Gtk
     from record import SLOW_SECONDS, Recorder
 

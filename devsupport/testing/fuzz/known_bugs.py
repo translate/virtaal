@@ -32,13 +32,6 @@ KNOWN_BUGS = [
          cases=ALL, strict=False),
     dict(issue=5063, sweep=['random', 'target', 'target-xliff', 'autocorrect'], kind='critical', match='updating_count > 0',
          cases=ALL, strict=False),
-    # Remove once #5122 is fixed.
-    dict(issue=5122, sweep='random', kind='exception', match='RecursionError', cases=['edit_quit'],
-         platforms=['wayland'], strict=False),
-    dict(issue=5122, sweep='random', kind='timeout', match='_content_width', cases=['edit_quit'],
-         platforms=['wayland'], strict=False),
-    dict(issue=5122, sweep='random', kind='timeout', match='compute_optimal_height', cases=['edit_quit'],
-         platforms=['wayland'], strict=False),
     dict(issue=5126, sweep='random', kind='critical', match='pango_layout_get_cursor_pos', cases=['undo'],
          platforms=['wayland'], strict=False),
     # A single machine translation suggestion still sizes a scrollbar below zero.

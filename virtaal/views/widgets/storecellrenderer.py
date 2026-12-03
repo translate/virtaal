@@ -122,7 +122,9 @@ def gtk_label_compute_optimal_height(widget, width):
 def _content_width(window):
     """The window's width without the shadow it draws around itself on
         Wayland, which its allocation includes."""
-    if is_wayland() and isinstance(window, Gtk.Window):
+    # Not while hidden: get_size() then asks for the window's preferred
+    # size, which measures the rows again, which calls this (#5122).
+    if is_wayland() and isinstance(window, Gtk.Window) and window.get_mapped():
         return window.get_size()[0]
     return window.get_allocation().width
 

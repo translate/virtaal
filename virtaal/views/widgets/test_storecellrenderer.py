@@ -1315,10 +1315,63 @@ class _Window(Gtk.Window):
         return (796, 544)
 
 
+class _ShownWindow(_Window):
+    def get_mapped(self):
+        return True
+
+
 def test_content_width_leaves_out_the_wayland_shadow(monkeypatch):
     monkeypatch.setattr(storecellrenderer, 'is_wayland', lambda: True)
 
-    assert storecellrenderer._content_width(_Window()) == 796
+    assert storecellrenderer._content_width(_ShownWindow()) == 796
+
+
+def test_content_width_of_a_hidden_window_is_its_allocation_on_wayland(monkeypatch):
+    monkeypatch.setattr(storecellrenderer, 'is_wayland', lambda: True)
+
+    assert storecellrenderer._content_width(_Window()) == 848
+
+
+def test_measuring_rows_in_a_hidden_window_does_not_measure_them_again(monkeypatch):
+    # A hidden window's get_size() asks for its preferred size, which
+    # measures the rows: on Wayland, closing Virtaal recursed until
+    # RecursionError (#5122).
+    monkeypatch.setattr(storecellrenderer, 'is_wayland', lambda: True)
+    depth = {'now': 0, 'max': 0}
+    content_width = storecellrenderer._content_width
+
+    def counting_content_width(window):
+        depth['now'] += 1
+        depth['max'] = max(depth['max'], depth['now'])
+        try:
+            if depth['now'] > 3:
+                raise RuntimeError('row measured again while measuring it')
+            return content_width(window)
+        finally:
+            depth['now'] -= 1
+    monkeypatch.setattr(storecellrenderer, '_content_width', counting_content_width)
+
+    renderer = _renderer_with_view()
+    renderer.editable = False
+    model = Gtk.ListStore(str)
+    for _row in range(3):
+        model.append(['row'])
+    treeview = Gtk.TreeView(model=model)
+    treeview.append_column(Gtk.TreeViewColumn('', renderer))
+    window = Gtk.Window()
+    window.add(treeview)
+    window.show_all()
+    while Gtk.events_pending():
+        Gtk.main_iteration()
+    window.hide()
+    treeview.get_columns()[0].queue_resize()
+
+    try:
+        window.get_size()
+    finally:
+        window.destroy()
+
+    assert depth['max'] == 1
 
 
 def test_content_width_is_the_allocation_elsewhere(monkeypatch):

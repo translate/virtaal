@@ -5,10 +5,14 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import importlib
+
+import pytest
 from translate.search import match
 from translate.storage import po
 
-from virtaal.support.match_compat import matcher
+from virtaal.support import match_compat
+from virtaal.support.match_compat import matcher, terminologymatcher
 
 
 def _matched_quality(source, candidate_source):
@@ -69,3 +73,47 @@ def test_matches_orders_by_the_true_score_even_when_rounded_scores_tie():
     results = matcher(store, max_candidates=5, min_similarity=50, comparer=comparer).matches('abcdefghij')
 
     assert [unit.source for unit in results] == ['source_bbb', 'source_aaa']
+
+
+# translate/translate#3017: terminologymatcher appends the altered forms of
+# hyphenated or spaced terms unsorted, so its length binary search skipped
+# short terms once a file had any.
+
+_TERMS = ['tab', 'bookmark', 'crash', 'add-on', 'pop-up', 'e-mail address',
+          'wi-fi network', 'private window']
+
+
+def _terminologymatcher():
+    store = po.pofile()
+    for source in _TERMS:
+        unit = po.pounit(source)
+        unit.target = 'target'
+        store.addunit(unit)
+    return terminologymatcher(store)
+
+
+@pytest.mark.parametrize('text, term', [
+    ('New tab', 'tab'),
+    ('Open a bookmark', 'bookmark'),
+    ('It may crash', 'crash'),
+    ('Install an add-on', 'add-on'),
+    ('Open a private window', 'private window'),
+])
+def test_terminologymatcher_finds_a_term_in_the_text(text, term):
+    assert term in [unit.source for unit in _terminologymatcher().matches(text)]
+
+
+def test_terminologymatcher_keeps_altered_forms_after_their_originals():
+    sources = [unit.source for unit in _terminologymatcher().candidates.units]
+
+    assert [len(s) for s in sources] == sorted((len(s) for s in sources), reverse=True)
+    assert sources.index('add-on') < sources.index('add on')
+
+
+@pytest.mark.parametrize('module', [
+    'virtaal.plugins.terminology.models.autoterm',
+    'virtaal.plugins.terminology.models.localfile',
+    'virtaal.plugins.terminology.models.pontoon',
+])
+def test_terminology_models_use_the_sorted_terminologymatcher(module):
+    assert importlib.import_module(module).terminologymatcher is match_compat.terminologymatcher

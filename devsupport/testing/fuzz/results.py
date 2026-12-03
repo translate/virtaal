@@ -16,18 +16,22 @@ case its sweep doesn't have, and on an entry whose issue is closed.
 
 import html
 import json
+import os
 import sys
 import urllib.request
 
 ALL = '*'
-PLATFORMS = ('linux', 'macos', 'windows')
+PLATFORMS = ('linux', 'wayland', 'macos', 'windows')
 
 
 def current_platform():
+    """'linux' is X11; 'wayland' when GTK is made to use Wayland."""
     if sys.platform.startswith('win'):
         return 'windows'
     if sys.platform == 'darwin':
         return 'macos'
+    if os.environ.get('GDK_BACKEND') == 'wayland':
+        return 'wayland'
     return 'linux'
 
 

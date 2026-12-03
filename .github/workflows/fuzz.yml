@@ -98,6 +98,69 @@ jobs:
           path: fuzz-results/
           if-no-files-found: ignore
 
+  fuzz-wayland:
+    # The random part only, as a Wayland client of Weston.
+    runs-on: ubuntu-24.04
+    # Backstop only, as in fuzz-linux.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+
+      - name: Install system dependencies
+        uses: $/.github/actions/apt-install
+        with:
+          packages: >-
+            gdb
+            gir1.2-gtk-3.0
+            gir1.2-gtkspell3-3.0
+            gobject-introspection
+            hunspell-en-us
+            iso-codes
+            libcairo2-dev
+            libenchant-2-dev
+            libgirepository-2.0-dev
+            libglib2.0-dev
+            libgnutls28-dev
+            librsvg2-common
+            pkg-config
+            python3-dev
+            weston
+            xvfb
+
+      - name: Install Python dependencies
+        run: |
+          pip install --upgrade pip
+          pip install pygobject
+
+      - name: Install virtaal
+        run: pip install .[spellcheck] pytest
+
+      - name: Fuzz
+        run: |
+          xvfb-run -a --server-args="-screen 0 1024x768x24" \
+            devsupport/testing/fuzz/run_weston.sh \
+            devsupport/testing/fuzz/run_fuzz.sh --no-sweep \
+            --duration-seconds "$DURATION_SECONDS" \
+            --results fuzz-results
+        env:
+          PYTHONFAULTHANDLER: "1"
+          DURATION_SECONDS: ${{ inputs.duration_seconds || 600 }}
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Upload fuzz results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-results-wayland
+          path: fuzz-results/
+          if-no-files-found: ignore
+
   fuzz-macos:
     runs-on: macos-latest
     # See fuzz-linux's own comment on this - same backstop reasoning.

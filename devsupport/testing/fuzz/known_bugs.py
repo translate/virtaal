@@ -11,7 +11,8 @@ entry matches (a new bug), on an entry whose failure didn't happen
 
 Each entry: issue, sweep (one or a list), cases (corpus case names, or
 ALL: at least one case of each sweep), kind, and match (text the
-signature or detail must contain). platforms defaults to all three.
+signature or detail must contain). platforms defaults to all of
+results.PLATFORMS.
 strict=False: allowed but not required, for timings close to the limit
 and for what only the random part hits.
 """
@@ -31,6 +32,13 @@ KNOWN_BUGS = [
          cases=ALL, strict=False),
     dict(issue=5063, sweep=['random', 'target', 'target-xliff', 'autocorrect'], kind='critical', match='updating_count > 0',
          cases=ALL, strict=False),
+    # Remove once #5122 is fixed.
+    dict(issue=5122, sweep='random', kind='exception', match='RecursionError', cases=['edit_quit'],
+         platforms=['wayland'], strict=False),
+    dict(issue=5122, sweep='random', kind='timeout', match='_content_width', cases=['edit_quit'],
+         platforms=['wayland'], strict=False),
+    dict(issue=5122, sweep='random', kind='timeout', match='compute_optimal_height', cases=['edit_quit'],
+         platforms=['wayland'], strict=False),
     # A single machine translation suggestion still sizes a scrollbar below zero.
     dict(issue=4400, sweep=['service-apertium', 'service-google', 'service-moses'], kind='critical',
          match='gtk_box_gadget_distribute', cases=ALL, strict=False),

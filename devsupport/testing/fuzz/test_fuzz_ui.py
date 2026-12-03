@@ -116,3 +116,48 @@ def test_virtaal_paths_exclude_other_packages_in_a_checkout_virtualenv():
         '/Users/runner/work/virtaal/virtaal/.venv/lib/python3.14/site-packages/translate/storage/lisa.py')
     assert not record.is_virtaal_path('/src/devsupport/testing/fuzz/sweep.py')
     assert not record.is_virtaal_path('/usr/lib/python3/dist-packages/translate/storage/lisa.py')
+
+
+def _random_runs(monkeypatch, tmp_path, outcomes, duration_seconds=None):
+    runs = []
+    clock = [0]
+
+    def run_child(args, env, outdir, name, debugger, limit):
+        case, finished = outcomes[len(runs)]
+        runs.append(args)
+        clock[0] += 100
+        cases = [{'sweep': 'random', 'case': record.OUTSIDE_CASE, 'problems': [], 'elapsed': 0}]
+        if case:
+            cases.insert(0, {'sweep': 'random', 'case': case, 'problems': [], 'elapsed': 0.1 if finished else None})
+        return cases, finished, ''
+    monkeypatch.setattr(fuzz_ui, 'run_child', run_child)
+    monkeypatch.setattr(fuzz_ui.time, 'monotonic', lambda: clock[0])
+    args = types.SimpleNamespace(seed=7, log='actions.log', duration_seconds=duration_seconds, iterations=10)
+    found = fuzz_ui.run_random(args, {}, str(tmp_path), None)
+    return runs, found
+
+
+def _option(args, name):
+    return args[args.index(name) + 1]
+
+
+def test_random_part_goes_on_in_a_new_process_after_a_quit(monkeypatch, tmp_path):
+    runs, _ = _random_runs(monkeypatch, tmp_path, [('edit_quit', True), ('edit_quit', True), ('navigate', True)])
+    assert [_option(args, '--seed') for args in runs] == ['7', '8', '9']
+    assert [_option(args, '--iterations') for args in runs] == ['10', '9', '8']
+
+
+def test_random_part_goes_on_with_the_time_left(monkeypatch, tmp_path):
+    runs, _ = _random_runs(monkeypatch, tmp_path, [('edit_quit', True)] * 3, duration_seconds=250)
+    assert [_option(args, '--duration-seconds') for args in runs] == ['250', '150', '50']
+
+
+def test_random_part_goes_on_after_a_crash(monkeypatch, tmp_path):
+    runs, found = _random_runs(monkeypatch, tmp_path, [('navigate', False), ('navigate', True)])
+    assert len(runs) == 2
+    assert [(c['case'], [p['kind'] for p in c['problems']]) for c in found] == [('navigate', ['crash'])]
+
+
+def test_random_part_stops_after_a_crash_before_the_first_action(monkeypatch, tmp_path):
+    runs, _ = _random_runs(monkeypatch, tmp_path, [(None, False)])
+    assert len(runs) == 1

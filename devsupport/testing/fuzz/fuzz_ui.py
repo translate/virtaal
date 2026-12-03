@@ -11,9 +11,10 @@ The sweep (sweep.py) puts every corpus value through every text input in
 a fixed order, and opens and saves malformed files and awkward paths. The
 random part then drives the real controllers
 (navigate, switch mode, edit with corpus text, search, undo, save,
-close/reopen, resize) for --duration-seconds, after native crashes and
-timing problems, such as a live GTK object graph torn down in a way that
-isn't safe against Python's garbage collection.
+close/reopen, resize, edit and quit) for --duration-seconds, after native
+crashes and timing problems, such as a live GTK object graph torn down in
+a way that isn't safe against Python's garbage collection. Quitting ends
+the process; the next one goes on with the time left.
 
 Both run as child processes with an isolated, offline config. This
 process matches their failures against known_bugs.py and writes a summary
@@ -33,6 +34,7 @@ stops the process and the stack is in the results directory.
 
 import argparse
 import faulthandler
+import itertools
 import json
 import os
 import random
@@ -262,24 +264,42 @@ def run_section(section, env, outdir, debugger, platform):
 
 
 def run_random(args, env, outdir, debugger):
-    child_args = [os.path.abspath(__file__), '--random-child', '--seed', str(args.seed),
-                  '--log', args.log, '--case-timeout', str(CASE_TIMEOUT)]
-    if args.duration_seconds:
-        child_args += ['--duration-seconds', str(args.duration_seconds)]
-        limit = args.duration_seconds * 2 + 300
-    else:
-        child_args += ['--iterations', str(args.iterations)]
-        limit = 3600
-    cases, finished, stderr = run_child(child_args, env, outdir, 'random', debugger, limit)
-    if not finished:
-        unfinished = [c for c in cases if c['elapsed'] is None]
-        if unfinished:
-            unfinished[-1]['problems'].append(died_in(cases, stderr))
+    """Random processes until the time or the actions are used up: one
+    that quits Virtaal or dies ends early, and the next one goes on."""
+    start = time.monotonic()
+    collected = []
+    processes = 0
+    for process in itertools.count():
+        child_args = [os.path.abspath(__file__), '--random-child', '--seed', str((args.seed + process) % 2**32),
+                      '--log', args.log, '--case-timeout', str(CASE_TIMEOUT)]
+        if args.duration_seconds:
+            left = args.duration_seconds - int(time.monotonic() - start)
+            if left <= 0:
+                break
+            child_args += ['--duration-seconds', str(left)]
+            limit = left * 2 + 300
         else:
-            cases.append({'sweep': 'random', 'case': OUTSIDE_CASE, 'elapsed': 0,
-                          'problems': [died_in(cases, stderr)]})
-    print('random part: %d actions' % len(cases))
-    return [c for c in cases if c['problems']]
+            left = args.iterations - sum(c['case'] != OUTSIDE_CASE for c in collected)
+            if left <= 0:
+                break
+            child_args += ['--iterations', str(left)]
+            limit = 3600
+        cases, finished, stderr = run_child(child_args, env, outdir, 'random-%d' % process, debugger, limit)
+        processes += 1
+        collected += cases
+        if not finished:
+            unfinished = [c for c in cases if c['elapsed'] is None]
+            if unfinished:
+                unfinished[-1]['problems'].append(died_in(cases, stderr))
+            else:
+                collected.append({'sweep': 'random', 'case': OUTSIDE_CASE, 'elapsed': 0,
+                                  'problems': [died_in(cases, stderr)]})
+            if not any(c['case'] != OUTSIDE_CASE for c in cases):
+                break  # before its first action: the next one would too
+        elif not any(c['case'] == 'edit_quit' for c in cases):
+            break
+    print('random part: %d actions in %d processes' % (len(collected), processes))
+    return [c for c in collected if c['problems']]
 
 
 # THE RANDOM PART (in the child) #
@@ -287,7 +307,7 @@ def run_random(args, env, outdir, debugger):
 class Fuzzer:
     def __init__(self, seed, log_path, recorder):
         from corpus import CORPUS
-        from gi.repository import Gtk
+        from gi.repository import Gdk, GLib, Gtk
 
         from virtaal.common import pan_app
         from virtaal.controllers.checkscontroller import ChecksController
@@ -299,6 +319,7 @@ class Fuzzer:
         from virtaal.controllers.undocontroller import UndoController
         from virtaal.controllers.unitcontroller import UnitController
 
+        self.GLib = GLib
         self.Gtk = Gtk
         self.corpus = CORPUS
         self.rng = random.Random(seed)
@@ -310,6 +331,7 @@ class Fuzzer:
         self._log_file = open(log_path, 'a', buffering=1, encoding='utf-8', errors='backslashreplace')
         self._tempdir = tempfile.mkdtemp(prefix='virtaal-fuzz-')
         self.iteration = 0
+        self.quit = False
 
         # Avoids StoreModel._update_header()'s modal save-time prompt.
         pan_app.settings.translator['name'] = 'Fuzzer'
@@ -332,6 +354,8 @@ class Fuzzer:
         # which can't reproduce native teardown races. MainView.show()
         # would also run Gtk.main(); step() pumps the loop itself.
         self.main_controller.view.main_window.show()
+        display = Gdk.Display.get_default()
+        self.log('seed %d, display %s' % (seed, display.__gtype__.name))
         self.store_controller.open_file(self.rng.choice(self.testfiles))
         self._load_current_unit()
 
@@ -347,6 +371,8 @@ class Fuzzer:
             (10, 'close_reopen', self._act_close_reopen),
             (10, 'resize_window', self._act_resize_window),
             (10, 'advance_state', self._act_advance_state),
+            # Each quit starts a new process.
+            (0.2, 'edit_quit', self._act_edit_quit),
         ]
 
     def log(self, message):
@@ -431,6 +457,14 @@ class Fuzzer:
         self._load_current_unit()
         self.unit_controller.view.advance_workflow_state(self.rng.choice([1, -1]))
 
+    def _act_edit_quit(self):
+        # As closing the window does, from the main loop; the save prompt
+        # answers "discard".
+        self._act_edit_target()
+        self.GLib.idle_add(lambda: self.main_controller.quit() and False)
+        self.Gtk.main()
+        self.quit = True
+
     # RUN LOOP #
 
     def step(self):
@@ -466,6 +500,8 @@ class Fuzzer:
                 break
             self.step()
             count += 1
+            if self.quit:
+                break
         self.log('completed %d iterations' % count)
 
 

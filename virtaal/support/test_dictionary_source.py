@@ -15,10 +15,14 @@ real repo-shape change would actually be caught.
 """
 
 import os
+import subprocess
+import sys
+import textwrap
 from urllib.error import HTTPError, URLError
 
 import pytest
 
+from virtaal.common import platform as platform_module
 from virtaal.support import dictionary_source
 from virtaal.support.dictionary_source import (
     candidate_folders,
@@ -441,13 +445,31 @@ def test_download_dictionary_cleans_up_partial_write_on_failure(monkeypatch, tmp
 
 def test_dictionary_write_dir_is_enchants_hunspell_dir(monkeypatch):
     enchant = pytest.importorskip('enchant')
-    monkeypatch.setattr(dictionary_source.platform, 'bundles_spelling', False)
+    monkeypatch.setattr(platform_module.platform, 'bundles_spelling', False)
     assert dictionary_source.dictionary_write_dir() == os.path.join(enchant.get_user_config_dir(), 'hunspell')
 
 
 def test_dictionary_write_dir_in_the_macos_build(monkeypatch, tmp_path):
-    monkeypatch.setattr(dictionary_source.platform, 'bundles_spelling', True)
-    monkeypatch.setattr(dictionary_source.platform, 'is_mac', True)
+    monkeypatch.setattr(platform_module.platform, 'bundles_spelling', True)
+    monkeypatch.setattr(platform_module.platform, 'is_mac', True)
     monkeypatch.setenv('HOME', str(tmp_path))
     monkeypatch.setenv('USERPROFILE', str(tmp_path))
     assert dictionary_source.dictionary_write_dir() == str(tmp_path / 'Library' / 'Spelling')
+
+
+def test_imports_without_translate_toolkit_or_gtk():
+    # The asset manifest generator installs only lxml and PyYAML.
+    code = textwrap.dedent("""
+        import sys
+
+        class Block:
+            def find_spec(self, name, path=None, target=None):
+                if name.split('.')[0] in ('translate', 'gi'):
+                    raise ModuleNotFoundError(name)
+
+        sys.meta_path.insert(0, Block())
+        import virtaal.support.dictionary_source
+    """)
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    result = subprocess.run([sys.executable, '-c', code], cwd=root, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr

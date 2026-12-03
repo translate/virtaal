@@ -5,6 +5,8 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import types
+
 import results
 
 
@@ -131,3 +133,11 @@ def test_known_bug_list_is_well_formed():
         elif not any(sweep in ('paths', 'saving', 'random', 'data') or sweep.startswith(('config-', 'service-', 'ui-'))
                      for sweep in entry['sweeps']):
             assert set(entry['cases']) <= corpus_names, entry
+
+
+def test_wayland_is_a_platform_of_its_own(monkeypatch):
+    monkeypatch.setattr(results, 'sys', types.SimpleNamespace(platform='linux'))
+    monkeypatch.setenv('GDK_BACKEND', 'wayland')
+    assert results.current_platform() == 'wayland'
+    monkeypatch.delenv('GDK_BACKEND')
+    assert results.current_platform() == 'linux'

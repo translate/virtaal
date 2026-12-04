@@ -97,7 +97,7 @@ def _file(sweep, name, sources, targets=None, language='af'):
 
 def _press(widget, keyval, mods=0):
     # gtk_test_widget_send_key() crashes on a widget with no window.
-    if widget.get_window() is None:
+    if not widget.get_realized():
         return
     from gi.repository import Gtk
     Gtk.test_widget_send_key(widget, keyval, mods)

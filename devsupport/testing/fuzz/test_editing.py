@@ -22,6 +22,7 @@ def test_press_skips_a_widget_with_no_window():
 def test_press_works_on_a_text_view():
     # Gtk.TextView.get_window() takes a window type, unlike Gtk.Widget's.
     import gi
+    gi.require_version('Gdk', '3.0')
     gi.require_version('Gtk', '3.0')
     from gi.repository import Gdk, Gtk
     if Gdk.Display.get_default() is None:

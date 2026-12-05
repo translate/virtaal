@@ -154,16 +154,11 @@ class StoreController(BaseController):
             # Unit is already selected; no need to do more work
             return
 
-        i = 0
-        try:
-            # list.index() here is O(n) (and unit.__eq__ isn't cheap), but
-            # select_unit() is only reached from search-result jumps and
-            # undo/redo, not per-navigation, so it's a deliberate tradeoff
-            # rather than a hot-path problem worth an index-based API.
-            i = self.store.get_units().index(unit)
-        except Exception as exc:
+        i = self.store.index_of(unit)
+        if i is None:
             import logging
-            logging.debug('Unit not found:\n%s' % (exc))
+            logging.debug('Unit not found: %r' % (unit,))
+            i = 0
 
         if force:
             self.cursor.force_index(i)
@@ -460,7 +455,7 @@ class StoreController(BaseController):
             C{modified}, recheck it."""
         if self.store is None or not self.store.stats:
             return
-        index = self._unit_index(unit)
+        index = self.store.index_of(unit)
         if index is None:
             return
         if self.store.update_unit_stats(index):
@@ -468,18 +463,13 @@ class StoreController(BaseController):
         if modified and self.store.update_unit_checks(index):
             self.emit('checks-changed')
 
-    def _unit_index(self, unit):
-        if self.cursor and self.cursor.deref() is unit:
-            return self.cursor.index
-        return next((i for i, u in enumerate(self.store.get_units()) if u is unit), None)
-
     def _on_unit_checked(self, _checks_controller, unit, checker, failures):
         # Keep store.checks in step with the checks shown while typing.
         if self.store is None or not getattr(unit, '_modified', False):
             return
         if checker is not self.store.get_checker():
             return
-        index = self._unit_index(unit)
+        index = self.store.index_of(unit)
         if index is not None and self.store.update_unit_checks(index, failures):
             self.emit('checks-changed')
 
@@ -489,7 +479,7 @@ class StoreController(BaseController):
         # a unit belonging to a store that's since been replaced.
         if self.store is None:
             return
-        if unit not in self.store.get_units():
+        if self.store.index_of(unit) is None:
             return
         self.set_modified(True)
 

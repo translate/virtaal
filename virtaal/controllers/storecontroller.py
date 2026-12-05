@@ -489,7 +489,8 @@ class StoreController(BaseController):
         # a unit belonging to a store that's since been replaced.
         if self.store is None:
             return
-        if unit not in self.store.get_units():
+        # Not "in": unit == reads both units' text, too slow per keystroke (#5140).
+        if not any(u is unit for u in self.store.get_units()):
             return
         self.set_modified(True)
 

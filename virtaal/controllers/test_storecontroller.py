@@ -1151,6 +1151,47 @@ def test_unit_modified_marks_the_store_modified():
     assert modified_calls == [True]
 
 
+class _ComparedUnit:
+    """A unit that records each == comparison, as a translate-toolkit
+    unit's __eq__ reads source and target (slow in a .ts file, #5140)."""
+
+    def __init__(self, compared, equal=False):
+        self.compared = compared
+        self.equal = equal
+
+    def __eq__(self, other):
+        self.compared.append(self)
+        return self.equal
+
+    __hash__ = object.__hash__
+
+
+def test_unit_modified_does_not_compare_units():
+    compared = []
+    units = [_ComparedUnit(compared) for _ in range(5)]
+    controller = _controller()
+    controller.store = SimpleNamespace(get_units=lambda: units)
+    modified_calls = []
+    controller.set_modified = modified_calls.append
+
+    controller._unit_modified(None, units[-1])
+
+    assert modified_calls == [True]
+    assert compared == []
+
+
+def test_unit_modified_ignores_an_equal_unit_from_a_replaced_store():
+    compared = []
+    controller = _controller()
+    controller.store = SimpleNamespace(get_units=lambda: [_ComparedUnit(compared, equal=True)])
+    modified_calls = []
+    controller.set_modified = modified_calls.append
+
+    controller._unit_modified(None, _ComparedUnit(compared, equal=True))
+
+    assert modified_calls == []
+
+
 # _unit_done() #
 
 class _StatsStore:

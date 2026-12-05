@@ -341,3 +341,50 @@ jobs:
           name: fuzz-results-windows
           path: fuzz-results/
           if-no-files-found: ignore
+
+  coverage-totals:
+    # Adds this run's counts to the record on the fuzz-coverage branch,
+    # also when a fuzz job failed or was cancelled. Pushes to that branch,
+    # not main, as track-download-stats.yml does; the first run creates it.
+    needs: [timeouts, fuzz-linux, fuzz-wayland, fuzz-macos, fuzz-windows]
+    if: ${{ always() && needs.timeouts.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download fuzz results
+        uses: actions/download-artifact@v8
+        with:
+          pattern: fuzz-results-*
+          path: fuzz-artifacts
+
+      - name: Add this run to the record
+        env:
+          FUZZ_JOBS: ${{ toJSON(needs) }}
+          DURATION_SECONDS: ${{ inputs.duration_seconds || 600 }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git worktree remove --force fuzz-coverage 2>/dev/null || true
+            git branch -D fuzz-coverage 2>/dev/null || true
+            if git ls-remote --exit-code --heads origin fuzz-coverage >/dev/null 2>&1; then
+              git fetch --no-tags --depth=1 origin fuzz-coverage
+              git worktree add -b fuzz-coverage fuzz-coverage FETCH_HEAD
+            else
+              git worktree add --orphan -b fuzz-coverage fuzz-coverage
+            fi
+            python3 devsupport/testing/fuzz/coverage_totals.py record \
+              --artifacts fuzz-artifacts --record fuzz-coverage/fuzz-coverage.jsonl --jobs "$FUZZ_JOBS"
+            git -C fuzz-coverage add fuzz-coverage.jsonl
+            git -C fuzz-coverage commit -q -m "Record UI fuzzing run $GITHUB_RUN_ID ($GITHUB_EVENT_NAME)"
+            git push origin fuzz-coverage && break
+            [ "$attempt" = 3 ] && exit 1
+            sleep $(( attempt * 15 ))
+          done
+          python3 devsupport/testing/fuzz/coverage_totals.py summary \
+            --record fuzz-coverage/fuzz-coverage.jsonl >> "$GITHUB_STEP_SUMMARY"

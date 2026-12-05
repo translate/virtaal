@@ -1007,3 +1007,93 @@ def test_save_file_without_a_filename_doesnt_write_one(tmp_path, monkeypatch):
         model.save_file()
 
     assert list(tmp_path.iterdir()) == []
+
+
+# index_of() #
+
+_TS = b'''<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="af">
+<context>
+    <name>A</name>
+    <message><source>Open</source><translation>Oop</translation></message>
+    <message><source>Close</source><translation>Toe</translation></message>
+</context>
+<context>
+    <name>B</name>
+    <message><source>Open</source><translation>Oop</translation></message>
+</context>
+</TS>
+'''
+
+
+def _no_eq(monkeypatch):
+    from translate.storage import base, lisa
+
+    def refuse(self, other):
+        raise AssertionError('index_of() compared units')
+    for cls in (base.TranslationUnit, lisa.LISAunit):
+        monkeypatch.setattr(cls, '__eq__', refuse)
+
+
+def _ts_model(tmp_path):
+    path = tmp_path / "units.ts"
+    path.write_bytes(_TS)
+    return StoreModel(str(path), _FakeController())
+
+
+def test_index_of_finds_each_unit_without_comparing_units(tmp_path, monkeypatch):
+    model = _ts_model(tmp_path)
+    _no_eq(monkeypatch)
+
+    assert [model.index_of(unit) for unit in model.get_units()] == [0, 1, 2]
+
+
+def test_index_of_tells_apart_equal_units(tmp_path, monkeypatch):
+    # Units 0 and 2 have the same source and translation in two contexts.
+    model = _ts_model(tmp_path)
+    other = _ts_model(tmp_path)
+    _no_eq(monkeypatch)
+
+    assert model.index_of(model.get_units()[2]) == 2
+    assert model.index_of(other.get_units()[0]) is None
+
+
+def test_index_of_follows_update_from_template(tmp_path):
+    old_path = tmp_path / "old.po"
+    new_path = tmp_path / "new.po"
+    old_path.write_bytes(_OLD_PO)
+    new_path.write_bytes(_NEW_PO)
+    model = StoreModel(str(old_path), _FakeController())
+    old_units = model.get_units()
+    assert model.index_of(old_units[0]) == 0
+
+    model.update_file(str(new_path))
+
+    assert [model.index_of(unit) for unit in model.get_units()] == [0, 1]
+    assert model.index_of(old_units[0]) is None
+
+
+def test_index_of_follows_a_header_added_on_save(tmp_path, monkeypatch):
+    from virtaal.common import pan_app
+    monkeypatch.setattr(pan_app.settings, 'write', lambda: None)
+    path = tmp_path / "noheader.po"
+    path.write_bytes(b'msgid "Hello"\nmsgstr "Hallo"\n\nmsgid "World"\nmsgstr "Wereld"\n')
+    model = StoreModel(str(path), _SavingController('af'))
+    world = model.get_units()[1]
+    assert model.index_of(world) == 1
+
+    model.save_file()
+
+    assert model.get_units()[model.index_of(world)] is world
+
+
+def test_index_of_never_matches_another_object_with_a_reused_id(tmp_path, monkeypatch):
+    from virtaal.models import storemodel
+    model = _ts_model(tmp_path)
+    first, _, last = model.get_units()
+    # Every unit has the same id: only the last one stays in the map.
+    monkeypatch.setattr(storemodel, 'id', lambda obj: 1, raising=False)
+
+    assert model.index_of(first) is None
+    assert model.index_of(last) == 2

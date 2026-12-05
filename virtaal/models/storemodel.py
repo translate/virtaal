@@ -134,6 +134,7 @@ class StoreModel(BaseModel):
     """
 
     __gtype_name__ = "StoreModel"
+    _unit_positions = None
 
     # INITIALIZERS #
     def __init__(self, fileobj, controller):
@@ -212,6 +213,23 @@ class StoreModel(BaseModel):
         """Return the current store's (filtered) units."""
         return [self._trans_store.units[i] for i in self._valid_units]
 
+    def index_of(self, unit):
+        """The model index of C{unit} itself (not of a unit equal to it),
+            or C{None}."""
+        units = self._trans_store.units
+        key = (len(units), len(self._valid_units))
+        if self._unit_positions is None or self._unit_positions[0] != key:
+            self._unit_positions = (key, {id(u): (i, u) for i, u in enumerate(self.get_units())})
+        entry = self._unit_positions[1].get(id(unit))
+        if entry is None or entry[1] is not unit:
+            return None
+        return entry[0]
+
+    def _set_units(self, trans_store, valid_units):
+        self._trans_store = trans_store
+        self._valid_units = valid_units
+        self._unit_positions = None
+
     def get_stats_totals(self):
         """Return totals for word and string counts."""
         if not self.filename:
@@ -260,7 +278,7 @@ class StoreModel(BaseModel):
         import logging
         logging.info('Loading file %s' % (filename))
         from translate.storage import factory
-        self._trans_store = factory.getobject(fileobj)
+        self._set_units(factory.getobject(fileobj), [])
         self.filename = filename
         self._checker = None
         self.checks = None
@@ -320,7 +338,7 @@ class StoreModel(BaseModel):
 
         from virtaal.support import statsworker
         stats = statsworker.state_lists(self._trans_store)
-        self._valid_units = stats['total']
+        self._set_units(self._trans_store, stats['total'])
         self.stats = fix_indexes(stats)
         return self.stats
 
@@ -447,8 +465,7 @@ class StoreModel(BaseModel):
         self.controller.compare_stats(oldstats, stats)
 
         # Nothing changes until everything above has worked.
-        self._trans_store = merged
-        self._valid_units = newstats['total']
+        self._set_units(merged, newstats['total'])
         self.stats = stats
         self.checks = None
         self._edited_units = set(range(len(self)))

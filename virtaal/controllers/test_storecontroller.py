@@ -15,6 +15,7 @@ import pytest
 
 from virtaal.common import GObjectWrapper
 from virtaal.controllers.storecontroller import StoreController
+from virtaal.models.storemodel import StoreModel
 from virtaal.support.bundleprojstore import BundleProjectStore
 
 
@@ -25,6 +26,18 @@ def _fake_bundle(zip_filename):
     bundle = BundleProjectStore.__new__(BundleProjectStore)
     bundle.zip = SimpleNamespace(filename=zip_filename)
     return bundle
+
+
+class _UnitsStore:
+    """A store of C{units} with StoreModel's own unit lookups."""
+
+    _unit_positions = None
+    get_units = StoreModel.get_units
+    index_of = StoreModel.index_of
+
+    def __init__(self, units):
+        self._trans_store = SimpleNamespace(units=units)
+        self._valid_units = list(range(len(units)))
 
 
 def _fake_storemodel_factory(units):
@@ -399,7 +412,7 @@ def test_select_unit_sets_the_cursor_index_when_found():
     unit = object()
     other = object()
     controller.cursor = SimpleNamespace(deref=lambda: other, index=None)
-    controller.store = SimpleNamespace(get_units=lambda: [other, unit])
+    controller.store = _UnitsStore([other, unit])
 
     controller.select_unit(unit)
 
@@ -412,7 +425,7 @@ def test_select_unit_forces_the_cursor_index_when_found_and_forced():
     other = object()
     forced = []
     controller.cursor = SimpleNamespace(deref=lambda: other, force_index=forced.append)
-    controller.store = SimpleNamespace(get_units=lambda: [other, unit])
+    controller.store = _UnitsStore([other, unit])
 
     controller.select_unit(unit, force=True)
 
@@ -424,7 +437,7 @@ def test_select_unit_defaults_to_index_zero_when_not_found():
     unit = object()
     other = object()
     controller.cursor = SimpleNamespace(deref=lambda: other, index=None)
-    controller.store = SimpleNamespace(get_units=lambda: [other])
+    controller.store = _UnitsStore([other])
 
     controller.select_unit(unit)
 
@@ -1130,7 +1143,7 @@ def test_unit_modified_ignores_a_signal_with_no_store_open():
 
 def test_unit_modified_ignores_a_unit_from_a_replaced_store():
     controller = _controller()
-    controller.store = SimpleNamespace(get_units=lambda: [])
+    controller.store = _UnitsStore([])
     modified_calls = []
     controller.set_modified = modified_calls.append
 
@@ -1142,7 +1155,7 @@ def test_unit_modified_ignores_a_unit_from_a_replaced_store():
 def test_unit_modified_marks_the_store_modified():
     controller = _controller()
     unit = object()
-    controller.store = SimpleNamespace(get_units=lambda: [unit])
+    controller.store = _UnitsStore([unit])
     modified_calls = []
     controller.set_modified = modified_calls.append
 
@@ -1151,19 +1164,94 @@ def test_unit_modified_marks_the_store_modified():
     assert modified_calls == [True]
 
 
+class _ComparedUnit:
+    """A unit that records each == comparison, as a translate-toolkit
+    unit's __eq__ reads source and target (slow in a .ts file, #5140)."""
+
+    def __init__(self, compared, equal=False):
+        self.compared = compared
+        self.equal = equal
+
+    def __eq__(self, other):
+        self.compared.append(self)
+        return self.equal
+
+    __hash__ = object.__hash__
+
+
+def test_unit_modified_does_not_compare_units():
+    compared = []
+    units = [_ComparedUnit(compared) for _ in range(5)]
+    controller = _controller()
+    controller.store = _UnitsStore(units)
+    modified_calls = []
+    controller.set_modified = modified_calls.append
+
+    controller._unit_modified(None, units[-1])
+
+    assert modified_calls == [True]
+    assert compared == []
+
+
+def test_select_unit_does_not_compare_units():
+    compared = []
+    units = [_ComparedUnit(compared) for _ in range(5)]
+    controller = _controller()
+    controller.store = _UnitsStore(units)
+    controller.cursor = SimpleNamespace(deref=lambda: units[0], index=0)
+
+    controller.select_unit(units[3])
+
+    assert controller.cursor.index == 3
+    assert compared == []
+
+
+def test_select_unit_does_not_select_an_equal_unit_from_a_replaced_store():
+    compared = []
+    units = [_ComparedUnit(compared), _ComparedUnit(compared, equal=True)]
+    controller = _controller()
+    controller.store = _UnitsStore(units)
+    controller.cursor = SimpleNamespace(deref=lambda: units[0], index=None)
+
+    controller.select_unit(_ComparedUnit(compared, equal=True))
+
+    assert controller.cursor.index == 0
+
+
+def test_unit_done_updates_the_stats_without_comparing_units():
+    compared = []
+    units = [_ComparedUnit(compared) for _ in range(5)]
+    controller, emitted = _unit_done_controller(units, cursor_unit=units[0])
+
+    controller._unit_done(None, units[3], True)
+
+    assert controller.store.updated == [3]
+    assert compared == []
+
+
+def test_unit_modified_ignores_an_equal_unit_from_a_replaced_store():
+    compared = []
+    controller = _controller()
+    controller.store = _UnitsStore([_ComparedUnit(compared, equal=True)])
+    modified_calls = []
+    controller.set_modified = modified_calls.append
+
+    controller._unit_modified(None, _ComparedUnit(compared, equal=True))
+
+    assert modified_calls == []
+
+
 # _unit_done() #
 
-class _StatsStore:
+class _StatsStore(_UnitsStore):
     def __init__(self, units, changed, checks_changed=False):
+        super().__init__(units)
         self.units = units
         self.stats = {'total': list(range(len(units)))}
         self.changed = changed
         self.checks_changed = checks_changed
         self.updated = []
         self.rechecked = []
-
-    def get_units(self):
-        return self.units
 
     def update_unit_stats(self, index):
         self.updated.append(index)

@@ -15,6 +15,9 @@ on:
   workflow_dispatch:
     inputs:
       duration_seconds:
+        # Each job's time limit follows it (see timeouts below), up to
+        # GitHub's 360 minutes: at most 16800 s with the sweep, 20400 s
+        # on Wayland.
         description: "How long to fuzz for, per platform (seconds)"
         type: string
         default: "600"
@@ -34,11 +37,38 @@ env:
   PIP_ONLY_BINARY: lxml
 
 jobs:
-  fuzz-linux:
+  timeouts:
+    # The fuzz jobs' time limits, from the requested duration: a backstop
+    # only, as fuzz_ui.py stops each process that hangs. The sweep takes
+    # about 30 minutes, then the random part --duration-seconds.
     runs-on: ubuntu-24.04
-    # Backstop only: fuzz_ui.py stops each process that hangs. The sweep
-    # takes about 30 minutes, then the random part --duration-seconds.
-    timeout-minutes: 90
+    timeout-minutes: 5
+    outputs:
+      sweep: ${{ steps.minutes.outputs.sweep }}
+      random: ${{ steps.minutes.outputs.random }}
+    steps:
+      - id: minutes
+        env:
+          DURATION_SECONDS: ${{ inputs.duration_seconds || 600 }}
+        run: |
+          case "$DURATION_SECONDS" in
+            *[!0-9]*) ;;
+            *[1-9]*) ok=1 ;;
+          esac
+          if [ -z "${ok:-}" ]; then
+            echo "::error::duration_seconds must be a whole number of seconds, at least 1"
+            exit 1
+          fi
+          minutes=360
+          [ "${#DURATION_SECONDS}" -le 6 ] && minutes=$(( (10#$DURATION_SECONDS + 59) / 60 ))
+          cap() { echo $(( $1 < 360 ? $1 : 360 )); }
+          echo "sweep=$(cap $(( 80 + minutes )))" >> "$GITHUB_OUTPUT"
+          echo "random=$(cap $(( 20 + minutes )))" >> "$GITHUB_OUTPUT"
+
+  fuzz-linux:
+    needs: timeouts
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(needs.timeouts.outputs.sweep) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -100,9 +130,9 @@ jobs:
 
   fuzz-wayland:
     # The random part only, as a Wayland client of Weston.
+    needs: timeouts
     runs-on: ubuntu-24.04
-    # Backstop only, as in fuzz-linux.
-    timeout-minutes: 30
+    timeout-minutes: ${{ fromJSON(needs.timeouts.outputs.random) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -162,9 +192,9 @@ jobs:
           if-no-files-found: ignore
 
   fuzz-macos:
+    needs: timeouts
     runs-on: macos-latest
-    # See fuzz-linux's own comment on this - same backstop reasoning.
-    timeout-minutes: 90
+    timeout-minutes: ${{ fromJSON(needs.timeouts.outputs.sweep) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -224,9 +254,9 @@ jobs:
           if-no-files-found: ignore
 
   fuzz-windows:
+    needs: timeouts
     runs-on: windows-latest
-    # See fuzz-linux's own comment on this - same backstop reasoning.
-    timeout-minutes: 90
+    timeout-minutes: ${{ fromJSON(needs.timeouts.outputs.sweep) }}
     # See test-windows in ci.yml for why gvsbuild/MSVC, not MSYS2.
     env:
       gvsbuild_version: "2026.8.0"

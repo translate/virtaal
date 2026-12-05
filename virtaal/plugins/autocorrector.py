@@ -25,6 +25,16 @@ from virtaal.support.asset_manifest import (
 from virtaal.views.widgets.textbox import TextBox
 
 
+def _word_start(key):
+    """Where a correction for C{key} may start. C{\\b} needs a word
+        character after it, so a key that starts with punctuation, such
+        as C{(c)} or C{--}, starts at the beginning of the text or after
+        whitespace instead (#4895)."""
+    if re.match(r'\w', key, re.UNICODE):
+        return r'\b'
+    return r'(?:^|(?<=\s))'
+
+
 class AutoCorrector:
     """
     Does auto-correction on editable text widgets using OpenOffice.org auto-
@@ -165,7 +175,7 @@ class AutoCorrector:
         # Add auto-correction regex for each loaded word.
         for key, value in self.correctiondict.items():
             # lxml gives bytestrings for ASCII only values
-            self.correctiondict[key] = (str(value), re.compile(r'\b%s$' % (re.escape(key)), re.UNICODE))
+            self.correctiondict[key] = (str(value), re.compile(_word_start(key) + re.escape(key) + '$', re.UNICODE))
 
         self.lang = lang
         return

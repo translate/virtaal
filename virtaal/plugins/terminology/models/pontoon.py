@@ -200,8 +200,8 @@ class TerminologyModel(BaseTerminologyModel):
             return
         filename = os.path.basename(localfile)
         etag = None
-        if os.path.isfile(localfile) and filename in self.config:
-            etag = self.config[filename]
+        if os.path.isfile(localfile) and _config_key(filename) in self.config:
+            etag = self.config[_config_key(filename)]
 
         url = self._l10n_URL % {
             'srclang': quote(_pontoon_locale_code(srclang), safe=''),
@@ -306,7 +306,7 @@ class TerminologyModel(BaseTerminologyModel):
             etagline = [l for l in headers if l.lower().startswith(b'etag:')]
             if etagline:
                 etag = etagline[0][7:-1].decode('ascii', errors='replace')
-            self.config[os.path.basename(localfile)] = etag
+            self.config[_config_key(os.path.basename(localfile))] = etag
         else:
             # Keep the cached copy, and try again next time.
             logging.debug('Unhandled status code: %d' % (request.status))
@@ -333,7 +333,8 @@ class TerminologyModel(BaseTerminologyModel):
         localfile = self._term_path(srclang, tgtlang)
         if self.init_matcher(localfile or ''):
             return True
-        for key in (os.path.basename(localfile),):
+        filename = os.path.basename(localfile)
+        for key in (filename, _config_key(filename)):
             self.config.pop(key, None)
         return False
 
@@ -342,6 +343,13 @@ class TerminologyModel(BaseTerminologyModel):
     def _on_lang_changed(self, lang_controller, lang, which):
         setattr(self, '%s_lang' % (which), lang)
         self.update_terms(self.source_lang, self.target_lang)
+
+
+def _config_key(filename):
+    """The key a cached file's ETag is saved under. terminology.ini's
+        keys come back lowercased (RawConfigParser): en__pt_BR.tbx's ETag
+        is read back under en__pt_br.tbx (#4897)."""
+    return filename.lower()
 
 
 def _is_english(langcode):

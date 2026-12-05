@@ -35,7 +35,9 @@ class TMModel(BaseTMModel):
         # let's map servers to clients to detect duplicates
         client_map = {}
         for lang_pair, server in self.config.items():
-            pair = lang_pair.split("->")
+            # Lowercase, as tm.ini's keys come back from RawConfigParser,
+            # so a pair set as pt_BR matches pt_BR (#4897).
+            pair = lang_pair.lower().split("->")
             if self.clients.get(pair[0]) is None:
                 self.clients[pair[0]] = {}
             if server in client_map:
@@ -49,13 +51,16 @@ class TMModel(BaseTMModel):
 
     # METHODS #
     def query(self, tmcontroller, unit):
-        if self.source_lang in self.clients and self.target_lang in self.clients[self.source_lang]:
+        # The clients are keyed in lowercase: see _init_plugin().
+        srclang = (self.source_lang or '').lower()
+        tgtlang = (self.target_lang or '').lower()
+        if srclang in self.clients and tgtlang in self.clients[srclang]:
             query_str = str(unit.source) # cast in case of multistrings
             if query_str in self.cache:
                 self.emit('match-found', query_str, [self.cache[query_str]])
                 return
 
-            client = self.clients[self.source_lang][self.target_lang]
+            client = self.clients[srclang][tgtlang]
             client.translate_unit(query_str, self._handle_response, self.target_lang)
             return
 

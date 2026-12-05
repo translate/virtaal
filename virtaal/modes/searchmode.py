@@ -7,7 +7,6 @@
 
 import logging
 import re
-from difflib import SequenceMatcher
 
 from gi.repository import Gdk, GLib, Gtk
 from translate.storage.placeables import StringElem
@@ -490,15 +489,20 @@ class SearchMode(BaseMode):
         if old_text is None or old_text == new_text:
             return
 
-        changes = [op for op in SequenceMatcher(a=old_text, b=new_text, autojunk=False).get_opcodes()
-                   if op[0] != 'equal']
-        if not changes:
-            return
-        edit_start = min(op[1] for op in changes)
-        edit_end = max(op[2] for op in changes)
+        # Between the common prefix and suffix: a diff of a long text
+        # took minutes.
+        shorter = min(len(old_text), len(new_text))
+        edit_start = 0
+        while edit_start < shorter and old_text[edit_start] == new_text[edit_start]:
+            edit_start += 1
+        suffix = 0
+        while suffix < shorter - edit_start and old_text[-1 - suffix] == new_text[-1 - suffix]:
+            suffix += 1
+        edit_end = len(old_text) - suffix
         delta = len(new_text) - len(old_text)
 
-        for match in list(matches):
+        dropped = set()
+        for match in matches:
             if match.end <= edit_start:
                 continue  # entirely before the edit - unaffected
             elif match.start >= edit_end:
@@ -507,9 +511,11 @@ class SearchMode(BaseMode):
             else:
                 # The edit overlapped the match's own text, which no
                 # longer means what it matched.
-                self.matches.remove(match)
-                if getattr(self, 'matchcursor', None) is not None:
-                    self.matchcursor.indices = range(len(self.matches))
+                dropped.add(id(match))
+        if dropped:
+            self.matches[:] = [m for m in self.matches if id(m) not in dropped]
+            if getattr(self, 'matchcursor', None) is not None:
+                self.matchcursor.indices = range(len(self.matches))
 
     def _highlight_textbox_matches(self, textbox, select_match=True):
         buff = textbox.buffer

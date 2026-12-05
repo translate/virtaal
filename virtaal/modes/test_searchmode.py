@@ -414,6 +414,53 @@ def test_sync_matches_for_key_round_trips_an_insert_then_its_undo():
     assert text[0][match.start:match.end] == 'rta'
 
 
+LONG_TARGET = 'Lorem ipsum dolor sit amet. ' * 3600  # the fuzz corpus's "100k chars"
+
+
+@pytest.mark.timeout(10)
+def test_sync_matches_for_key_drops_a_match_at_every_character_at_once():
+    """#5144: regular expression a* matches at every character; replacing
+        the whole text removed them one by one, which hung."""
+    from virtaal.controllers.cursor import Cursor
+
+    mode = SearchMode.__new__(SearchMode)
+    unit = object()
+    text = [LONG_TARGET]
+    mode.matches = [
+        SimpleNamespace(unit=unit, part='target', part_n=0, start=i, end=i, get_getter=lambda: (lambda: text[0]))
+        for i in range(len(LONG_TARGET) + 1)
+    ]
+    mode.matchcursor = Cursor(mode.matches, range(len(mode.matches)))
+    key = (id(unit), 'target', 0)
+    mode._match_text_cache = {key: LONG_TARGET}
+
+    text[0] = 'x'
+    mode._sync_matches_for_key(key)
+
+    assert [(m.start, m.end) for m in mode.matches] == [(0, 0), (1, 1)]
+    assert list(mode.matchcursor.indices) == [0, 1]
+
+
+@pytest.mark.timeout(10)
+def test_sync_matches_for_key_shifts_past_one_character_typed_into_a_long_text():
+    """#5144: diffing a long text against itself plus one character took
+        minutes."""
+    mode = SearchMode.__new__(SearchMode)
+    unit = object()
+    text = [LONG_TARGET]
+    end = len(LONG_TARGET)
+    match = SimpleNamespace(unit=unit, part='target', part_n=0, start=end - 6, end=end - 1,
+                            get_getter=lambda: (lambda: text[0]))
+    mode.matches = [match]
+    key = (id(unit), 'target', 0)
+    mode._match_text_cache = {key: LONG_TARGET}
+
+    text[0] = 'x' + LONG_TARGET
+    mode._sync_matches_for_key(key)
+
+    assert text[0][match.start:match.end] == 'amet.'
+
+
 def test_sync_matches_for_key_drops_the_stale_cache_entry_once_unmatched():
     mode = SearchMode.__new__(SearchMode)
     key = (1, 'target', 0)

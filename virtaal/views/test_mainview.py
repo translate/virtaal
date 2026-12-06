@@ -3424,6 +3424,23 @@ def test_the_dialog_below_gets_the_focus_back_once_the_window_closes(monkeypatch
     assert prefs.presented == 1
     assert window.presented == 1
     assert prefs.handlers == {}
+    # The Keyboard Shortcuts window is reused: nothing piles up on it.
+    assert window.handlers == {}
+    assert window._virtaal_modal_disconnect is None
+
+
+def test_showing_the_window_again_over_the_dialog_keeps_one_set_of_handlers(monkeypatch):
+    prefs = _FakeDialog()
+    view = mainview.MainView.__new__(mainview.MainView)
+    view.main_window = object()
+    monkeypatch.setattr('virtaal.views.unitview.modal_dialog', lambda window: prefs)
+    window = _FakeWindow()
+
+    view._over_modal_dialog(window)
+    view._over_modal_dialog(window)
+
+    assert len(window.handlers) == 2
+    assert len(prefs.handlers) == 1
 
 
 def test_about_and_shortcuts_stay_as_they_are_without_a_modal_dialog(monkeypatch):

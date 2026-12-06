@@ -1568,14 +1568,19 @@ class MainView(BaseView):
         self._over_modal_dialog(AboutDialog(self.main_window))
 
     def _on_shortcuts(self, _widget=None):
-        from .widgets.shortcutswindow import ShortcutsWindow
-        self._over_modal_dialog(ShortcutsWindow(self.main_window))
+        from .widgets.shortcutswindow import show_shortcuts
+        self._over_modal_dialog(show_shortcuts(self.main_window))
 
     def _over_modal_dialog(self, window):
         """Put C{window} over a modal dialog such as Preferences, if one is
             open: it takes the input otherwise, so C{window} couldn't be used
             or closed. Only the macOS menu bar reaches these then (#4617)."""
         from virtaal.views.unitview import modal_dialog
+        # The Keyboard Shortcuts window is reused: drop the handlers an
+        # earlier call left on it.
+        disconnect = getattr(window, '_virtaal_modal_disconnect', None)
+        if disconnect is not None:
+            disconnect()
         dialog = modal_dialog(self.main_window)
         if dialog is None:
             return
@@ -1588,15 +1593,23 @@ class MainView(BaseView):
             if dialog.is_active() and window.get_visible():
                 window.present()
 
+        def disconnect():
+            window._virtaal_modal_disconnect = None
+            for window_handler in window_handlers:
+                if window.handler_is_connected(window_handler):
+                    window.disconnect(window_handler)
+            if not dialog.handler_is_connected(handler):
+                return False
+            dialog.disconnect(handler)
+            return True
+
         # Closing it doesn't give the dialog back the focus on macOS.
         def stop(*args):
-            if dialog.handler_is_connected(handler):
-                dialog.disconnect(handler)
-                if dialog.get_visible():
-                    dialog.present()
+            if disconnect() and dialog.get_visible():
+                dialog.present()
         handler = dialog.connect('notify::is-active', keep_on_top)
-        window.connect('hide', stop)
-        window.connect('destroy', stop)
+        window_handlers = [window.connect('hide', stop), window.connect('destroy', stop)]
+        window._virtaal_modal_disconnect = disconnect
         window.present()
 
     def _on_quit(self, *args):

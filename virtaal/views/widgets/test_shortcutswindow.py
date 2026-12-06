@@ -6,9 +6,14 @@
 # the AUTHORS.md file for copyright and authorship information.
 
 import importlib
+import os
+import shutil
+import subprocess
+import sys
+import textwrap
 
 import pytest
-from gi.repository import Gtk
+from gi.repository import Gdk, Gtk
 
 from virtaal.common.platform import platform
 from virtaal.views.widgets import shortcutswindow
@@ -32,6 +37,133 @@ def test_construction_builds_a_window_from_every_group():
     assert window.get_transient_for() is parent
     window.destroy()
     parent.destroy()
+
+
+def test_closing_hides_the_window_for_reuse():
+    # #5142: destroying it leaves GTK's internal box pointing at the freed
+    # window, and the AT-SPI bridge crashes on that box a moment later.
+    parent = Gtk.Window()
+    window = shortcutswindow.show_shortcuts(parent)
+    destroyed = []
+    window.connect('destroy', lambda window: destroyed.append(True))
+
+    # What the close button and Escape send.
+    handled = window.emit('delete-event', Gdk.Event.new(Gdk.EventType.DELETE))
+
+    assert handled
+    assert not window.get_visible()
+    assert destroyed == []
+    assert shortcutswindow.show_shortcuts(parent) is window
+    assert window.get_visible()
+    parent.destroy()
+
+
+def test_reuse_puts_the_window_back_over_its_parent():
+    parent, dialog = Gtk.Window(), Gtk.Window()
+    window = shortcutswindow.show_shortcuts(parent)
+    # As mainview's _over_modal_dialog() leaves it over Preferences.
+    window.set_transient_for(dialog)
+    window.set_modal(True)
+    window.hide()
+
+    shortcutswindow.show_shortcuts(parent)
+
+    assert window.get_transient_for() is parent
+    assert not window.get_modal()
+    parent.destroy()
+    dialog.destroy()
+
+
+def test_each_parent_gets_its_own_window_until_it_is_destroyed():
+    first, second = Gtk.Window(), Gtk.Window()
+
+    window = shortcutswindow.show_shortcuts(first)
+
+    assert shortcutswindow.show_shortcuts(second) is not window
+    first.destroy()
+    assert first not in shortcutswindow._windows
+    second.destroy()
+
+
+_ATSPI_CLIENT = textwrap.dedent("""
+    import gi
+    gi.require_version('Atspi', '2.0')
+    from gi.repository import Atspi, GLib
+
+    # Like a screen reader: listen, and keep asking the apps for their
+    # windows, which wakes up the bridge in each app.
+    listener = Atspi.EventListener.new(lambda event: None)
+    for event in ('object:children-changed', 'object:state-changed',
+                  'window:activate', 'focus:'):
+        listener.register(event)
+
+    def poll():
+        desktop = Atspi.get_desktop(0)
+        for i in range(desktop.get_child_count()):
+            app = desktop.get_child_at_index(i)
+            if app is not None:
+                app.get_child_count()
+        return True
+
+    GLib.timeout_add(200, poll)
+    Atspi.event_main()
+""")
+
+_OPEN_AND_CLOSE = textwrap.dedent("""
+    import builtins, time
+    builtins._ = lambda s: s
+    import gi
+    gi.require_version('Gtk', '3.0')
+    from gi.repository import Gtk
+    from virtaal.views.widgets.shortcutswindow import show_shortcuts
+
+    def pump(seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            while Gtk.events_pending():
+                Gtk.main_iteration_do(False)
+            time.sleep(0.01)
+
+    parent = Gtk.Window()
+    parent.add(Gtk.Label(label='parent'))
+    parent.show_all()
+    pump(1)
+    for i in range(2):
+        window = show_shortcuts(parent)
+        pump(1)
+        window.close()
+        del window  # GTK frees a destroyed window only once nothing holds it.
+        pump(2)
+""")
+
+
+def _atspi_available():
+    if not (os.environ.get('DISPLAY') and shutil.which('dbus-run-session')):
+        return False
+    try:
+        import gi
+        gi.require_version('Atspi', '2.0')
+    except (ImportError, ValueError):
+        return False
+    return True
+
+
+@pytest.mark.skipif(not _atspi_available(), reason='needs a display, dbus-run-session and the Atspi typelib')
+def test_closing_survives_a_screen_reader_watching(tmp_path):
+    # #5142's crash only happens with the AT-SPI bridge active, which needs
+    # an accessibility bus and a client on it, as on a desktop with Orca.
+    (tmp_path / 'client.py').write_text(_ATSPI_CLIENT, encoding='utf-8')
+    (tmp_path / 'app.py').write_text(_OPEN_AND_CLOSE, encoding='utf-8')
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    env = dict(os.environ, G_DEBUG='fatal-criticals', PYTHONPATH=root, HOME=str(tmp_path))
+    env.pop('NO_AT_BRIDGE', None)
+    script = '"$1" client.py & client=$!; sleep 2; "$1" app.py; status=$?; kill $client; exit $status'
+
+    result = subprocess.run(
+        ['dbus-run-session', '--', 'sh', '-c', script, 'sh', sys.executable],
+        cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60)
+
+    assert result.returncode == 0, result.stderr[-2000:]
 
 
 @pytest.fixture

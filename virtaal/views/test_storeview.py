@@ -697,3 +697,45 @@ class TestStateButtons(_PluralStateKeys):
         statenav = self.view._widgets['state']
         for button in (statenav.btn_back, statenav.btn_popup, statenav.btn_forward):
             assert button.get_can_focus()
+
+
+FAR_JUMP_PO = 'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n' + ''.join(
+    '\nmsgid "Unit %d: a line of source text"\nmsgstr "Eenheid %d: \'n reël teks"\n' % (n, n)
+    for n in range(800))
+
+
+class TestFarJump(TestScaffolding):
+    """A unit far from the shown rows still gets its editor (#5153)."""
+
+    def setup_class(self):
+        TestScaffolding.setup_class(self)
+        PlaceablesController(self.main_controller)
+        fd, self.path = tempfile.mkstemp(suffix='.po')
+        os.write(fd, FAR_JUMP_PO.encode('utf-8'))
+        os.close(fd)
+
+    def teardown_class(self):
+        self.main_controller.view.main_window.hide()
+        os.unlink(self.path)
+        TestScaffolding.teardown_class(self)
+
+    def setup_method(self):
+        self.store_controller.open_file(self.path)
+        self.window = self.main_controller.view.main_window
+        self.window.resize(800, 600)
+        self.window.show()
+        self.treeview = self.store_controller.view._treeview
+        _settle_editing(self.treeview)
+
+    def teardown_method(self):
+        self.store_controller.close_file()
+
+    def test_the_editor_is_shown_after_a_jump_to_a_far_unit(self):
+        # Rows far from the shown ones have estimated heights, and
+        # re-measuring the editing row cancelled its edit.
+        view = self.unit_controller.view
+        self.store_controller.cursor.index = 700
+        _settle_editing(self.treeview)
+
+        assert view.get_parent() is self.treeview
+        assert view.targets[0].get_mapped()

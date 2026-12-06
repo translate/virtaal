@@ -5,7 +5,7 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
-from gi.repository import GLib, GObject
+from gi.repository import GLib, GObject, Gtk
 
 from virtaal.common import GObjectWrapper
 
@@ -42,6 +42,7 @@ class ModeController(BaseController):
         self.view = ModeView(self)
         self.view.connect('mode-selected', self._on_mode_selected)
         self._mode_list_just_closed = False
+        self._mode_list_event = None
         self.view.cmb_modes.connect('notify::popup-shown', self._on_mode_list_shown)
         from virtaal.views.storeview import load_context_setting
         self.view.select_context(load_context_setting())
@@ -134,6 +135,8 @@ class ModeController(BaseController):
             return
         # A choice from the list is reported right after it closes.
         self._mode_list_just_closed = True
+        # The click or key that closed it, to open the mode's menu with.
+        self._mode_list_event = Gtk.get_current_event()
 
         def unchanged():
             # Choosing the current mode again, or Escape: no change is
@@ -149,13 +152,15 @@ class ModeController(BaseController):
             translated; focus left on the selector would take keys like
             Alt+Down (#1925). Search focuses its own entry."""
         mode = self.current_mode
+        trigger_event = getattr(self, '_mode_list_event', None)
+        self._mode_list_event = None
         button = getattr(mode, 'btn_popup', None)
         if button is not None and button.get_sensitive():
             def on_menu_closed(menu):
                 menu.disconnect(handler_id)
                 GLib.idle_add(self._focus_translation)
             handler_id = button.menu.connect('deactivate', on_menu_closed)
-            button.set_active(True)
+            button.show_menu(trigger_event)
         elif not mode.widgets:
             self._focus_translation()
         return GLib.SOURCE_REMOVE

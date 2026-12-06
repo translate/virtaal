@@ -244,7 +244,7 @@ def test_choosing_a_mode_with_a_menu_opens_it_then_goes_to_the_unit(monkeypatch)
             pass
     menu = _Menu()
     button = SimpleNamespace(menu=menu, get_sensitive=lambda: True)
-    button.set_active = lambda active: events.append('menu open')
+    button.show_menu = lambda trigger_event: events.append('menu open')
     controller, events, run_idles = _choosing_controller(
         monkeypatch, SimpleNamespace(widgets=[button], btn_popup=button))
 
@@ -255,6 +255,24 @@ def test_choosing_a_mode_with_a_menu_opens_it_then_goes_to_the_unit(monkeypatch)
     menu.closed(menu)  # a check chosen with Enter, or Escape
     run_idles()
     assert events == ['menu open', 'focus unit']
+
+
+def test_a_mode_menu_opens_with_the_event_that_closed_the_list(monkeypatch):
+    # The menu opens from an idle callback, with no event being handled:
+    # GTK warns "no trigger event for menu popup" without one (#5143).
+    closing_event = object()
+    monkeypatch.setattr('virtaal.controllers.modecontroller.Gtk.get_current_event', lambda: closing_event)
+    menu = SimpleNamespace(connect=lambda signal, handler: 1)
+    trigger_events = []
+    button = SimpleNamespace(menu=menu, get_sensitive=lambda: True, show_menu=trigger_events.append)
+    controller, _events, run_idles = _choosing_controller(
+        monkeypatch, SimpleNamespace(widgets=[button], btn_popup=button))
+
+    _choose_from_list(controller, 'Quality Checks')
+    run_idles()
+
+    assert trigger_events == [closing_event]
+    assert controller._mode_list_event is None
 
 
 def test_choosing_search_leaves_focus_to_its_entry(monkeypatch):

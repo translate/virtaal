@@ -6,6 +6,7 @@
 # the AUTHORS.md file for copyright and authorship information.
 
 import re
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -13,6 +14,7 @@ from gi.repository import Gdk, Gtk
 from lxml import etree
 from translate.storage import pypo, xliff
 
+from virtaal.common.platform import platform
 from virtaal.modes import searchmode
 from virtaal.modes.searchmode import SearchMode
 from virtaal.support.pogrep_compat import GrepFilter
@@ -202,6 +204,70 @@ def test_set_search_bg_accepts_a_colour():
     mode._search_bg_provider = None
 
     mode._set_search_bg('#f66')
+
+
+def _pixels(widget):
+    import cairo
+    alloc = widget.get_allocation()
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, alloc.width, alloc.height)
+    widget.draw(cairo.Context(surface))
+    surface.flush()
+    return surface, bytes(surface.get_data())
+
+
+# pycairo ships its own cairo on Windows, so GTK can't draw into its surfaces.
+@pytest.mark.skipif(platform.is_windows, reason='pycairo and GTK use different cairo libraries')
+def test_set_search_bg_leaves_the_selection_colour_alone():
+    # Selected text was drawn on the box's own background colour, so a
+    # double-clicked word looked deleted (#5151).
+    if Gdk.Display.get_default() is None:
+        pytest.skip('needs a display')
+    mode = SearchMode.__new__(SearchMode)
+    mode.ent_search = Gtk.Entry()
+    mode._search_bg_provider = None
+    window = Gtk.Window()
+    window.add(mode.ent_search)
+    mode.ent_search.set_text('second finger')
+    # Before showing: under Xvfb a provider added later only applies on
+    # the next frame, which drawing directly doesn't run.
+    mode._set_search_bg('#00ff00')
+    window.show_all()
+    try:
+        mode.ent_search.grab_focus()
+        mode.ent_search.select_region(7, 13)
+        # Until it's laid out the entry has no usable size (Windows).
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and not (
+                mode.ent_search.get_mapped() and mode.ent_search.get_allocated_width() > 50):
+            Gtk.main_iteration_do(False)
+        assert mode.ent_search.get_allocated_width() > 50, 'the search box was never laid out'
+        for _ in range(50):
+            Gtk.main_iteration_do(False)
+        surface, data = _pixels(mode.ent_search)
+        layout = mode.ent_search.get_layout()
+        x_offset, y_offset = mode.ent_search.get_layout_offsets()
+        start = layout.index_to_pos(7)
+        end = layout.index_to_pos(13)
+        x0 = x_offset + start.x // 1024
+        x1 = x_offset + end.x // 1024
+        y0 = y_offset + start.y // 1024
+        y1 = y0 + start.height // 1024
+        stride = surface.get_stride()
+        green = 0
+        total = 0
+        for y in range(y0 + 1, y1 - 1):
+            for x in range(x0 + 1, x1 - 1):
+                b, g, r = data[y * stride + 4 * x:y * stride + 4 * x + 3]
+                total += 1
+                if g > 200 and r < 60 and b < 60:
+                    green += 1
+        assert total > 0
+        assert green < total // 4, '%d of %d selected pixels have the box colour' % (green, total)
+        # The box itself still gets the colour, after the text.
+        b, g, r = data[(y0 + y1) // 2 * stride + 4 * (x1 + 6):(y0 + y1) // 2 * stride + 4 * (x1 + 6) + 3]
+        assert g > 200 and r < 60 and b < 60, 'the box is not green: %r' % ((r, g, b),)
+    finally:
+        window.destroy()
 
 
 def test_set_search_bg_removes_its_previous_provider_on_a_later_call(monkeypatch):

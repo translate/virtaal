@@ -174,6 +174,33 @@ def test_on_menu_selection_done_deactivates_the_button():
     assert button.get_active() is False
 
 
+def test_show_menu_opens_the_menu_with_the_given_trigger_event():
+    # Opened from outside event handling, GTK needs the event that asked
+    # for the menu, or warns "no trigger event for menu popup" (#5143).
+    button = PopupMenuButton()
+    calls = []
+    button.menu.popup_at_widget = lambda *args: calls.append(args)
+    event = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+
+    button.show_menu(event)
+
+    assert button.get_active()
+    assert [args[3] for args in calls] == [event]
+
+
+def test_a_click_after_show_menu_opens_the_menu_with_the_current_event():
+    button = PopupMenuButton()
+    calls = []
+    button.menu.popup_at_widget = lambda *args: calls.append(args)
+    button.menu.popdown = lambda: None
+    button.show_menu(Gdk.Event.new(Gdk.EventType.KEY_PRESS))
+    button.set_active(False)
+
+    button.set_active(True)
+
+    assert calls[-1][3] is None
+
+
 def test_toggled_active_opens_the_menu(monkeypatch):
     button = PopupMenuButton()
     calls = []

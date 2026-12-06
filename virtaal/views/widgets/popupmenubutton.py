@@ -51,6 +51,7 @@ class PopupMenuButton(Gtk.ToggleButton):
     # INITIALIZERS #
     def __init__(self, label=None, menu_pos=POS_SW_NW):
         GObject.GObject.__init__(self, label=label)
+        self._trigger_event = None
         self.set_relief(Gtk.ReliefStyle.NONE)
         self.set_menu(Gtk.Menu())
 
@@ -96,6 +97,16 @@ class PopupMenuButton(Gtk.ToggleButton):
         self.menu.popdown()
         return True
 
+    def show_menu(self, trigger_event=None):
+        """Open the menu as a click on the button does. C{trigger_event}
+            is the input event that asked for it, for a call outside its
+            handling, such as from an idle callback."""
+        self._trigger_event = trigger_event
+        try:
+            self.set_active(True)
+        finally:
+            self._trigger_event = None
+
     def popup(self):
         # default is POS_SW_NW
         menu_anchor = Gdk.Gravity.SOUTH_WEST
@@ -119,7 +130,8 @@ class PopupMenuButton(Gtk.ToggleButton):
             menu_anchor = Gdk.Gravity.SOUTH
             widget_anchor = Gdk.Gravity.NORTH
 
-        self.menu.popup_at_widget(self, widget_anchor, menu_anchor, None)
+        # None: GTK uses the event being handled.
+        self.menu.popup_at_widget(self, widget_anchor, menu_anchor, self._trigger_event)
 
 
     # EVENT HANDLERS #

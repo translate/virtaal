@@ -214,7 +214,12 @@ class StoreTreeView(Gtk.TreeView):
             unit = model.unit_at_row(row)
             if id(unit) in self._estimated_unit_ids:
                 path = Gtk.TreePath((row,))
-                model.row_changed(path, model.get_iter(path))
+                it = model.get_iter(path)
+                # The editor sets the editing row's height, and a
+                # row_changed() there would cancel the edit.
+                if model.get_value(it, COLUMN_EDITABLE):
+                    continue
+                model.row_changed(path, it)
 
 
     # METHODS #

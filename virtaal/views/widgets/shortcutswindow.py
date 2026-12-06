@@ -135,6 +135,24 @@ def use_mac_keycaps(widget):
                 label.add(keycap)
 
 
+_windows = {}
+
+
+def show_shortcuts(parent):
+    """Show C{parent}'s Keyboard Shortcuts window, made on first use and
+        reused after it is closed, and return it."""
+    window = _windows.get(parent)
+    if window is None:
+        window = _windows[parent] = ShortcutsWindow(parent)
+        parent.connect('destroy', lambda parent: _windows.pop(parent, None))
+    else:
+        # It may have been put over a modal dialog last time.
+        window.set_transient_for(parent)
+        window.set_modal(False)
+        window.present()
+    return window
+
+
 class ShortcutsWindow(Gtk.ShortcutsWindow):
     """A native GTK shortcuts-overview window, built from SHORTCUT_GROUPS,
         reachable from Help > Keyboard Shortcuts."""
@@ -153,6 +171,10 @@ class ShortcutsWindow(Gtk.ShortcutsWindow):
         if platform.is_mac:
             # After add(): that's when GTK copies every row for search.
             use_mac_keycaps(self)
+        # Destroying the window leaves its internal box alive, pointing at
+        # the freed window, and the AT-SPI bridge crashes on it later
+        # (#5142). Hide it instead, as GTK does for an app's help overlay.
+        self.connect('delete-event', lambda window, event: window.hide_on_delete())
         self.show()
 
     def _localise_page_numbers(self, section):

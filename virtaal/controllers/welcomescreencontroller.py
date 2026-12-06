@@ -45,8 +45,8 @@ class WelcomeScreenController(BaseController):
         self.view.show()
 
     def open_cheatsheat(self):
-        from virtaal.views.widgets.shortcutswindow import ShortcutsWindow
-        ShortcutsWindow(self.main_controller.view.main_window)
+        from virtaal.views.widgets.shortcutswindow import show_shortcuts
+        show_shortcuts(self.main_controller.view.main_window)
 
     def open_file(self, filename=None):
         self.main_controller.open_file(filename)

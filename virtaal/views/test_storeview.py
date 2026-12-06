@@ -171,6 +171,15 @@ def _settle(frames=200):
         Gtk.main_iteration_do(False)
 
 
+def _wait_until(condition, what, timeout=10):
+    """Run the main loop until condition() holds: a fixed number of
+        iterations can end before GTK's next layout (#5145)."""
+    deadline = time.monotonic() + timeout
+    while not condition() and time.monotonic() < deadline:
+        Gtk.main_iteration_do(False)
+    assert condition(), 'Timed out waiting for %s' % what
+
+
 def _settle_editing(treeview, timeout=10):
     """Settle until the tree view has restarted editing: Enter is ignored
         while that is pending, and on Windows 200 frames weren't always
@@ -573,10 +582,13 @@ class TestThreeFormStateKeys(_PluralStateKeys):
 
 def _event_window(widget):
     """The input-only window a no-window button gets its clicks through."""
-    alloc = widget.get_allocation()
+    # By owner, not by geometry: another widget's input window can have
+    # the same geometry, and GTK hands an event to its window's owner
+    # (#5145).
     for child in widget.get_window().get_children():
-        if child.get_window_type() == Gdk.WindowType.CHILD and \
-                child.get_geometry()[:] == (alloc.x, alloc.y, alloc.width, alloc.height):
+        event = Gdk.Event.new(Gdk.EventType.BUTTON_PRESS)
+        event.button.window = child
+        if Gtk.get_event_widget(event) is widget:
             return child
     raise AssertionError('No event window for %r' % widget)
 
@@ -590,6 +602,10 @@ class TestStateButtons(_PluralStateKeys):
     def _click(self, button):
         # A real press and release, as the mouse gives them: emitting
         # "clicked" doesn't move the focus.
+        # Until it is laid out, the button's input window is a 1x1 one
+        # at -1,-1, off the click.
+        _wait_until(lambda: button.get_mapped() and button.get_allocated_width() > 2,
+                    '%r to be laid out' % button)
         window = _event_window(button)
         pointer = Gdk.Display.get_default().get_default_seat().get_pointer()
         for event_type in (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.BUTTON_RELEASE):

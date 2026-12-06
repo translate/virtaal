@@ -718,7 +718,9 @@ class SearchMode(BaseMode):
         if self._search_bg_provider is not None:
             style.remove_provider(self._search_bg_provider)
         provider = Gtk.CssProvider()
-        provider.load_from_data(('* { background-color: %s; background-image: none; }' % color).encode())
+        # Not '*': that also matches the entry's selection node, and
+        # selected text then vanishes into the background (#5151).
+        provider.load_from_data(('entry { background-color: %s; background-image: none; }' % color).encode())
         style.add_provider(provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self._search_bg_provider = provider
 

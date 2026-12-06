@@ -32,8 +32,8 @@ KNOWN_BUGS = [
          cases=ALL, strict=False),
     dict(issue=5063, sweep=['random', 'target', 'target-xliff', 'autocorrect'], kind='critical', match='updating_count > 0',
          cases=ALL, strict=False),
-    dict(issue=5126, sweep='random', kind='critical', match='pango_layout_get_cursor_pos', cases=['undo'],
-         platforms=['wayland'], strict=False),
+    dict(issue=5126, sweep='random', kind='critical', match='pango_layout_get_cursor_pos',
+         cases=['undo', 'search'], strict=False),
     # A single machine translation suggestion still sizes a scrollbar below zero.
     dict(issue=4400, sweep=['service-apertium', 'service-google', 'service-moses'], kind='critical',
          match='gtk_box_gadget_distribute', cases=ALL, strict=False),

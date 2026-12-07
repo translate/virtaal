@@ -115,7 +115,9 @@ def child_env(home):
     env['PYTHONFAULTHANDLER'] = '1'
     env['PYTHONIOENCODING'] = 'utf-8'
     # No accessibility bus under Xvfb; GTK would warn about it at start-up.
-    env['NO_AT_BRIDGE'] = '1'
+    # run_a11y.sh starts one.
+    if os.environ.get('FUZZ_ACCESSIBILITY') != '1':
+        env['NO_AT_BRIDGE'] = '1'
     # Anything that still tries the network fails fast instead of
     # making results depend on it; the local TM server stays reachable.
     for name in ('http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY'):

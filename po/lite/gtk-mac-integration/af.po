@@ -1,10 +1,11 @@
+# F Wolff <friedel@translate.org.za>, 2026.
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-10-06 08:09+0100\n"
-"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"PO-Revision-Date: 2026-12-05 13:54+0200\n"
+"Last-Translator: F Wolff <friedel@translate.org.za>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -14,19 +15,19 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 msgid "About %s"
-msgstr ""
+msgstr "Aangaande %s"
 
 msgid "Hide %s"
-msgstr ""
+msgstr "Versteek %s"
 
 msgid "Hide Others"
-msgstr ""
+msgstr "Versteek ander"
 
 msgid "Quit %s"
-msgstr ""
+msgstr "Sluit %s af"
 
 msgid "Services"
-msgstr ""
+msgstr "Dienste"
 
 msgid "Show All"
-msgstr ""
+msgstr "Wys almal"

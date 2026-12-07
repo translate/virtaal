@@ -66,6 +66,29 @@ mkdir -p "$OUT/adwaita-legacy"
 tar xJf "$OUT/tools/adwaita-icon-theme-legacy-$ADWAITA_LEGACY_VERSION.tar.xz" -C "$OUT/adwaita-legacy" --strip-components=1
 export VIRTAAL_ADWAITA_LEGACY="$OUT/adwaita-legacy"
 
+# GTK's and GLib's catalogs: Ubuntu keeps them in its language packs.
+# Unpacked, not installed: a pack depends on its language's other packs.
+# Each pack's updates come after its base.
+rm -rf "$OUT/langpacks" "$OUT/langpack-debs"
+mkdir -p "$OUT/langpacks" "$OUT/langpack-debs"
+packs="$(python3 devsupport/packaging/linux/language_packs.py po/LINGUAS)"
+debs=()
+for pack in $packs; do
+    debs+=("language-pack-gnome-$pack-base" "language-pack-gnome-$pack")
+done
+for attempt in 1 2 3; do
+    (cd "$OUT/langpack-debs" && timeout 300 apt-get download -q "${debs[@]}") && break
+    [ "$attempt" = 3 ] && exit 1
+done
+for deb in "$OUT"/langpack-debs/*-base_*.deb; do
+    dpkg-deb -x "$deb" "$OUT/langpacks"
+done
+for deb in "$OUT"/langpack-debs/*.deb; do
+    case "$deb" in *-base_*) ;; *) dpkg-deb -x "$deb" "$OUT/langpacks" ;; esac
+done
+rm -rf "$OUT/langpack-debs"
+export VIRTAAL_LANGPACKS="$OUT/langpacks/usr/share/locale-langpack"
+
 # enchant, built relocatable: Ubuntu's always looks for its providers in
 # /usr/lib, so it would never find the bundled ones. Only the hunspell
 # provider. gtkspell3 links this one, as PyInstaller resolves it first.

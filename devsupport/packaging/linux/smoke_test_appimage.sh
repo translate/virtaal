@@ -44,6 +44,15 @@ stage "bundled translations"
 LANGUAGE=de run --help | tee "$LOGS/help.txt"
 grep -q "Fehleranalysefeatures aktivieren" "$LOGS/help.txt"
 
+stage "GTK's and GLib's own translations"
+echo 'import gettext, os, sys; d = os.path.join(sys._MEIPASS, "share", "locale"); print("af: " + " / ".join(gettext.translation(dom, d, ["af"]).gettext(s) for dom, s in (("gtk30", "_Save"), ("glib20", "Usage:"))))' \
+    | run --run-module code > "$LOGS/library-catalogs.txt" 2>&1 || true
+cat "$LOGS/library-catalogs.txt"
+if ! grep -q "af: _Stoor / Gebruik:" "$LOGS/library-catalogs.txt"; then
+    echo "GTK's or GLib's Afrikaans catalog isn't bundled" >&2
+    exit 1
+fi
+
 stage "an XLIFF target survives being viewed and saved"
 # translate-toolkit 3.19 and older drop the text after an XML comment
 # and a segment's leading space.

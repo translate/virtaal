@@ -12,7 +12,10 @@ ROOT = Path(os.getcwd())
 
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "devsupport" / "packaging"))
+sys.path.insert(0, str(ROOT / "devsupport" / "packaging" / "linux"))
+import language_packs  # noqa: E402
 import pyinstaller_common as common  # noqa: E402
+from virtaal.support.libi18n import lite  # noqa: E402
 
 LANGUAGES = common.languages(ROOT)
 
@@ -28,6 +31,27 @@ def _required(path):
 
 
 mo_files = common.mo_files(ROOT)
+
+# GTK's, GLib's and GtkSpell's catalogs, from the language packs
+# build_appimage.sh unpacks, merged with any lite catalog.
+LANGPACKS = Path(os.environ["VIRTAAL_LANGPACKS"])
+LITE = set(lite.read_linguas(ROOT / "po" / "LINGUAS-lite"))
+LIBRARY_CATALOGS = ROOT / "build" / "appimage" / "locale"
+shutil.rmtree(LIBRARY_CATALOGS, ignore_errors=True)
+for _lang in lite.bundle_languages(LANGUAGES):
+    for _domain in ("gtk30", "glib20", "gtkspell3"):
+        _upstream = LANGPACKS / _lang / "LC_MESSAGES" / (_domain + ".mo")
+        _lite = ROOT / "po" / "lite" / _domain / (_lang + ".po")
+        if "%s/%s" % (_domain, _lang) not in LITE:
+            _lite = None
+        if _lite is not None:
+            _mo = LIBRARY_CATALOGS / _lang / (_domain + ".mo")
+            lite.merge(str(_upstream), str(_lite), str(_mo))
+        elif _upstream.is_file():
+            _mo = _upstream
+        else:
+            continue
+        mo_files.append((str(_mo), "share/locale/%s/LC_MESSAGES" % _lang))
 
 # libgettextpo, for the msgfmt check (virtaal/support/gettextpo.py).
 # Loaded with ctypes, so nothing else pulls it in.
@@ -149,6 +173,9 @@ if not any(dest.endswith("GtkSpell-3.0.typelib") for dest, _src, _kind in a.data
     raise SystemExit("GtkSpell-3.0.typelib isn't bundled")
 
 common.check_catalogs(a.datas, mo_files, LANGUAGES)
+_missing = language_packs.missing(LANGUAGES, [os.path.normpath(dest) for dest, _src, _kind in a.datas])
+if _missing:
+    raise SystemExit("Shipped languages missing GTK's or GLib's catalogs: %r" % _missing)
 
 pyz = PYZ(a.pure, a.zipped_data)  # noqa: F821
 

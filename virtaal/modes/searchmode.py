@@ -5,6 +5,7 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import bisect
 import logging
 import re
 
@@ -101,6 +102,9 @@ class SearchMode(BaseMode):
         # (unit id, part, part_n) -> the text self.matches' offsets into
         # it were last computed against; see _sync_matches_for_key().
         self._match_text_cache = {}
+        # textbox -> (adjustment, handler id, highlighted span or None);
+        # see _highlight_textbox_matches().
+        self._scroll_watch = {}
 
     def _create_widgets(self):
         # Widgets for search functionality (in first row)
@@ -379,6 +383,9 @@ class SearchMode(BaseMode):
             self.controller.main_controller.unit_controller.disconnect(self._unit_modified_id)
             self._unit_modified_id = 0
         self._disconnect_undo_redo()
+        for adjustment, handler_id, _span in getattr(self, '_scroll_watch', {}).values():
+            adjustment.disconnect(handler_id)
+        self._scroll_watch = {}
 
         self.matches = []
         self._match_text_cache = {}
@@ -546,7 +553,21 @@ class SearchMode(BaseMode):
 
         # Each tag on a long line costs time growing with the line, so
         # thousands of matches (every space in a long text) froze it (#4452).
-        ranges = ranges[:MAX_HIGHLIGHTED]
+        # Highlight those around what the box shows, not the first ones:
+        # at the end of a long text no match looked highlighted.
+        span = None
+        if len(ranges) > MAX_HIGHLIGHTED:
+            top, bottom = self._visible_offsets(textbox)
+            first = bisect.bisect_left([end for _start, end in ranges], top)
+            shown = bisect.bisect_right([start for start, _end in ranges], bottom) - first
+            first -= max(0, MAX_HIGHLIGHTED - shown) // 2
+            first = max(0, min(first, len(ranges) - MAX_HIGHLIGHTED))
+            span = (
+                ranges[first][0] if first > 0 else 0,
+                ranges[first + MAX_HIGHLIGHTED - 1][1] if first + MAX_HIGHLIGHTED < len(ranges) else None,
+            )
+            ranges = ranges[first:first + MAX_HIGHLIGHTED]
+        self._watch_scrolling(textbox, span)
 
         gui_info = getattr(textbox.elem, 'gui_info', None)
         elem_len = len(textbox.elem) if gui_info else None
@@ -574,6 +595,51 @@ class SearchMode(BaseMode):
 
         if select_iters:
             buff.select_range(select_iters[1], select_iters[0])
+
+    def _visible_offsets(self, textbox):
+        """The tree indexes of the first and last character the box shows."""
+        gui_info = getattr(textbox.elem, 'gui_info', None)
+        rect = textbox.get_visible_rect()
+        offsets = []
+        for y in (rect.y, rect.y + rect.height):
+            _found, itr = textbox.get_iter_at_location(rect.x, y)
+            offset = itr.get_offset()
+            offsets.append(gui_info.gui_to_tree_index(offset) if gui_info else offset)
+        return tuple(offsets)
+
+    def _watch_scrolling(self, textbox, span):
+        """Re-highlight when the box scrolls outside C{span}, the part of
+            its text highlighted; None: every match is."""
+        adjustment = textbox.props.vadjustment
+        old = self._scroll_watch.get(textbox)
+        if old is not None and old[0] is not adjustment:
+            old[0].disconnect(old[1])
+            old = None
+        if old is None:
+            if span is None or adjustment is None:
+                self._scroll_watch.pop(textbox, None)
+                return
+            handler_id = adjustment.connect('value-changed', self._on_textbox_scrolled, textbox)
+        else:
+            handler_id = old[1]
+        self._scroll_watch[textbox] = (adjustment, handler_id, span)
+
+    def _on_textbox_scrolled(self, _adjustment, textbox):
+        span = self._scroll_watch.get(textbox, (None, None, None))[2]
+        if span is None or not textbox.props.visible:
+            return
+        top, bottom = self._visible_offsets(textbox)
+        if top >= span[0] and (span[1] is None or bottom <= span[1]):
+            return
+        # Once per scroll, after the scrolling it is part of.
+        self._scroll_watch[textbox] = self._scroll_watch[textbox][:2] + (None,)
+        GLib.idle_add(self._rehighlight_scrolled, textbox)
+
+    def _rehighlight_scrolled(self, textbox):
+        if textbox in self._scroll_watch and textbox.props.visible \
+                and getattr(self.filter, 're_search', None) is not None:
+            self._highlight_textbox_matches(textbox, select_match=False)
+        return False
 
     def _make_highlight_tag(self):
         tag = Gtk.TextTag(name='search_highlight')

@@ -258,6 +258,8 @@ class MainView(BaseView):
             self._setup_macos_integration()
         elif platform.is_windows:
             self._setup_windows_integration()
+        elif platform.is_flatpak:
+            self._setup_flatpak_integration()
 
         self.main_window.connect('destroy', self._on_quit)
         self.main_window.connect('delete-event', self._on_quit)
@@ -427,6 +429,41 @@ class MainView(BaseView):
 
     def _setup_windows_integration(self):
         self._start_appearance_polling(self._detect_windows_is_dark)
+
+    def _setup_flatpak_integration(self):
+        # The sandbox has only its runtime's themes, so the desktop's dark
+        # setting arrives only through the settings portal (#5164).
+        # Outside a Flatpak the host's GTK theme already follows it, and
+        # the portal's "no preference" would undo a dark theme chosen in
+        # GTK's own settings.ini.
+        from virtaal.support import portal_settings
+        self._theme_overridden = False
+        self._portal_settings = (
+            portal_settings.PortalSetting(
+                portal_settings.APPEARANCE, 'color-scheme', self._on_portal_color_scheme),
+            portal_settings.PortalSetting(
+                portal_settings.GNOME_INTERFACE, 'gtk-theme', self._on_portal_gtk_theme),
+        )
+        for setting in self._portal_settings:
+            setting.start()
+
+    def _on_portal_color_scheme(self, value):
+        from virtaal.support.portal_settings import prefers_dark
+        is_dark = prefers_dark(value)
+        self._apply_appearance(lambda: is_dark)
+
+    def _on_portal_gtk_theme(self, name):
+        # GTK takes the host's theme name from the portal too (Yaru-dark on
+        # Ubuntu); one the sandbox lacks loads as Adwaita without its dark
+        # variant, so name Adwaita instead.
+        from virtaal.support.portal_settings import sandbox_theme, theme_exists
+        if not isinstance(name, str) or (theme_exists(name) and not self._theme_overridden):
+            return
+        self._theme_overridden = True
+        theme = sandbox_theme(name)
+        settings = Gtk.Settings.get_default()
+        if settings.get_property('gtk-theme-name') != theme:
+            settings.set_property('gtk-theme-name', theme)
 
     def _setup_recent_files(self):
         from virtaal.views import recent

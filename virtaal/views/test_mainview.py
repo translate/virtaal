@@ -30,7 +30,7 @@ from gi.repository import Gdk, Gtk
 
 from virtaal.common import pan_app
 from virtaal.common.platform import platform
-from virtaal.views import mainview
+from virtaal.views import baseview, mainview
 from virtaal.views.mainview import MainView
 
 
@@ -2128,6 +2128,175 @@ def test_setup_windows_integration_polls_the_windows_dark_mode_detector(monkeypa
 
     assert applied == [view._detect_windows_is_dark]
     assert scheduled == [(2, view._poll_appearance, (view._detect_windows_is_dark,))]
+
+
+class _FakeThemeSettings:
+    """Gtk.Settings' two theme properties, with GTK's priority: once the
+        app sets one, GDK's portal updates no longer change it."""
+
+    def __init__(self, theme, prefer_dark=False):
+        self.values = {'gtk-theme-name': theme, 'gtk-application-prefer-dark-theme': prefer_dark}
+        self.app_set = set()
+
+    def get_property(self, name):
+        return self.values[name]
+
+    def set_property(self, name, value):
+        self.values[name] = value
+        self.app_set.add(name)
+
+    def gdk_update(self, name, value):
+        if name not in self.app_set:
+            self.values[name] = value
+
+    def looks_dark(self):
+        # A theme GTK can't find loads as Adwaita without the dark variant.
+        from virtaal.support.portal_settings import theme_exists
+        return theme_exists(self.values['gtk-theme-name']) and self.values['gtk-application-prefer-dark-theme']
+
+
+def _flatpak_view(monkeypatch, settings):
+    from virtaal.support import portal_settings
+    started = []
+    monkeypatch.setattr(portal_settings.PortalSetting, 'start', lambda self: started.append(self))
+    # The runtime's themes, whatever this machine has.
+    monkeypatch.setattr(portal_settings, 'theme_exists', lambda name: name in ('Adwaita', 'HighContrast'))
+    monkeypatch.setattr(mainview.Gtk.Settings, 'get_default', lambda: settings)
+    view = MainView.__new__(MainView)
+    view._setup_flatpak_integration()
+    return {(watcher.namespace, watcher.key): watcher._on_change for watcher in started}
+
+
+def _ubuntu_appearance(settings, watchers, dark, gdk_first):
+    """What Ubuntu's Settings > Appearance > Dark/Light sends: GDK takes
+        gtk-theme from the portal itself, as Virtaal does."""
+    theme = 'Yaru-dark' if dark else 'Yaru'
+    for namespace, key, value in (
+        ('org.gnome.desktop.interface', 'color-scheme', 'prefer-dark' if dark else 'default'),
+        ('org.freedesktop.appearance', 'color-scheme', 1 if dark else 0),
+        ('org.gnome.desktop.interface', 'gtk-theme', theme),
+        ('org.gnome.desktop.interface', 'icon-theme', theme),
+    ):
+        gdk = (lambda: settings.gdk_update('gtk-theme-name', value)) if key == 'gtk-theme' else (lambda: None)
+        ours = watchers.get((namespace, key), lambda value: None)
+        if gdk_first:
+            gdk()
+        ours(value)
+        if not gdk_first:
+            gdk()
+
+
+def test_setup_flatpak_integration_watches_the_colour_scheme_and_gtk_theme(monkeypatch):
+    watchers = _flatpak_view(monkeypatch, _FakeThemeSettings('Adwaita'))
+
+    assert set(watchers) == {('org.freedesktop.appearance', 'color-scheme'),
+                             ('org.gnome.desktop.interface', 'gtk-theme')}
+
+
+def test_flatpak_follows_the_portal_colour_scheme(monkeypatch):
+    settings = _FakeThemeSettings('Adwaita')
+    watchers = _flatpak_view(monkeypatch, settings)
+    on_color_scheme = watchers[('org.freedesktop.appearance', 'color-scheme')]
+    seen = []
+
+    for value in (1, 0, 2, 1, 'x'):
+        on_color_scheme(value)
+        seen.append(settings.values['gtk-application-prefer-dark-theme'])
+
+    assert seen == [True, False, False, True, True]
+
+
+@pytest.mark.parametrize('gdk_first', [True, False], ids=['gdk-first', 'virtaal-first'])
+@pytest.mark.parametrize('start_dark', [False, True], ids=['from-light', 'from-dark'])
+def test_flatpak_follows_ubuntus_appearance_switch_without_yaru(monkeypatch, gdk_first, start_dark):
+    # The runtime has no Yaru: GTK loads Yaru-dark as plain (light) Adwaita.
+    settings = _FakeThemeSettings('Yaru-dark' if start_dark else 'Yaru')
+    watchers = _flatpak_view(monkeypatch, settings)
+    watchers[('org.freedesktop.appearance', 'color-scheme')](1 if start_dark else 0)
+    watchers[('org.gnome.desktop.interface', 'gtk-theme')](settings.values['gtk-theme-name'])
+    assert settings.looks_dark() == start_dark
+
+    seen = []
+    for dark in (not start_dark, start_dark, not start_dark):
+        _ubuntu_appearance(settings, watchers, dark, gdk_first)
+        seen.append(settings.looks_dark())
+
+    assert seen == [not start_dark, start_dark, not start_dark]
+    assert settings.values['gtk-theme-name'] == 'Adwaita'
+
+
+def test_flatpak_keeps_a_host_theme_the_sandbox_has(monkeypatch):
+    settings = _FakeThemeSettings('HighContrast')
+    watchers = _flatpak_view(monkeypatch, settings)
+
+    watchers[('org.gnome.desktop.interface', 'gtk-theme')]('HighContrast')
+
+    assert settings.app_set == set()
+
+
+def test_flatpak_follows_the_host_back_to_a_theme_the_sandbox_has(monkeypatch):
+    settings = _FakeThemeSettings('Yaru')
+    watchers = _flatpak_view(monkeypatch, settings)
+    on_theme = watchers[('org.gnome.desktop.interface', 'gtk-theme')]
+
+    on_theme('Yaru')
+    on_theme('HighContrast')
+
+    assert settings.values['gtk-theme-name'] == 'HighContrast'
+    on_theme(None)
+    assert settings.values['gtk-theme-name'] == 'HighContrast'
+
+
+def test_a_missing_host_theme_loses_dark_in_real_gtk_until_adwaita_is_named():
+    settings = Gtk.Settings.get_default()
+    entry = Gtk.Entry()
+
+    def base():
+        return entry.get_style_context().lookup_color('theme_base_color')[1]
+
+    view = MainView.__new__(MainView)
+    view._theme_overridden = False
+    names = ('gtk-theme-name', 'gtk-application-prefer-dark-theme')
+    original = [settings.get_property(name) for name in names]
+    try:
+        settings.set_property('gtk-theme-name', 'Adwaita')
+        settings.set_property('gtk-application-prefer-dark-theme', False)
+        light = base().to_string()
+        settings.set_property('gtk-application-prefer-dark-theme', True)
+        dark = base().to_string()
+        assert light != dark
+        settings.set_property('gtk-theme-name', 'No-such-theme-dark')
+        assert base().to_string() == light
+
+        view._on_portal_gtk_theme('No-such-theme-dark')
+
+        assert settings.get_property('gtk-theme-name') == 'Adwaita'
+        assert base().to_string() == dark
+    finally:
+        for name, value in zip(names, original):
+            settings.set_property(name, value)
+        entry.destroy()
+
+
+@pytest.mark.parametrize('is_flatpak, expected', [(True, 1), (False, 0)])
+def test_mainview_follows_the_portal_only_in_a_flatpak(monkeypatch, is_flatpak, expected):
+    # Outside a sandbox the host's GTK theme already follows the
+    # desktop, and "no preference" would undo a dark settings.ini.
+    monkeypatch.setattr(platform, 'is_mac', False)
+    monkeypatch.setattr(platform, 'is_windows', False)
+    monkeypatch.setattr(platform, 'is_flatpak', is_flatpak)
+    calls = []
+    monkeypatch.setattr(MainView, '_setup_flatpak_integration', lambda self: calls.append(self))
+    monkeypatch.setattr(MainView, '_restore_window_geometry', lambda self: None)
+    monkeypatch.setattr(mainview.GLib, 'idle_add', lambda *args, **kwargs: None)
+    # A fresh virtaal.ui, as MainView's own menus get rearranged.
+    monkeypatch.setattr(baseview, '_builders', {})
+
+    view = MainView(SimpleNamespace(connect=lambda *args: None, quit=lambda: None))
+    try:
+        assert len(calls) == expected
+    finally:
+        view.main_window.destroy()
 
 
 def test_setup_recent_files_wires_the_recent_chooser_into_its_menu(monkeypatch):

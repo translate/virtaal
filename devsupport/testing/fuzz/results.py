@@ -21,11 +21,18 @@ import sys
 import urllib.request
 
 ALL = '*'
-PLATFORMS = ('linux', 'wayland', 'macos', 'windows')
+PLATFORMS = ('linux', 'wayland', 'macos', 'windows', 'fedora')
 
 
 def current_platform():
-    """'linux' is X11; 'wayland' when GTK is made to use Wayland."""
+    """'linux' is X11; 'wayland' when GTK is made to use Wayland.
+    FUZZ_PLATFORM names one outright, e.g. 'fedora' for the job in a
+    Fedora container."""
+    named = os.environ.get('FUZZ_PLATFORM')
+    if named:
+        if named not in PLATFORMS:
+            raise ValueError('FUZZ_PLATFORM=%s is none of %s' % (named, ', '.join(PLATFORMS)))
+        return named
     if sys.platform.startswith('win'):
         return 'windows'
     if sys.platform == 'darwin':

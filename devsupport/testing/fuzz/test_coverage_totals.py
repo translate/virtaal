@@ -14,7 +14,8 @@ from record import OUTSIDE_CASE
 
 KNOWN = [dict(issue=1, sweep='file-xlf', kind='save-unreadable', match='XMLSyntaxError', cases=['entity expansion'])]
 JOBS = {'fuzz-linux': {'result': 'success', 'outputs': {}}, 'fuzz-wayland': {'result': 'success', 'outputs': {}},
-        'fuzz-macos': {'result': 'success', 'outputs': {}}, 'fuzz-windows': {'result': 'cancelled', 'outputs': {}}}
+        'fuzz-macos': {'result': 'success', 'outputs': {}}, 'fuzz-windows': {'result': 'cancelled', 'outputs': {}},
+        'fuzz-fedora': {'result': 'failure', 'outputs': {}}}
 
 
 def _write(path, lines):
@@ -72,6 +73,7 @@ def _artifacts(tmp_path, windows=True):
     Windows was cancelled before results.json, or is missing."""
     root = tmp_path / 'artifacts'
     _sweep_folder(str(root / 'fuzz-results-linux'))
+    _sweep_folder(str(root / 'fuzz-results-fedora'))
     _sweep_folder(str(root / 'fuzz-results-macos' / 'fuzz-results'))
     os.makedirs(str(root / 'fuzz-results-macos' / 'crash-reports'))
     wayland = str(root / 'fuzz-results-wayland')
@@ -102,6 +104,7 @@ def test_reads_a_sweep_platform(tmp_path):
     assert (linux['sweeps'], linux['sweep_cases']) == (2, 5)
     assert (linux['new'], linux['known'], linux['stale']) == (1, 1, 0)
     assert record['platforms']['macos'] == dict(linux, job='success')
+    assert record['platforms']['fedora'] == dict(linux, job='failure')
 
 
 def test_reads_the_random_part_only(tmp_path):
@@ -165,7 +168,7 @@ def test_append_and_replace_a_rerun(tmp_path):
 def _record(run_id, date, quits, event='schedule', commit='c0ffee', new=0):
     platforms = {p: {'job': 'success', 'artifact': True, 'processes': quits, 'random_actions': 10 * quits,
                      'actions': {'edit_quit': quits, 'navigate': 9 * quits}, 'sweeps': 0, 'sweep_cases': 0,
-                     'new': new, 'known': 0, 'stale': 0} for p in ('linux', 'wayland', 'macos', 'windows')}
+                     'new': new, 'known': 0, 'stale': 0} for p in ('linux', 'wayland', 'macos', 'windows', 'fedora')}
     return dict(_run(run_id, date, event, commit), platforms=platforms)
 
 
@@ -211,10 +214,11 @@ def test_summary():
     text = coverage_totals.summary(RECORDS, NOW, since=coverage_totals.parse_date('2026-11-01'),
                                    since_commit='fix', ancestor=lambda c, of: of in {'fix', 'after-fix'})
     week = text.split('### Last 7 days')[1].split('###')[0]
-    assert '320 random actions, 32 quits (8 on Wayland), 0 sweep cases, 0 new failures.' in week
+    assert '400 random actions, 40 quits (8 on Wayland), 0 sweep cases, 0 new failures.' in week
     assert 'Runs: 2 (1 schedule, 1 workflow_dispatch).' in week
     assert '| Linux (Wayland) | 2 | 0 | 8 | 80 | 8 | 0 | 0 | 0 | 0 |' in week
-    assert '| edit_quit | 8 | 8 | 8 | 8 |' in week
+    assert '| Fedora (X11, AT-SPI client) | 2 | 0 | 8 | 80 | 8 | 0 | 0 | 0 | 0 |' in week
+    assert '| edit_quit | 8 | 8 | 8 | 8 | 8 |' in week
     assert '### Since 2026-11-01' in text
     assert '### Since fix' in text
     assert 'Unfinished' not in text

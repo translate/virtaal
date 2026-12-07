@@ -11,11 +11,11 @@ The sweep (sweep.py) puts every corpus value through every text input in
 a fixed order, and opens and saves malformed files and awkward paths. The
 random part then drives the real controllers
 (navigate, switch mode, edit with corpus text, search, undo, save,
-close/reopen, resize, switch between light and dark, edit and quit) for
---duration-seconds, after native crashes and timing problems, such as a
-live GTK object graph torn down in a way that isn't safe against Python's
-garbage collection. Quitting ends the process; the next one goes on with
-the time left.
+close/reopen, resize, switch between light and dark, open and close the
+Help windows, edit and quit) for --duration-seconds, after native crashes
+and timing problems, such as a live GTK object graph torn down in a way
+that isn't safe against Python's garbage collection. Quitting ends the
+process; the next one goes on with the time left.
 
 Both run as child processes with an isolated, offline config. This
 process matches their failures against known_bugs.py and writes a summary
@@ -373,6 +373,7 @@ class Fuzzer:
             (10, 'resize_window', self._act_resize_window),
             (10, 'advance_state', self._act_advance_state),
             (5, 'switch_theme', self._act_switch_theme),
+            (3, 'help_window', self._act_help_window),
             # Each quit starts a new process.
             (0.2, 'edit_quit', self._act_edit_quit),
         ]
@@ -464,6 +465,21 @@ class Fuzzer:
         settings = self.Gtk.Settings.get_default()
         dark = settings.get_property('gtk-application-prefer-dark-theme')
         settings.set_property('gtk-application-prefer-dark-theme', not dark)
+
+    def _act_help_window(self):
+        # Help > About or Keyboard Shortcuts, then its close button.
+        item = self.rng.choice(['mnu_about', 'mnu_shortcuts'])
+        self.log('  %s' % item)
+        shown = [w for w in self.Gtk.Window.list_toplevels() if w.get_visible()]
+        self.main_controller.view.gui.get_object(item).activate()
+        deadline = time.monotonic() + 0.5
+        while time.monotonic() < deadline:
+            while self.Gtk.events_pending():
+                self.Gtk.main_iteration()
+            time.sleep(0.01)
+        for window in self.Gtk.Window.list_toplevels():
+            if window.get_visible() and window not in shown:
+                window.close()
 
     def _act_edit_quit(self):
         # As closing the window does, from the main loop; the save prompt

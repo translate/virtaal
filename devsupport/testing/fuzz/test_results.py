@@ -7,6 +7,7 @@
 
 import types
 
+import pytest
 import results
 
 
@@ -137,7 +138,17 @@ def test_known_bug_list_is_well_formed():
 
 def test_wayland_is_a_platform_of_its_own(monkeypatch):
     monkeypatch.setattr(results, 'sys', types.SimpleNamespace(platform='linux'))
+    monkeypatch.delenv('FUZZ_PLATFORM', raising=False)
     monkeypatch.setenv('GDK_BACKEND', 'wayland')
     assert results.current_platform() == 'wayland'
     monkeypatch.delenv('GDK_BACKEND')
     assert results.current_platform() == 'linux'
+
+
+def test_fuzz_platform_names_one(monkeypatch):
+    monkeypatch.setattr(results, 'sys', types.SimpleNamespace(platform='linux'))
+    monkeypatch.setenv('FUZZ_PLATFORM', 'fedora')
+    assert results.current_platform() == 'fedora'
+    monkeypatch.setenv('FUZZ_PLATFORM', 'fedora-44')
+    with pytest.raises(ValueError, match='fedora-44'):
+        results.current_platform()

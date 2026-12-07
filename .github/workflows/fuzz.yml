@@ -191,6 +191,101 @@ jobs:
           path: fuzz-results/
           if-no-files-found: ignore
 
+  fuzz-fedora:
+    # Fedora's newer GTK, GLib and PyGObject, with an AT-SPI client
+    # connected as a screen reader would be (run_a11y.sh).
+    needs: timeouts
+    runs-on: ubuntu-24.04
+    container: fedora:45
+    timeout-minutes: ${{ fromJSON(needs.timeouts.outputs.sweep) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install system dependencies
+        # Downloads first, each attempt time-limited, then installs offline.
+        env:
+          PACKAGES: >-
+            adwaita-icon-theme
+            at-spi2-atk
+            at-spi2-core
+            dbus-daemon
+            dbus-tools
+            dejavu-sans-fonts
+            enchant2
+            gcc
+            gdb
+            git
+            gobject-introspection
+            gtk3
+            gtkspell3
+            hunspell-en-US
+            iso-codes
+            libcurl-devel
+            librsvg2
+            openssl-devel
+            python3-devel
+            python3-gobject
+            python3-pip
+            xauth
+            xorg-x11-server-Xvfb
+        run: |
+          set -euo pipefail
+          fetch() {
+            for attempt in 1 2 3; do
+              timeout 300 "$@" && return 0
+              [ "$attempt" = 3 ] || sleep 10
+            done
+            return 1
+          }
+          fetch dnf makecache -q
+          # shellcheck disable=SC2086  # word-split the package list
+          fetch dnf install -y -q --setopt=install_weak_deps=False --downloadonly $PACKAGES
+          # shellcheck disable=SC2086  # word-split the package list
+          dnf install -y -q --setopt=install_weak_deps=False $PACKAGES
+
+      - uses: actions/checkout@v7
+
+      - name: Create venv with system site-packages
+        # Fedora's own PyGObject, not one built from PyPI.
+        run: |
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Install virtaal
+        run: |
+          pip install --upgrade pip
+          pip install .[spellcheck] pytest
+
+      - name: Versions
+        run: |
+          python -c 'import gi; gi.require_version("Gtk", "3.0"); from gi.repository import GLib, Gtk; print("GTK %d.%d.%d, GLib %d.%d.%d, PyGObject %s" % (Gtk.get_major_version(), Gtk.get_minor_version(), Gtk.get_micro_version(), GLib.MAJOR_VERSION, GLib.MINOR_VERSION, GLib.MICRO_VERSION, gi.__version__))'
+          rpm -q gtk3 glib2 python3-gobject at-spi2-core python3
+
+      - name: Test the fuzzer
+        run: python -m pytest -p no:cacheprovider devsupport/testing/fuzz
+
+      - name: Fuzz
+        run: |
+          xvfb-run -a --server-args="-screen 0 1024x768x24" \
+            devsupport/testing/fuzz/run_a11y.sh \
+            devsupport/testing/fuzz/run_fuzz.sh \
+            --duration-seconds "$DURATION_SECONDS" \
+            --results fuzz-results
+        env:
+          FUZZ_PLATFORM: fedora
+          PYTHONFAULTHANDLER: "1"
+          DURATION_SECONDS: ${{ inputs.duration_seconds || 600 }}
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Upload fuzz results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-results-fedora
+          path: fuzz-results/
+          if-no-files-found: ignore
+
   fuzz-macos:
     needs: timeouts
     runs-on: macos-latest
@@ -346,7 +441,7 @@ jobs:
     # Adds this run's counts to the record on the fuzz-coverage branch,
     # also when a fuzz job failed or was cancelled. Pushes to that branch,
     # not main, as track-download-stats.yml does; the first run creates it.
-    needs: [timeouts, fuzz-linux, fuzz-wayland, fuzz-macos, fuzz-windows]
+    needs: [timeouts, fuzz-linux, fuzz-wayland, fuzz-fedora, fuzz-macos, fuzz-windows]
     if: ${{ always() && needs.timeouts.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10

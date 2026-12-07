@@ -49,7 +49,8 @@ import results  # noqa: E402
 from record import OUTSIDE_CASE  # noqa: E402
 
 ARTIFACT = 'fuzz-results-%s'
-LABELS = {'linux': 'Linux (X11)', 'wayland': 'Linux (Wayland)', 'macos': 'macOS', 'windows': 'Windows'}
+LABELS = {'linux': 'Linux (X11)', 'wayland': 'Linux (Wayland)', 'macos': 'macOS', 'windows': 'Windows',
+          'fedora': 'Fedora (X11, AT-SPI client)'}
 QUIT = 'edit_quit'
 DISPLAY = re.compile(r'\bdisplay (Gdk\w+)')
 RANDOM_JSONL = re.compile(r'^random-\d+\.jsonl$')

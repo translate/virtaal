@@ -15,6 +15,7 @@ which is never returned by a real click - clicking Open/Save silently
 did nothing, no error.
 """
 
+import builtins
 import ctypes
 import os
 import sys
@@ -43,6 +44,22 @@ class _FakeChooser:
         self._response = response
         self._filename = filename
         self.title = None
+        self.filters = []
+        self.filter = None
+        self.current_name = None
+        self.runs = 0
+
+    def list_filters(self):
+        return list(self.filters)
+
+    def add_filter(self, file_filter):
+        self.filters.append(file_filter)
+
+    def remove_filter(self, file_filter):
+        self.filters.remove(file_filter)
+
+    def set_filter(self, file_filter):
+        self.filter = file_filter
 
     def set_title(self, title):
         self.title = title
@@ -51,12 +68,15 @@ class _FakeChooser:
         pass
 
     def set_current_name(self, name):
-        pass
+        self.current_name = name
 
     def set_transient_for(self, window):
         pass
 
     def run(self):
+        self.runs += 1
+        if isinstance(self._response, list):
+            return self._response.pop(0)
         return self._response
 
     def hide(self):
@@ -103,6 +123,144 @@ def test_show_save_dialog_returns_filename_on_accept():
     view = _make_view_with_chooser(
         'save_chooser', _FakeChooser(Gtk.ResponseType.ACCEPT))
     assert view.show_save_dialog('Save', current_filename='/tmp/test.po') == '/tmp/test.po'
+
+
+def _patterns(file_filter):
+    _name, entries = file_filter.to_gvariant()
+    return [pattern for _type, pattern in entries]
+
+
+@pytest.mark.parametrize('store_type, current, name, patterns', [
+    ('Gettext PO file', 'af.po', 'Gettext PO file', ['*.po', '*.pot']),
+    ('Gettext PO file', 'virtaal.pot', 'Gettext PO file', ['*.pot', '*.po']),
+    ('Gettext PO file', 'af.po.gz', 'Gettext PO file', ['*.po', '*.pot']),
+    ('XLIFF Translation File', 'doc.xliff', 'XLIFF Translation File', ['*.xliff', '*.xlf', '*.sdlxliff']),
+    ('Qt Linguist Translation File', 'app_af.ts', 'Qt Linguist Translation File', ['*.ts']),
+])
+def test_save_dialog_offers_the_files_format_selected(monkeypatch, store_type, current, name, patterns):
+    # Windows shows an empty "Save as type" without a filter, and takes
+    # the extension it adds from the selected one (#5172).
+    monkeypatch.setattr(builtins, '_', lambda text: 'T:' + text)
+    chooser = _FakeChooser(Gtk.ResponseType.CANCEL)
+    view = _make_view_with_chooser('save_chooser', chooser)
+
+    view.show_save_dialog('Save', current_filename='/tmp/' + current, store_type=store_type)
+
+    assert [f.get_name() for f in chooser.filters] == ['T:' + name, 'T:All Files']
+    assert _patterns(chooser.filters[0]) == patterns
+    assert _patterns(chooser.filters[1]) == ['*']
+    assert chooser.filter is chooser.filters[0]
+
+
+def test_save_dialog_replaces_the_previous_files_filters():
+    chooser = _FakeChooser(Gtk.ResponseType.CANCEL)
+    view = _make_view_with_chooser('save_chooser', chooser)
+
+    view.show_save_dialog('Save', current_filename='/tmp/af.po', store_type='Gettext PO file')
+    view.show_save_dialog('Save', current_filename='/tmp/doc.xlf', store_type='XLIFF Translation File')
+
+    assert len(chooser.filters) == 2
+    assert _patterns(chooser.filters[0])[0] == '*.xlf'
+
+
+def test_save_dialog_without_a_format_offers_all_files():
+    chooser = _FakeChooser(Gtk.ResponseType.ACCEPT, filename='/tmp/bundle')
+    view = _make_view_with_chooser('save_chooser', chooser)
+
+    assert view.show_save_dialog('Save', current_filename='/tmp/a.zip') == '/tmp/bundle'
+    assert [_patterns(f) for f in chooser.filters] == [['*']]
+
+
+def test_the_real_save_chooser_takes_the_filters():
+    view = MainView.__new__(MainView)
+    view.main_window = None
+
+    view._set_save_filters('Gettext PO file', ['po', 'pot'])
+    view._set_save_filters('XLIFF Translation File', ['xlf'])
+
+    filters = view.save_chooser.list_filters()
+    assert [_patterns(f) for f in filters] == [['*.xlf'], ['*']]
+    assert view.save_chooser.get_filter() == filters[0]
+
+
+@pytest.mark.parametrize('typed, saved', [
+    ('foo', 'foo.po'),
+    ('foo.po', 'foo.po'),
+    ('foo.PO', 'foo.PO'),
+    ('foo.pot', 'foo.pot'),
+    ('foo.po.gz', 'foo.po.gz'),
+    ('foo.gz', 'foo.gz.po'),
+    # Another format's extension: kept, the file is still written as PO.
+    ('foo.xlf', 'foo.xlf'),
+    ('v1.2 notes', 'v1.2 notes.po'),
+    ('notes.docx', 'notes.docx.po'),
+    ('foo.', 'foo.po'),
+    ('foo.po.', 'foo.po'),
+])
+def test_save_dialog_adds_the_formats_extension(tmp_path, typed, saved):
+    chooser = _FakeChooser(Gtk.ResponseType.ACCEPT, filename=str(tmp_path / typed))
+    view = _make_view_with_chooser('save_chooser', chooser)
+
+    result = view.show_save_dialog('Save', current_filename=str(tmp_path / 'af.po'), store_type='Gettext PO file')
+
+    assert result == str(tmp_path / saved)
+
+
+def test_save_dialog_adds_no_extension_in_a_flatpak(monkeypatch, tmp_path):
+    monkeypatch.setattr(platform, 'is_flatpak', True)
+    chooser = _FakeChooser(Gtk.ResponseType.ACCEPT, filename=str(tmp_path / 'foo'))
+    view = _make_view_with_chooser('save_chooser', chooser)
+
+    result = view.show_save_dialog('Save', current_filename=str(tmp_path / 'af.po'), store_type='Gettext PO file')
+
+    assert result == str(tmp_path / 'foo')
+
+
+def test_save_dialog_adds_the_current_files_own_extension(tmp_path):
+    chooser = _FakeChooser(Gtk.ResponseType.ACCEPT, filename=str(tmp_path / 'foo'))
+    view = _make_view_with_chooser('save_chooser', chooser)
+
+    result = view.show_save_dialog('Save', current_filename=str(tmp_path / 'doc.xliff'), store_type='XLIFF Translation File')
+
+    assert result == str(tmp_path / 'foo.xliff')
+
+
+def test_save_dialog_asks_before_replacing_the_extended_name(tmp_path):
+    # The dialog's own overwrite check saw only "foo", not "foo.po".
+    (tmp_path / 'foo.po').write_text('', encoding='utf-8')
+    chooser = _FakeChooser(Gtk.ResponseType.ACCEPT, filename=str(tmp_path / 'foo'))
+    view = _make_view_with_chooser('save_chooser', chooser)
+    prompts = []
+    view.show_prompt_dialog = lambda **kwargs: prompts.append(kwargs['message']) or True
+
+    result = view.show_save_dialog('Save', current_filename=str(tmp_path / 'af.po'), store_type='Gettext PO file')
+
+    assert result == str(tmp_path / 'foo.po')
+    assert len(prompts) == 1
+    assert 'foo.po' in prompts[0]
+
+
+def test_replace_prompt_names_a_root_folder():
+    view = MainView.__new__(MainView)
+    prompts = []
+    view.show_prompt_dialog = lambda **kwargs: prompts.append(kwargs['message'])
+
+    view._confirm_replace(os.path.join(os.path.abspath(os.sep), 'foo.po'))
+
+    assert os.path.abspath(os.sep) in prompts[0]
+
+
+def test_save_dialog_asks_again_when_not_replacing(tmp_path):
+    (tmp_path / 'foo.po').write_text('', encoding='utf-8')
+    chooser = _FakeChooser([Gtk.ResponseType.ACCEPT, Gtk.ResponseType.CANCEL], filename=str(tmp_path / 'foo'))
+    view = _make_view_with_chooser('save_chooser', chooser)
+    view.show_prompt_dialog = lambda **kwargs: False
+
+    result = view.show_save_dialog('Save', current_filename=str(tmp_path / 'af.po'), store_type='Gettext PO file')
+
+    assert result is None
+    assert chooser.runs == 2
+    assert chooser.current_name == 'foo'
 
 
 def test_report_bug_opens_the_prefilled_template(monkeypatch):

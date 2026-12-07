@@ -245,9 +245,13 @@ class MainController(BaseController):
         # we return True on success
         if not filename and (self.get_force_saveas() or force_saveas):
             filename = self.store_controller.get_bundle_filename()
+            store_type = None
             if filename is None:
                 filename = self.get_store_filename() or ''
-            filename = self.view.show_save_dialog(current_filename=filename, title=_("Save"))
+                store = self.store_controller.get_store()
+                if store is not None:
+                    store_type = store.get_store_type()
+            filename = self.view.show_save_dialog(current_filename=filename, title=_("Save"), store_type=store_type)
             if not filename:
                 return False
 
@@ -302,7 +306,8 @@ class MainController(BaseController):
             filename = filename[:-3] + '.mo'
         else:
             filename = 'messages.mo'
-        filename = self.view.show_save_dialog(current_filename=filename, title=_("Export"))
+        from translate.storage import mo
+        filename = self.view.show_save_dialog(current_filename=filename, title=_("Export"), store_type=mo.mofile.Name)
         if not filename:
             return False
         try:

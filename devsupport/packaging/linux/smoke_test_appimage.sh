@@ -44,6 +44,29 @@ stage "bundled translations"
 LANGUAGE=de run --help | tee "$LOGS/help.txt"
 grep -q "Fehleranalysefeatures aktivieren" "$LOGS/help.txt"
 
+stage "an XLIFF target survives being viewed and saved"
+# translate-toolkit 3.19 and older drop the text after an XML comment
+# and a segment's leading space.
+cat > "$LOGS/xliff.py" <<'EOF'
+from translate.__version__ import sver
+from translate.storage import xliff
+store = xliff.xlifffile.parsestring(b"""<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2"><file original="t" source-language="en" target-language="af" datatype="plaintext"><body>
+<trans-unit id="1"><source>Close the window</source><target>Maak<!-- reviewed --> die venster toe</target></trans-unit>
+<trans-unit id="2"><source><mrk mtype="seg" mid="1">Last.</mrk><mrk mtype="seg" mid="2"> And one.</mrk></source><target><mrk mtype="seg" mid="1">Laaste.</mrk><mrk mtype="seg" mid="2"> En een.</mrk></target></trans-unit>
+</body></file></xliff>""")
+for unit in store.units:
+    unit.rich_target = unit.rich_target
+saved = bytes(store).decode("utf-8")
+print("translate-toolkit %s: comment %s, segment %s" % (sver, "die venster toe" in saved, "> En een." in saved))
+EOF
+echo "exec(open('$LOGS/xliff.py').read())" | run --run-module code > "$LOGS/xliff.txt" 2>&1 || true
+cat "$LOGS/xliff.txt"
+if ! grep -q "translate-toolkit .*: comment True, segment True" "$LOGS/xliff.txt"; then
+    echo "The bundled translate-toolkit loses XLIFF target text" >&2
+    exit 1
+fi
+
 stage "spell checking, with the host's dictionary"
 run --run-module virtaal.support.enchant_compat en_US | tee "$LOGS/enchant.txt"
 grep -q "^enchant: /.*/enchant/lib/libenchant-2.so.2$" "$LOGS/enchant.txt"

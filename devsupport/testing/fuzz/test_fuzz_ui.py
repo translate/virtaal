@@ -101,6 +101,14 @@ def test_offline_environment(tmp_path):
     assert '127.0.0.1' in env['no_proxy']
 
 
+def test_accessibility_bridge_stays_on_only_under_run_a11y(tmp_path, monkeypatch):
+    monkeypatch.delenv('FUZZ_ACCESSIBILITY', raising=False)
+    monkeypatch.delenv('NO_AT_BRIDGE', raising=False)
+    assert fuzz_ui.child_env(str(tmp_path))['NO_AT_BRIDGE'] == '1'
+    monkeypatch.setenv('FUZZ_ACCESSIBILITY', '1')
+    assert 'NO_AT_BRIDGE' not in fuzz_ui.child_env(str(tmp_path))
+
+
 def test_prepared_config_turns_off_network_plugins(tmp_path, monkeypatch):
     monkeypatch.setattr(fuzz_ui, 'sys', types.SimpleNamespace(platform='linux'))
     home = fuzz_ui.prepare_home(str(tmp_path))

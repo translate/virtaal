@@ -50,6 +50,24 @@ On Linux, pick the ``.flatpak`` for your machine (``x86_64`` or
 
 This also installs the GNOME runtime from Flathub if it's missing. The
 bundle doesn't update itself: install each new release the same way.
+
+If you run Virtaal in a language your desktop isn't set to, GTK's own
+labels (Save, Close, Quit, Properties and parts of some dialogs) stay in
+English. Flatpak downloads GTK's translations only for the desktop's
+languages. Add the language you want and update, for example for
+Afrikaans::
+
+  flatpak config --user --set extra-languages af
+  flatpak update --user
+
+``--set`` replaces the whole value, so run ``flatpak config --user``
+first to see the current settings, and to add a language keep the
+existing ones in the ``;``-separated list (``de;af``). If ``languages``
+is set, ``extra-languages`` is ignored: add the language to that list
+instead, for example ``flatpak config --user --set languages "en;af"``.
+For a system-wide install, use ``--system`` instead of ``--user`` (needs
+admin rights).
+
 To build from source, see :doc:`building`.
 
 .. _index#contact:

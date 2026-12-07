@@ -37,7 +37,7 @@ class _FakeTextbox(_Fake):
         self.buffer = Gtk.TextBuffer()
         self.buffer.set_text(text)
         self.elem = object()  # no gui_info - takes the plain-offset path
-        self.props = SimpleNamespace(visible=True)
+        self.props = SimpleNamespace(visible=True, vadjustment=None)
 
     def get_text(self):
         return self.buffer.get_text(self.buffer.get_start_iter(), self.buffer.get_end_iter(), True)
@@ -1097,6 +1097,7 @@ def test_make_highlight_tag_is_named_search_highlight():
 
 def test_highlight_textbox_matches_tags_each_match_and_selects_the_first_target_match():
     mode = SearchMode.__new__(SearchMode)
+    mode._scroll_watch = {}
     mode.select_first_match = True
     unit = object()
     textbox = _FakeTextbox('target', 'a cat and a cat')
@@ -1118,6 +1119,7 @@ def test_highlight_textbox_matches_tags_each_match_and_selects_the_first_target_
 
 def test_highlight_textbox_matches_does_not_select_a_source_match():
     mode = SearchMode.__new__(SearchMode)
+    mode._scroll_watch = {}
     mode.select_first_match = True
     unit = object()
     textbox = _FakeTextbox('source', 'a cat sat')
@@ -1131,6 +1133,7 @@ def test_highlight_textbox_matches_does_not_select_a_source_match():
 
 def test_highlight_textbox_matches_does_not_select_when_told_not_to():
     mode = SearchMode.__new__(SearchMode)
+    mode._scroll_watch = {}
     mode.select_first_match = True
     unit = object()
     textbox = _FakeTextbox('target', 'a cat sat')
@@ -1146,6 +1149,7 @@ def test_highlight_textbox_matches_does_not_select_when_told_not_to():
 def test_highlight_textbox_matches_merges_touching_matches_and_skips_empty_ones():
     # #4343: dense or empty matches in a long target froze Virtaal.
     mode = SearchMode.__new__(SearchMode)
+    mode._scroll_watch = {}
     mode.select_first_match = True
     unit = object()
     textbox = _FakeTextbox('target', 'abcdefgh')
@@ -1169,6 +1173,7 @@ def test_highlight_textbox_matches_highlights_at_most_max_highlighted(monkeypatc
     # #4452: every space in a long target, highlighted, froze Virtaal.
     monkeypatch.setattr(searchmode, 'MAX_HIGHLIGHTED', 3)
     mode = SearchMode.__new__(SearchMode)
+    mode._scroll_watch = {}
     mode.select_first_match = True
     unit = object()
     textbox = _FakeTextbox('target', 'a b c d e f')
@@ -1178,9 +1183,141 @@ def test_highlight_textbox_matches_highlights_at_most_max_highlighted(monkeypatc
     apply_tag = textbox.buffer.apply_tag_by_name
     textbox.buffer.apply_tag_by_name = lambda name, a, b: (applied.append(a.get_offset()), apply_tag(name, a, b))
 
+    mode._visible_offsets = lambda tb: (0, 2)
     mode._highlight_textbox_matches(textbox)
 
     assert applied == [1, 3, 5]
+
+
+def test_highlight_textbox_matches_highlights_the_matches_the_box_shows(monkeypatch):
+    # At the end of a long target only matches near its start were
+    # highlighted, so a search seemed to do nothing.
+    monkeypatch.setattr(searchmode, 'MAX_HIGHLIGHTED', 3)
+    mode = SearchMode.__new__(SearchMode)
+    mode._scroll_watch = {}
+    mode.select_first_match = True
+    unit = object()
+    textbox = _FakeTextbox('target', 'a b c d e f')
+    mode.unitview = SimpleNamespace(unit=unit, sources=[], targets=[textbox])
+    mode.matches = [SimpleNamespace(unit=unit, part='target', part_n=0, start=i, end=i + 1) for i in (1, 3, 5, 7, 9)]
+    applied = []
+    apply_tag = textbox.buffer.apply_tag_by_name
+    textbox.buffer.apply_tag_by_name = lambda name, a, b: (applied.append(a.get_offset()), apply_tag(name, a, b))
+
+    mode._visible_offsets = lambda tb: (8, 11)
+    mode._highlight_textbox_matches(textbox)
+
+    assert applied == [5, 7, 9]
+
+
+def test_visible_offsets_are_tree_indexes():
+    # Placeable widgets take buffer positions that match offsets don't count.
+    buffer = Gtk.TextBuffer()
+    buffer.set_text('0123456789' * 3)
+    textbox = _Fake(
+        elem=SimpleNamespace(gui_info=SimpleNamespace(gui_to_tree_index=lambda i: i - 2)),
+        get_visible_rect=lambda: SimpleNamespace(x=0, y=10, height=10),
+        get_iter_at_location=lambda x, y: (True, buffer.get_iter_at_offset(y)),
+    )
+
+    assert SearchMode.__new__(SearchMode)._visible_offsets(textbox) == (8, 18)
+
+
+def test_watch_scrolling_follows_the_box_adjustment():
+    mode = SearchMode.__new__(SearchMode)
+    mode._scroll_watch = {}
+    textbox = _FakeTextbox('target', 'text')
+    looked = []
+    mode._visible_offsets = lambda tb: looked.append(tb) or (0, 1)
+    first, second = Gtk.Adjustment(upper=100), Gtk.Adjustment(upper=100)
+
+    textbox.props.vadjustment = first
+    mode._watch_scrolling(textbox, (0, 10))
+    handler_id = mode._scroll_watch[textbox][1]
+    mode._watch_scrolling(textbox, (5, 10))
+    assert mode._scroll_watch[textbox] == (first, handler_id, (5, 10))
+
+    textbox.props.vadjustment = second
+    mode._watch_scrolling(textbox, (0, 10))
+    first.set_value(50)
+    assert looked == []
+    second.set_value(50)
+    assert looked == [textbox]
+
+    # Every match highlighted, or the box hidden: nothing to redo.
+    mode._watch_scrolling(textbox, None)
+    second.set_value(20)
+    mode._watch_scrolling(textbox, (0, 10))
+    textbox.props.visible = False
+    second.set_value(30)
+    assert looked == [textbox]
+
+
+def _scrolled_textbox(text):
+    window = Gtk.Window()
+    window.set_default_size(300, 200)
+    scrolled = Gtk.ScrolledWindow()
+    textbox = Gtk.TextView()
+    textbox.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+    textbox.role = 'target'
+    textbox.elem = object()
+    textbox.buffer = textbox.get_buffer()
+    textbox.buffer.set_text(text)
+    scrolled.add(textbox)
+    window.add(scrolled)
+    window.show_all()
+    return window, textbox
+
+
+def _pump(until, seconds=10):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline and not until():
+        Gtk.main_iteration_do(False)
+    for _ in range(20):
+        Gtk.main_iteration_do(False)
+
+
+def test_highlight_textbox_matches_follows_the_box_scrolling(monkeypatch):
+    if Gdk.Display.get_default() is None:
+        pytest.skip('needs a display')
+    monkeypatch.setattr(searchmode, 'MAX_HIGHLIGHTED', 100)
+    text = 'Die kat sit op die mat. ' * 1000
+    window, textbox = _scrolled_textbox(text)
+    try:
+        textbox.get_text = lambda: text
+        adjustment = textbox.props.vadjustment
+        _pump(lambda: adjustment.get_upper() > 2 * adjustment.get_page_size() > 0)
+        mode = SearchMode.__new__(SearchMode)
+        mode._scroll_watch = {}
+        mode.select_first_match = False
+        mode.filter = SimpleNamespace(re_search=re.compile('kat'))
+        unit = object()
+        mode.unitview = SimpleNamespace(unit=unit, sources=[], targets=[textbox])
+        mode.matches = [SimpleNamespace(unit=unit, part='target', part_n=0, start=m.start(), end=m.end())
+                        for m in re.finditer('kat', text)]
+
+        def shown_is_highlighted():
+            tag = textbox.buffer.get_tag_table().lookup('search_highlight')
+            top, bottom = mode._visible_offsets(textbox)
+            first, last = text.index('kat', top), text.rindex('kat', 0, bottom - 3)
+            return all(textbox.buffer.get_iter_at_offset(i).has_tag(tag) for i in (first, last))
+
+        # Already at the end when the search runs.
+        adjustment.set_value(adjustment.get_upper() - adjustment.get_page_size())
+        _pump(lambda: False, seconds=0.2)
+        mode._highlight_textbox_matches(textbox)
+        assert shown_is_highlighted()
+
+        # Scrolled back to the start afterwards.
+        adjustment.set_value(0)
+        _pump(shown_is_highlighted)
+        assert shown_is_highlighted()
+
+        mode._unit_modified_id = 0
+        mode.unselected()
+        assert mode._scroll_watch == {}
+    finally:
+        window.destroy()
 
 
 # update_search() #

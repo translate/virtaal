@@ -555,6 +555,7 @@ class TestTextBoxEditing(TestScaffolding):
         editor = self._editor(str(path), 0)
         unit = self.unit_controller.current_unit
         mode = SearchMode.__new__(SearchMode)
+        mode._scroll_watch = {}
         mode.unitview = SimpleNamespace(unit=unit, sources=[], targets=[editor.textbox])
         mode.matches, _ = GrepFilter(searchstring=search, searchparts=('target',), ignorecase=False,
                                      useregexp=False, max_matches=10).getmatches([unit])

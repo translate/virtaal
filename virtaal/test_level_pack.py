@@ -107,6 +107,18 @@ def test_merge_takes_a_changed_translation_of_a_fuzzy_one(packs, tmp_path):
     assert "fuzzy" not in text
 
 
+def test_merge_drops_the_previous_msgid_of_a_fuzzy_one_it_translates(packs, tmp_path):
+    catalog = tmp_path / "de.po"
+    catalog.write_text(catalog.read_text(encoding="utf-8").replace(
+        'msgid "Settings"\nmsgstr ""', '#, fuzzy\n#| msgid "Setting"\nmsgid "Settings"\nmsgstr "Einstellung"'),
+        encoding="utf-8")
+    returned = _returned(tmp_path, '\nmsgid "Settings"\nmsgstr "Einstellungen"\n')
+
+    packs.merge("de", returned)
+
+    assert "#|" not in catalog.read_text(encoding="utf-8")
+
+
 def test_merge_brings_back_an_obsolete_message_instead_of_doubling_it(packs, tmp_path):
     returned = _returned(tmp_path, '\nmsgid "Undo"\nmsgstr "Zurück"\n')
 

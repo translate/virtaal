@@ -219,6 +219,8 @@ def merge(lang, returned):
         elif unit.target != new.target:
             unit.target = new.target
             unit.markfuzzy(False)
+            # clear_previous() is newer than the oldest toolkit we support.
+            unit.prev_msgctxt = unit.prev_msgid = unit.prev_msgid_plural = []
     target.savefile(str(target_path))
     with tempfile.TemporaryDirectory() as tmp:
         _run('msgfmt', '-c', '-o', Path(tmp) / 'check.mo', target_path)

@@ -1,14 +1,14 @@
 #!/bin/bash
 # Builds build/appimage/Virtaal-linux-<arch>.AppImage: a PyInstaller
 # bundle of Virtaal, Python, GTK and the spell checker, packed with
-# appimagetool. Run it on Ubuntu 22.04 (its glibc is the oldest the
+# appimagetool. Run it on Ubuntu 24.04 (its glibc is the oldest the
 # AppImage runs on), with these packages installed:
 #
-#   python3-venv python3-gi python3-gi-cairo gir1.2-gtk-3.0
-#   gir1.2-gtkspell3-3.0 libgettextpo0 gettext gcc g++ make pkg-config
-#   libglib2.0-dev libhunspell-dev librsvg2-common adwaita-icon-theme
-#   adwaita-icon-theme-full ibus-gtk3 fcitx5-frontend-gtk3
-#   desktop-file-utils file curl
+#   python3-venv libpython3.12t64 python3-gi python3-gi-cairo
+#   gir1.2-gtk-3.0 gir1.2-gtkspell3-3.0 libgettextpo0 gettext gcc g++
+#   make pkg-config libglib2.0-dev libhunspell-dev librsvg2-common
+#   adwaita-icon-theme ibus-gtk3 fcitx5-frontend-gtk3 desktop-file-utils
+#   file curl xz-utils
 #
 # PyInstaller imports virtaal's modules, which start GTK: without a
 # display, run it under xvfb-run.
@@ -18,8 +18,10 @@ cd "$(dirname "$0")/../../.."
 PYINSTALLER_VERSION=6.22.3  # keep in step with ci.yml's Windows build
 APPIMAGETOOL_VERSION=1.9.1
 RUNTIME_VERSION=20251108
-ENCHANT_VERSION=2.3.2  # Ubuntu 22.04's
-ENCHANT_SHA256=ce9ba47fd4d34031bd69445598a698a6611602b2b0e91d705e91a6f5099ead6e
+ENCHANT_VERSION=2.3.3  # Ubuntu 24.04's
+ENCHANT_SHA256=3da12103f11cf49c3cf2fd2ce3017575c5321a489e5b9bfa81dd91ec413f3891
+ADWAITA_LEGACY_VERSION=46.2
+ADWAITA_LEGACY_SHA256=548480f58589a54b72d18833b755b15ffbd567e3187249d74e2e1f8f99f22fb4
 
 ARCH="$(uname -m)"
 case "$ARCH" in
@@ -54,6 +56,15 @@ fetch "https://github.com/AppImage/type2-runtime/releases/download/$RUNTIME_VERS
 chmod +x "$OUT/tools/appimagetool-$ARCH.AppImage"
 fetch "https://github.com/AbiWord/enchant/releases/download/v$ENCHANT_VERSION/enchant-$ENCHANT_VERSION.tar.gz" \
     "$ENCHANT_SHA256" "$OUT/tools/enchant-$ENCHANT_VERSION.tar.gz"
+fetch "https://download.gnome.org/sources/adwaita-icon-theme-legacy/${ADWAITA_LEGACY_VERSION%.*}/adwaita-icon-theme-legacy-$ADWAITA_LEGACY_VERSION.tar.xz" \
+    "$ADWAITA_LEGACY_SHA256" "$OUT/tools/adwaita-icon-theme-legacy-$ADWAITA_LEGACY_VERSION.tar.xz"
+
+# The full-colour icons of GTK's stock items, which Ubuntu no longer
+# packages.
+rm -rf "$OUT/adwaita-legacy"
+mkdir -p "$OUT/adwaita-legacy"
+tar xJf "$OUT/tools/adwaita-icon-theme-legacy-$ADWAITA_LEGACY_VERSION.tar.xz" -C "$OUT/adwaita-legacy" --strip-components=1
+export VIRTAAL_ADWAITA_LEGACY="$OUT/adwaita-legacy"
 
 # enchant, built relocatable: Ubuntu's always looks for its providers in
 # /usr/lib, so it would never find the bundled ones. Only the hunspell

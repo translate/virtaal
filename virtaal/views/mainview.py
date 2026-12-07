@@ -29,6 +29,54 @@ from virtaal.views.macmenu import (
 from .baseview import BaseView
 
 
+def save_extensions(store_type, current_filename):
+    """The extensions translate-toolkit gives the store_type format, the
+    current file's own first; just the current file's when the format
+    has none listed."""
+    from translate.storage import factory
+    extensions = next((list(exts) for name, exts, _mimetypes in factory.supported_files()
+                       if name == store_type), [])
+    name = os.path.basename(current_filename or '')
+    root, ext = os.path.splitext(name)
+    if ext[1:].lower() in factory.decompressclass:
+        ext = os.path.splitext(root)[1]
+    ext = ext[1:]
+    if not ext:
+        return extensions
+    for known in extensions:
+        if known.lower() == ext.lower():
+            extensions.remove(known)
+            return [known] + extensions
+    return extensions or [ext]
+
+
+def with_extension(filename, extensions):
+    """filename with extensions[0] added, unless it ends in a translation
+    format's extension, compressed or not."""
+    if not extensions:
+        return filename
+    from translate.storage import factory
+    known = {ext.lower() for _name, exts, _mimetypes in factory.supported_files() for ext in exts}
+    known.update(ext.lower() for ext in extensions)
+    filename = filename.rstrip('.')
+    parts = os.path.basename(filename).lower().split('.')[1:]
+    if parts and parts[-1] in factory.decompressclass:
+        parts.pop()
+    if parts and parts[-1] in known:
+        return filename
+    return filename + '.' + extensions[0]
+
+
+# GTK's own file chooser wording, translated from its catalog.
+_REPLACE_QUESTION = 'A file named “%s” already exists.  Do you want to replace it?'
+_REPLACE_DETAIL = 'The file already exists in “%s”.  Replacing it will overwrite its contents.'
+
+
+def _gtk_text(msgid):
+    """GTK's own translation of msgid, kept out of virtaal.pot."""
+    return GLib.dgettext('gtk30', msgid)
+
+
 def _set_document_edited(gdk_window, edited):
     """ctypes.CDLL(None) reuses libgdk, already loaded via
         gi.repository.Gdk, rather than a hardcoded library path.
@@ -1125,14 +1173,20 @@ class MainView(BaseView):
         GLib.idle_add(old_top.present)
         self._top_window = old_top
 
-    def show_save_dialog(self, title, current_filename=None):
-        """@returns: C{True} if the OK button was pressed, C{False} for any
-            other response."""
+    def show_save_dialog(self, title, current_filename=None, store_type=None):
+        """Ask for a file name to save a store_type file as (a
+        translate-toolkit format name), adding the format's extension
+        to a name without one.
+
+        @returns: The file name, or C{None} if cancelled."""
         if not current_filename:
             current_filename = self.controller.get_store().get_filename()
 
         if title:
             self.save_chooser.set_title(title)
+
+        extensions = save_extensions(store_type, current_filename) if store_type else []
+        self._set_save_filters(store_type, extensions)
 
         directory, filename = os.path.split(current_filename)
 
@@ -1140,15 +1194,47 @@ class MainView(BaseView):
             self.save_chooser.set_current_folder(directory)
         self.save_chooser.set_current_name(filename)
 
-        # Not tracked as the new _top_window - see show_open_dialog.
-        self.save_chooser.set_transient_for(self._top_window)
-        response = self.save_chooser.run()
-        self.save_chooser.hide()
+        while True:
+            # Not tracked as the new _top_window - see show_open_dialog.
+            self.save_chooser.set_transient_for(self._top_window)
+            response = self.save_chooser.run()
+            self.save_chooser.hide()
 
-        if response == Gtk.ResponseType.ACCEPT:
-            filename = self.save_chooser.get_filename()
-            #FIXME: do we need uri here?
-            return filename
+            if response != Gtk.ResponseType.ACCEPT:
+                return None
+            chosen = self.save_chooser.get_filename()
+            # The sandbox may write only the file the portal granted.
+            filename = chosen if platform.is_flatpak else with_extension(chosen, extensions)
+            # The dialog asked about replacing only the name as typed.
+            if filename == chosen or not os.path.exists(filename) or self._confirm_replace(filename):
+                return filename
+            self.save_chooser.set_current_folder(os.path.dirname(chosen))
+            self.save_chooser.set_current_name(os.path.basename(chosen))
+
+    def _set_save_filters(self, store_type, extensions):
+        chooser = self.save_chooser
+        for old in chooser.list_filters():
+            chooser.remove_filter(old)
+        all_filter = Gtk.FileFilter()
+        all_filter.set_name(_("All Files"))
+        all_filter.add_pattern('*')
+        selected = all_filter
+        if extensions:
+            selected = Gtk.FileFilter()
+            selected.set_name(_(store_type))
+            # No compressed patterns: a save isn't compressed.
+            for extension in extensions:
+                selected.add_pattern('*.' + extension)
+            chooser.add_filter(selected)
+        chooser.add_filter(all_filter)
+        chooser.set_filter(selected)
+
+    def _confirm_replace(self, filename):
+        directory, name = os.path.split(filename)
+        return self.show_prompt_dialog(
+            message=_gtk_text(_REPLACE_QUESTION).replace('%s', name) + '\n\n'
+            + _gtk_text(_REPLACE_DETAIL).replace('%s', os.path.basename(directory) or directory),
+        )
 
     def show_save_confirm_dialog(self):
         """@returns: One of C{'save'}, C{'discard'}, or C{'cancel'},

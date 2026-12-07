@@ -250,7 +250,7 @@ def _controller_for_export(bundle_filename, raises=None):
 
     controller = MainController.__new__(MainController)
     controller.view = SimpleNamespace(
-        show_save_dialog=lambda current_filename, title: current_filename,
+        show_save_dialog=lambda current_filename, title, store_type=None: current_filename,
         show_error_dialog=lambda message, parent=None: calls.__setitem__('error', message),
     )
     controller._store_controller = SimpleNamespace(
@@ -280,6 +280,17 @@ def test_binary_export_derives_the_mo_filename_from_a_po_file():
     assert controller.calls['export'] == ['translations/af.mo']
 
 
+def test_binary_export_offers_the_mo_format():
+    controller = _controller_for_export('translations/af.po')
+    asked = []
+    controller.view.show_save_dialog = (
+        lambda current_filename, title, store_type=None: asked.append(store_type) or current_filename)
+
+    controller.binary_export()
+
+    assert asked == ['Gettext MO file']
+
+
 def test_binary_export_falls_back_to_a_generic_name_for_a_compressed_po():
     # .po.bz2/.po.gz pass the initial extension check but don't end in
     # plain ".po", so the specific base name is lost - a real, current
@@ -294,7 +305,7 @@ def test_binary_export_falls_back_to_a_generic_name_for_a_compressed_po():
 
 def test_binary_export_returns_false_if_the_save_dialog_is_cancelled():
     controller = _controller_for_export('translations/af.po')
-    controller.view.show_save_dialog = lambda current_filename, title: ''
+    controller.view.show_save_dialog = lambda current_filename, title, store_type=None: ''
 
     result = controller.binary_export()
 
@@ -338,20 +349,33 @@ def test_save_file_with_a_filename_skips_the_saveas_dialog():
 def test_save_file_prompts_for_a_filename_when_forced_to_save_as():
     controller = _controller_for_save()
     controller._store_controller.get_bundle_filename = lambda: None
+    class EmptyStore:
+        def __len__(self):
+            return 0
+
+        def get_store_type(self):
+            return 'Gettext PO file'
+
+    controller._store_controller.get_store = EmptyStore
     controller.get_store_filename = lambda: 'current.po'
-    controller.view = SimpleNamespace(show_save_dialog=lambda current_filename, title: 'chosen.po')
+    asked = []
+    controller.view = SimpleNamespace(
+        show_save_dialog=lambda current_filename, title, store_type=None: asked.append(store_type) or 'chosen.po')
 
     result = controller.save_file(force_saveas=True)
 
     assert result is True
     assert controller.calls['saved'] == ['chosen.po']
+    # The dialog offers, and adds, the open file's format (#5172).
+    assert asked == ['Gettext PO file']
 
 
 def test_save_file_returns_false_if_the_saveas_dialog_is_cancelled():
     controller = _controller_for_save()
     controller._store_controller.get_bundle_filename = lambda: None
+    controller._store_controller.get_store = lambda: None
     controller.get_store_filename = lambda: 'current.po'
-    controller.view = SimpleNamespace(show_save_dialog=lambda current_filename, title: '')
+    controller.view = SimpleNamespace(show_save_dialog=lambda current_filename, title, store_type=None: '')
 
     result = controller.save_file(force_saveas=True)
 

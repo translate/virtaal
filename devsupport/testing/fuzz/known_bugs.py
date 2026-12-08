@@ -34,6 +34,13 @@ KNOWN_BUGS = [
          cases=ALL, strict=False),
     dict(issue=5126, sweep='random', kind='critical', match='pango_layout_get_cursor_pos',
          cases=['undo', 'search'], strict=False),
+    dict(issue=5175, sweep='random', kind='critical', match='pango_layout_get_cursor_pos',
+         cases=['edit_target'], strict=False),
+    # With the AT-SPI client connected: after whichever action is running.
+    dict(issue=5176, sweep='random', kind='critical', match='ATK_IS_STATE_SET', cases=ALL,
+         platforms=['fedora'], strict=False),
+    dict(issue=5176, sweep='random', kind='critical', match="g_object_unref: assertion 'G_IS_OBJECT", cases=ALL,
+         platforms=['fedora'], strict=False),
     # A single machine translation suggestion still sizes a scrollbar below zero.
     dict(issue=4400, sweep=['service-apertium', 'service-google', 'service-moses'], kind='critical',
          match='gtk_box_gadget_distribute', cases=ALL, strict=False),

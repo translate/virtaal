@@ -136,6 +136,29 @@ def test_known_bug_list_is_well_formed():
             assert set(entry['cases']) <= corpus_names, entry
 
 
+
+PANGO = "Pango: pango_layout_get_cursor_pos: assertion 'index >= 0 && index <= layout->length' failed"
+ATK = "Atk: atk_state_set_contains_state: assertion 'ATK_IS_STATE_SET (set)' failed"
+UNREF = "GLib-GObject: g_object_unref: assertion 'G_IS_OBJECT (object)' failed"
+
+
+@pytest.mark.parametrize('platform, case, signature, known', [
+    ('macos', 'edit_target', PANGO, True),
+    ('wayland', 'edit_target', PANGO, True),
+    ('wayland', 'navigate', PANGO, False),
+    ('fedora', 'help_window', ATK, True),
+    ('fedora', 'switch_theme', UNREF, True),
+    ('linux', 'help_window', ATK, False),
+    ('linux', 'switch_theme', UNREF, False),
+])
+def test_known_bug_list_matches_recorded_criticals(platform, case, signature, known):
+    """Signatures as fuzz_ui.py recorded them in run 47943128261."""
+    import known_bugs
+    out = results.classify([_result('random', case, ('critical', signature, signature))],
+                           known_bugs.KNOWN_BUGS, platform)
+    assert not out.failed == known
+
+
 def test_wayland_is_a_platform_of_its_own(monkeypatch):
     monkeypatch.setattr(results, 'sys', types.SimpleNamespace(platform='linux'))
     monkeypatch.delenv('FUZZ_PLATFORM', raising=False)

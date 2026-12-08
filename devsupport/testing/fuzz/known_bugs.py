@@ -36,6 +36,10 @@ KNOWN_BUGS = [
          cases=['undo', 'search'], strict=False),
     dict(issue=5175, sweep='random', kind='critical', match='pango_layout_get_cursor_pos',
          cases=['edit_target'], strict=False),
+    # A plain search over a long text with decomposed accents maps every
+    # match back through translate-toolkit's real_index().
+    dict(issue=5178, sweep='random', kind='timeout', match='getmatches',
+         cases=['search', 'switch_mode', 'undo', 'redo'], strict=False),
     # With the AT-SPI client connected: after whichever action is running.
     dict(issue=5176, sweep='random', kind='critical', match='ATK_IS_STATE_SET', cases=ALL,
          platforms=['fedora'], strict=False),

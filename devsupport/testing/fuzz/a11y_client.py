@@ -32,12 +32,18 @@ import gi
 gi.require_version('Atspi', '2.0')
 from gi.repository import Atspi, GLib  # noqa: E402
 
-try:
-    gi.require_version('GLibUnix', '2.0')
-    from gi.repository import GLibUnix
-    signal_add = GLibUnix.signal_add
-except (ValueError, ImportError):  # GLib before 2.80
-    signal_add = GLib.unix_signal_add
+
+def unix_signal_add():
+    """GLibUnix.signal_add, or GLib.unix_signal_add where GLibUnix is
+    missing (GLib before 2.80) or lacks it (GLib 2.80 with PyGObject
+    3.48, as on Ubuntu 24.04)."""
+    try:
+        gi.require_version('GLibUnix', '2.0')
+        from gi.repository import GLibUnix
+        return GLibUnix.signal_add
+    except (ValueError, ImportError, AttributeError):
+        return GLib.unix_signal_add
+
 
 EVENTS = ('object:children-changed', 'object:state-changed', 'object:property-change', 'object:text-changed',
           'object:text-caret-moved', 'object:active-descendant-changed', 'object:selection-changed',
@@ -191,6 +197,7 @@ def main():
         Atspi.event_quit()
         return GLib.SOURCE_REMOVE
 
+    signal_add = unix_signal_add()
     for signum in (signal.SIGTERM, signal.SIGINT):
         signal_add(GLib.PRIORITY_DEFAULT, signum, stop)
     GLib.timeout_add(WALK_MS, client.walk_all)

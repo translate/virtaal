@@ -68,25 +68,53 @@ export VIRTAAL_ADWAITA_LEGACY="$OUT/adwaita-legacy"
 
 # GTK's and GLib's catalogs: Ubuntu keeps them in its language packs.
 # Unpacked, not installed: a pack depends on its language's other packs.
-# Each pack's updates come after its base.
-rm -rf "$OUT/langpacks" "$OUT/langpack-debs"
-mkdir -p "$OUT/langpacks" "$OUT/langpack-debs"
+# Each pack's updates come after its base. The .debs stay in
+# langpack-debs (CI caches it); each attempt fetches only those missing
+# or not matching the archive's hash, 8 at a time, so a mirror stalling
+# on one costs a retry of that one.
+DEBS="$OUT/langpack-debs"
+URIS="$OUT/langpack-uris"
+rm -rf "$OUT/langpacks"
+mkdir -p "$OUT/langpacks" "$DEBS"
 packs="$(python3 devsupport/packaging/linux/language_packs.py po/LINGUAS)"
 debs=()
 for pack in $packs; do
     debs+=("language-pack-gnome-$pack-base" "language-pack-gnome-$pack")
 done
-for attempt in 1 2 3; do
-    (cd "$OUT/langpack-debs" && timeout 300 apt-get download -q "${debs[@]}") && break
-    [ "$attempt" = 3 ] && exit 1
+# "'uri' file size SHA512:hash" per .deb; fails on an unknown package.
+apt-get download --print-uris -qq "${debs[@]}" > "$URIS"
+for deb in "$DEBS"/*.deb; do  # other versions
+    grep -qF " ${deb##*/} " "$URIS" || rm -f "$deb"
 done
-for deb in "$OUT"/langpack-debs/*-base_*.deb; do
-    dpkg-deb -x "$deb" "$OUT/langpacks"
+missing_debs() {  # removes and prints each absent or damaged one
+    local file hash algo
+    while read -r _ file _ hash; do
+        algo="${hash%%:*}"
+        algo="${algo,,}"  # SHA512, SHA256 or MD5Sum
+        if ! echo "${hash#*:}  $DEBS/$file" | "${algo%sum}sum" -c --status 2>/dev/null; then
+            rm -f "$DEBS/$file"
+            echo "${file%%_*}"
+        fi
+    done < "$URIS"
+}
+for attempt in 1 2 3 4 5; do
+    missing="$(missing_debs)"
+    [ -z "$missing" ] && break
+    [ "$attempt" = 1 ] || sleep $((attempt * 10))
+    (cd "$DEBS" && xargs -P 8 -I{} timeout 180 apt-get download -q -o Acquire::Retries=3 \
+        -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 {} <<< "$missing") || true
 done
-for deb in "$OUT"/langpack-debs/*.deb; do
-    case "$deb" in *-base_*) ;; *) dpkg-deb -x "$deb" "$OUT/langpacks" ;; esac
-done
-rm -rf "$OUT/langpack-debs"
+missing="$(missing_debs)"
+if [ -n "$missing" ]; then
+    echo "Language packs not downloaded after 5 attempts: ${missing//$'\n'/ }" >&2
+    exit 1
+fi
+while read -r _ file _; do
+    case "$file" in *-base_*) dpkg-deb -x "$DEBS/$file" "$OUT/langpacks" ;; esac
+done < "$URIS"
+while read -r _ file _; do
+    case "$file" in *-base_*) ;; *) dpkg-deb -x "$DEBS/$file" "$OUT/langpacks" ;; esac
+done < "$URIS"
 export VIRTAAL_LANGPACKS="$OUT/langpacks/usr/share/locale-langpack"
 
 # enchant, built relocatable: Ubuntu's always looks for its providers in

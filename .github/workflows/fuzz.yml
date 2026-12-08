@@ -21,6 +21,13 @@ on:
         description: "How long to fuzz for, per platform (seconds)"
         type: string
         default: "600"
+      fedora_fatal_criticals:
+        # The first GLib critical in each Virtaal process stops it, so
+        # its C backtrace is in the Fedora job's uploaded results
+        # (random-N.log) and the job fails on the crash.
+        description: "Fedora job: make GLib criticals fatal, for a backtrace"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -266,14 +273,21 @@ jobs:
         run: python -m pytest -p no:cacheprovider devsupport/testing/fuzz
 
       - name: Fuzz
+        # G_DEBUG reaches only run_fuzz.sh and the Virtaal processes under
+        # it, not the AT-SPI client.
         run: |
+          fatal=()
+          if [ "$FATAL_CRITICALS" = true ]; then
+            fatal=(env G_DEBUG=fatal-criticals)
+          fi
           xvfb-run -a --server-args="-screen 0 1024x768x24" \
             devsupport/testing/fuzz/run_a11y.sh \
-            devsupport/testing/fuzz/run_fuzz.sh \
+            "${fatal[@]}" devsupport/testing/fuzz/run_fuzz.sh \
             --duration-seconds "$DURATION_SECONDS" \
             --results fuzz-results
         env:
           FUZZ_PLATFORM: fedora
+          FATAL_CRITICALS: ${{ inputs.fedora_fatal_criticals || false }}
           PYTHONFAULTHANDLER: "1"
           DURATION_SECONDS: ${{ inputs.duration_seconds || 600 }}
           GITHUB_TOKEN: ${{ github.token }}

@@ -1945,11 +1945,32 @@ jobs:
             build/appimage/enchant
           key: appimage-enchant-${{ matrix.runner }}-${{ hashFiles('devsupport/packaging/linux/build_appimage.sh') }}
 
+      - name: Restore the language-pack .debs
+        # build_appimage.sh downloads only those missing or not matching
+        # the archive's hash, and drops other versions (#5180).
+        id: langpacks
+        uses: actions/cache/restore@v6
+        with:
+          path: build/appimage/langpack-debs
+          key: appimage-langpacks-${{ matrix.arch }}-
+          restore-keys: appimage-langpacks-${{ matrix.arch }}-
+
       - name: Build the AppImage
         # PyInstaller imports virtaal's modules, which start GTK.
         env:
           VIRTAAL_BUILD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: xvfb-run -a devsupport/packaging/linux/build_appimage.sh
+
+      - name: Save the language-pack .debs
+        # Keyed on their contents. Also after a failed build, so a rerun
+        # resumes the download.
+        if: >-
+          always() && hashFiles('build/appimage/langpack-debs/*.deb') != '' &&
+          steps.langpacks.outputs.cache-matched-key != format('appimage-langpacks-{0}-{1}', matrix.arch, hashFiles('build/appimage/langpack-debs/*.deb'))
+        uses: actions/cache/save@v6
+        with:
+          path: build/appimage/langpack-debs
+          key: appimage-langpacks-${{ matrix.arch }}-${{ hashFiles('build/appimage/langpack-debs/*.deb') }}
 
       - name: Cache the hu_HU dictionary
         if: steps.queue.outputs.tested != 'true'

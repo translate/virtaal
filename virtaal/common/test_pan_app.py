@@ -276,6 +276,14 @@ def test_save_config_round_trips_non_ascii_values(tmp_path):
     assert pan_app.load_config(path) == {'google': {'display_name': 'ﺝﻮﺠﻟ'}}
 
 
+@pytest.mark.parametrize('key', ['en->pt_BR', 'en__zh_CN.tbx', 'sr@Latin', 'af'])
+def test_load_config_gives_a_key_back_as_config_key(tmp_path, key):
+    path = str(tmp_path / 'test.ini')
+    pan_app.save_config(path, {key: 'x'}, section='s')
+
+    assert pan_app.load_config(path, 's') == {pan_app.config_key(key): 'x'}
+
+
 def test_open_frozen_log_trims_before_appending(tmp_path):
     path = str(tmp_path / "test.log")
     with open(path, 'w', encoding='utf-8') as f:

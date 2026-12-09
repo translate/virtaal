@@ -28,21 +28,8 @@ if [ -d "$target" ]; then
   ditto -c -k --sequesterRsrc --keepParent "$target" "$upload"
 fi
 
-# notarytool exits 0 for a finished-but-rejected ("Invalid") submission,
-# so check the status rather than the exit code.
-xcrun notarytool submit "$upload" "${auth[@]}" --wait --timeout 15m \
-  --output-format json > "$workdir/result.json"
-id="$(plutil -extract id raw "$workdir/result.json")"
-status="$(plutil -extract status raw "$workdir/result.json")"
-echo "Notarization $id: $status"
-
-if [ "$status" != Accepted ]; then
-  xcrun notarytool log "$id" "${auth[@]}"
-  exit 1
-fi
-
-# stapler fetches the ticket from Apple, which occasionally drops the
-# connection ("The network connection was lost", error 68).
+# Apple occasionally drops or times out a request ("The network connection
+# was lost", error 68; "The request timed out").
 retry() {
   for wait in 30 60 90 120 0; do
     "$@" && return
@@ -50,6 +37,25 @@ retry() {
   done
   return 1
 }
+
+xcrun notarytool submit "$upload" "${auth[@]}" --output-format json > "$workdir/submit.json"
+id="$(plutil -extract id raw "$workdir/submit.json")"
+# A status check can time out while Apple carries on with the submission.
+# 15 minutes in all.
+deadline=$((SECONDS + 900))
+while minutes=$(((deadline - SECONDS) / 60)) && [ "$minutes" -gt 0 ]; do
+  xcrun notarytool wait "$id" "${auth[@]}" --timeout "${minutes}m" && break
+  sleep 30
+done
+# Accepted or Invalid is in the status, not the exit code.
+retry xcrun notarytool info "$id" "${auth[@]}" --output-format json > "$workdir/result.json"
+status="$(plutil -extract status raw "$workdir/result.json")"
+echo "Notarization $id: $status"
+
+if [ "$status" != Accepted ]; then
+  xcrun notarytool log "$id" "${auth[@]}"
+  exit 1
+fi
 
 if [ -d "$target" ]; then
   retry xcrun stapler staple "$target"

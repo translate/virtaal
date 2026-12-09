@@ -848,10 +848,7 @@ jobs:
       - uses: actions/setup-python@v7
         id: python
         with:
-          # Not 3.15: unicode_segmentation_rs's abi3t wheel needs a
-          # python3t.dll that PyInstaller can't find, so the bundle fails
-          # to import translate.storage.pypo.
-          python-version: "3.14"
+          python-version: "3.15"
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:

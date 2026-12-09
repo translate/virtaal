@@ -691,12 +691,19 @@ class TestStateButtons(_PluralStateKeys):
         self._go_to(1)
         self.view.focus_text_view(self.view.targets[0])
         _settle()
-        self._click(statenav.btn_popup)
-        assert statenav.btn_popup.get_active()
-        # Picking a row as a click in the list does.
-        statenav.tvw_items.set_cursor(2)
-        statenav.btn_popup.hide_popup()
-        _settle()
+        # The list closes when its button loses the focus, as it does when
+        # another window (another xdist worker's) takes the OS focus.
+        button = statenav.btn_popup
+        button.handler_block_by_func(button._on_focus_out_event)
+        try:
+            self._click(button)
+            assert button.get_active()
+            # Picking a row as a click in the list does.
+            statenav.tvw_items.set_cursor(2)
+            button.hide_popup()
+            _settle()
+        finally:
+            button.handler_unblock_by_func(button._on_focus_out_event)
         assert self._state_name() == 'Translated'
         assert self.view.targets[0].is_focus()
         self._key(Gdk.KEY_Return)

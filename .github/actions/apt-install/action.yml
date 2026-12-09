@@ -43,8 +43,17 @@ runs:
         if [ ${#debs[@]} -gt 0 ]; then
           sudo cp "${debs[@]}" /var/cache/apt/archives/
         fi
+        # Download first, retried with fresh package lists: a mirror can
+        # list a package it doesn't have yet (404). The install itself is
+        # then offline, so a timeout never interrupts dpkg.
+        for _ in 1 2 3; do
+          # shellcheck disable=SC2086  # word-split the package list
+          timeout 300 sudo apt-get install -y --download-only $PACKAGES && break
+          sleep 15
+          timeout 120 sudo apt-get update || true
+        done
         # shellcheck disable=SC2086  # word-split the package list
-        sudo apt-get install -y -o APT::Keep-Downloaded-Packages=true $PACKAGES
+        sudo apt-get install -y --no-download -o APT::Keep-Downloaded-Packages=true $PACKAGES
         sudo apt-get autoclean -y
         rm -f ~/apt-archives/*.deb
         debs=(/var/cache/apt/archives/*.deb)

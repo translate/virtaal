@@ -1,0 +1,78 @@
+date,tag,asset,count,reason,confidence
+2026-10-14,v1.0.0-rc1,Virtaal-macos-arm64.dmg,1,gh release download: rc1 test instance,logged
+2026-10-14,v1.0.0-rc1,Virtaal-macos-x86_64.dmg,1,gh release download: Intel dmg signature check,logged
+2026-10-14,v1.0.0-rc1,virtaal-translation-packs-v1.0.0-rc1.zip,1,gh release download: inspect rc1 packs,logged
+2026-10-16,v1.0.0-rc1,Virtaal-macos-x86_64.dmg,1,gh release download: macOS minimum check (JC report),logged
+2026-10-28,v1.0.0-rc2,Virtaal-linux-aarch64.AppImage,1,check_release_assets.py (memory; transcript lost),estimated
+2026-10-28,v1.0.0-rc2,Virtaal-linux-aarch64.AppImage,1,package round: Ubuntu VM setup-vm.sh,estimated
+2026-10-28,v1.0.0-rc2,Virtaal-linux-aarch64.flatpak,1,check_release_assets.py (memory; transcript lost),estimated
+2026-10-28,v1.0.0-rc2,Virtaal-linux-aarch64.flatpak,1,package round: Ubuntu VM setup-vm.sh,estimated
+2026-10-28,v1.0.0-rc2,Virtaal-linux-x86_64.AppImage,1,check_release_assets.py (memory; transcript lost),estimated
+2026-10-28,v1.0.0-rc2,Virtaal-linux-x86_64.flatpak,1,check_release_assets.py (memory; transcript lost),estimated
+2026-10-28,v1.0.0-rc2,Virtaal-macos-arm64.dmg,1,check_release_assets.py (memory; transcript lost),estimated
+2026-10-28,v1.0.0-rc2,Virtaal-macos-arm64.dmg,1,dmg stapler/spctl check from Mac (skill; transcript lost),estimated
+2026-10-28,v1.0.0-rc2,Virtaal-macos-arm64.dmg,1,package round: Mac (Dwayne),estimated
+2026-10-28,v1.0.0-rc2,Virtaal-macos-x86_64.dmg,1,check_release_assets.py (memory; transcript lost),estimated
+2026-10-28,v1.0.0-rc2,Virtaal-macos-x86_64.dmg,1,dmg stapler/spctl check from Mac (skill; transcript lost),estimated
+2026-10-28,v1.0.0-rc2,Virtaal-macos-x86_64.dmg,1,package round: Mac (Dwayne),estimated
+2026-10-28,v1.0.0-rc2,virtaal-1.0.0-rc2-setup.exe,1,check_release_assets.py (memory; transcript lost),estimated
+2026-10-28,v1.0.0-rc2,virtaal-1.0.0-rc2-setup.exe,1,package round: Windows VM install over beta3,estimated
+2026-10-28,v1.0.0-rc2,virtaal-translation-packs-v1.0.0-rc2.zip,1,check_release_assets.py (memory; transcript lost),estimated
+2026-10-31,0.7.1,Virtaal-0.7.1-setup.exe,3,Windows VM 0.7-upgrade tests PR #4646/#4654 (3 runs; VM transcripts),estimated
+2026-10-31,v1.0.0-rc2,virtaal-1.0.0-rc2-setup.exe,3,Windows VM 0.7-upgrade tests PR #4646/#4654 (3 runs; VM transcripts),estimated
+2026-11-01,0.7.1,Virtaal-0.7.1-setup.exe,2,package round: Windows VM test-4646 + test-4654 (VM transcripts),estimated
+2026-11-01,v1.0.0-rc2,virtaal-1.0.0-rc2-setup.exe,2,package round: Windows VM test-4646 + test-4654 (VM transcripts),estimated
+2026-11-01,v1.0.0-rc3,Virtaal-linux-aarch64.AppImage,1,"check_release_assets.py (memory ""8 assets ok""; transcript lost)",estimated
+2026-11-01,v1.0.0-rc3,Virtaal-linux-aarch64.AppImage,1,package round: Ubuntu VM vm-package-test.sh,estimated
+2026-11-01,v1.0.0-rc3,Virtaal-linux-aarch64.flatpak,1,"check_release_assets.py (memory ""8 assets ok""; transcript lost)",estimated
+2026-11-01,v1.0.0-rc3,Virtaal-linux-aarch64.flatpak,1,package round: Ubuntu VM vm-package-test.sh,estimated
+2026-11-01,v1.0.0-rc3,Virtaal-linux-x86_64.AppImage,1,"check_release_assets.py (memory ""8 assets ok""; transcript lost)",estimated
+2026-11-01,v1.0.0-rc3,Virtaal-linux-x86_64.flatpak,1,"check_release_assets.py (memory ""8 assets ok""; transcript lost)",estimated
+2026-11-01,v1.0.0-rc3,Virtaal-macos-arm64.dmg,1,"check_release_assets.py (memory ""8 assets ok""; transcript lost)",estimated
+2026-11-01,v1.0.0-rc3,Virtaal-macos-arm64.dmg,1,dmg notarization/staple check from Mac (memory; transcript lost),estimated
+2026-11-01,v1.0.0-rc3,Virtaal-macos-arm64.dmg,1,package round: Mac (rc2 update-bar Download + install),estimated
+2026-11-01,v1.0.0-rc3,Virtaal-macos-x86_64.dmg,1,"check_release_assets.py (memory ""8 assets ok""; transcript lost)",estimated
+2026-11-01,v1.0.0-rc3,Virtaal-macos-x86_64.dmg,1,dmg notarization/staple check from Mac (memory; transcript lost),estimated
+2026-11-01,v1.0.0-rc3,Virtaal-macos-x86_64.dmg,1,package round: Mac Intel from volume,estimated
+2026-11-01,v1.0.0-rc3,virtaal-1.0.0-rc3-setup.exe,1,"check_release_assets.py (memory ""8 assets ok""; transcript lost)",estimated
+2026-11-01,v1.0.0-rc3,virtaal-1.0.0-rc3-setup.exe,1,package round: Windows VM install over rc2,estimated
+2026-11-01,v1.0.0-rc3,virtaal-translation-packs-v1.0.0-rc3.zip,1,"check_release_assets.py (memory ""8 assets ok""; transcript lost)",estimated
+2026-11-11,v1.0.0-rc3,Virtaal-linux-x86_64.AppImage,1,gh release download: #4762 repro (subagent),logged
+2026-11-18,v1.0.0-rc3,virtaal-translation-packs-v1.0.0-rc3.zip,1,gh release download: fi pack check (#4810),logged
+2026-11-22,v1.0.0-rc3,virtaal-1.0.0-rc3-setup.exe,1,Windows VM test-4837.ps1 PR #4837 (VM transcript),estimated
+2026-11-24,0.7.1,Virtaal-0.7.1-setup.exe,2,package round: Windows VM test-4646 + test-4654 (VM transcripts),estimated
+2026-11-24,v1.0.0,Virtaal-linux-aarch64.AppImage,1,check_release_assets.py,logged
+2026-11-24,v1.0.0,Virtaal-linux-aarch64.flatpak,1,check_release_assets.py,logged
+2026-11-24,v1.0.0,Virtaal-linux-x86_64.AppImage,1,check_release_assets.py,logged
+2026-11-24,v1.0.0,Virtaal-linux-x86_64.flatpak,1,check_release_assets.py,logged
+2026-11-24,v1.0.0,Virtaal-macos-arm64.dmg,1,check_release_assets.py,logged
+2026-11-24,v1.0.0,Virtaal-macos-arm64.dmg,1,gh release download: dmg notarization check,logged
+2026-11-24,v1.0.0,Virtaal-macos-x86_64.dmg,1,check_release_assets.py,logged
+2026-11-24,v1.0.0,Virtaal-macos-x86_64.dmg,1,gh release download: dmg notarization check,logged
+2026-11-24,v1.0.0,virtaal-1.0.0-setup.exe,1,check_release_assets.py,logged
+2026-11-24,v1.0.0,virtaal-1.0.0-setup.exe,1,package round: Windows VM install over rc3,estimated
+2026-11-24,v1.0.0-rc2,virtaal-1.0.0-rc2-setup.exe,2,package round: Windows VM test-4646 + test-4654 (VM transcripts),estimated
+2026-11-25,v1.0.0,Virtaal-linux-aarch64.AppImage,1,package round: Ubuntu VM vm-package-test.sh,estimated
+2026-11-25,v1.0.0,Virtaal-linux-aarch64.flatpak,1,package round: Ubuntu VM vm-package-test.sh,estimated
+2026-11-25,v1.0.0,Virtaal-macos-arm64.dmg,1,package round: Mac (rc3 update-bar Download + install),estimated
+2026-11-25,v1.0.0,Virtaal-macos-x86_64.dmg,1,package round: Mac Intel from volume,estimated
+2026-12-08,v1.0.1,Virtaal-linux-aarch64.AppImage,1,check_release_assets.py,logged
+2026-12-08,v1.0.1,Virtaal-linux-aarch64.flatpak,1,check_release_assets.py,logged
+2026-12-08,v1.0.1,Virtaal-linux-x86_64.AppImage,1,check_release_assets.py,logged
+2026-12-08,v1.0.1,Virtaal-linux-x86_64.flatpak,1,check_release_assets.py,logged
+2026-12-08,v1.0.1,Virtaal-macos-arm64.dmg,1,check_release_assets.py,logged
+2026-12-08,v1.0.1,Virtaal-macos-arm64.dmg,1,gh release download: dmg notarization check,logged
+2026-12-08,v1.0.1,Virtaal-macos-x86_64.dmg,1,check_release_assets.py,logged
+2026-12-08,v1.0.1,Virtaal-macos-x86_64.dmg,1,gh release download: dmg notarization check,logged
+2026-12-08,v1.0.1,virtaal-1.0.1-setup.exe,1,check_release_assets.py,logged
+2026-12-09,0.7.1,Virtaal-0.7.1-setup.exe,2,package round: Windows VM test-4646 + test-4654 (VM transcripts),estimated
+2026-12-09,v1.0.0,Virtaal-macos-arm64.dmg,1,package round: Mac launch-mac.sh (M1),estimated
+2026-12-09,v1.0.0,virtaal-1.0.0-setup.exe,1,package round: Windows VM setup-1.0.0.ps1 (W1),estimated
+2026-12-09,v1.0.0-rc2,virtaal-1.0.0-rc2-setup.exe,2,package round: Windows VM test-4646 + test-4654 (VM transcripts),estimated
+2026-12-09,v1.0.1,Virtaal-linux-aarch64.AppImage,1,package round: Ubuntu VM v1.0.1-vm.sh,estimated
+2026-12-09,v1.0.1,Virtaal-linux-aarch64.flatpak,1,package round: Ubuntu VM v1.0.1-vm.sh,estimated
+2026-12-09,v1.0.1,Virtaal-macos-arm64.dmg,1,package round: Mac launch-mac.sh (M2-M3),estimated
+2026-12-09,v1.0.1,Virtaal-macos-arm64.dmg,1,package round: Mac 1.0.0 update-bar Download link (M1; uncertain),estimated
+2026-12-09,v1.0.1,Virtaal-macos-x86_64.dmg,1,package round: Mac launch-mac.sh (M4),estimated
+2026-12-09,v1.0.1,virtaal-1.0.1-setup.exe,1,package round: Windows VM setup-1.0.0.ps1 (W1),estimated
+2026-12-09,v1.0.1,virtaal-1.0.1-setup.exe,1,package round: Windows VM 1.0.0 update-bar Download (W3),estimated

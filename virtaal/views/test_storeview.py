@@ -264,16 +264,16 @@ msgstr "Agt"
 """
 
 
-class TestStateKeys(TestScaffolding):
-    """Ctrl+Enter and Ctrl+Shift+Enter, pressed as real keys in the
-        main window, change the state of the unit they're pressed in only
-        (#5089)."""
+class _StateKeysScaffolding(TestScaffolding):
+    """The main window showing C{PO}, for pressing state keys in."""
+
+    PO = None
 
     def setup_class(self):
         TestScaffolding.setup_class(self)
         PlaceablesController(self.main_controller)
         fd, self.path = tempfile.mkstemp(suffix='.po')
-        os.write(fd, STATE_KEYS_PO.encode('utf-8'))
+        os.write(fd, self.PO.encode('utf-8'))
         os.close(fd)
 
     def teardown_class(self):
@@ -298,6 +298,14 @@ class TestStateKeys(TestScaffolding):
 
     def _states(self):
         return [unit.get_state_n() for unit in self.store_controller.get_store().get_units()]
+
+
+class TestStateKeys(_StateKeysScaffolding):
+    """Ctrl+Enter and Ctrl+Shift+Enter, pressed as real keys in the
+        main window, change the state of the unit they're pressed in only
+        (#5089)."""
+
+    PO = STATE_KEYS_PO
 
     def _press(self, state):
         # Through the window, as GTK delivers it: accelerators match the
@@ -401,26 +409,13 @@ def _plural_po(nplurals, plural):
     }
 
 
-class _PluralStateKeys(TestScaffolding):
+class _PluralStateKeys(_StateKeysScaffolding):
     """Ctrl+Enter and Ctrl+Shift+Enter in a plural unit change its state
         once, on the first press, and move through the forms to the next
         unit (#5093)."""
 
-    PO = None
-
-    def setup_class(self):
-        TestScaffolding.setup_class(self)
-        PlaceablesController(self.main_controller)
-        fd, self.path = tempfile.mkstemp(suffix='.po')
-        os.write(fd, self.PO.encode('utf-8'))
-        os.close(fd)
-
-    teardown_class = TestStateKeys.teardown_class
-    _go_to = TestStateKeys._go_to
-    _states = TestStateKeys._states
-
     def setup_method(self):
-        TestStateKeys.setup_method(self)
+        super().setup_method()
         self.view = self.unit_controller.view
         self.changes = []
         change = self.view.advance_workflow_state
@@ -431,7 +426,7 @@ class _PluralStateKeys(TestScaffolding):
 
     def teardown_method(self):
         del self.view.advance_workflow_state
-        TestStateKeys.teardown_method(self)
+        super().teardown_method()
 
     def _press(self, state, form=None):
         if form is not None:

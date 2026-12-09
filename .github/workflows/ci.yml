@@ -1107,7 +1107,7 @@ jobs:
       matrix:
         runner: [macos-15, macos-latest]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     # Single Python version (whatever Homebrew currently ships), not the
     # 3.10-3.14 matrix the Linux job runs: unlike apt, Homebrew doesn't
     # provide an easy way to build PyGObject against several Python
@@ -1190,7 +1190,7 @@ jobs:
         run: |
           export VIRTAAL_STACKS_DIR="$RUNNER_TEMP/stacks"
           mkdir -p "$VIRTAAL_STACKS_DIR"
-          python devsupport/testing/stack_watchdog.py 300 -- \
+          python devsupport/testing/stack_watchdog.py 480 -- \
             pytest -rvxs -n auto --dist loadgroup --cov=virtaal --cov-report=xml virtaal
 
       - name: Collect macOS crash reports

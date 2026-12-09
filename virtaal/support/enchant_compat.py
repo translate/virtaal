@@ -107,7 +107,13 @@ def system_dirs(platform=sys.platform, environ=os.environ):
     if platform == 'darwin':
         return ['/usr/lib', '/System']
     if platform == 'win32':
-        return [environ.get('SystemRoot', r'C:\Windows')]
+        # Windows Defender loads its scanner (MpOav.dll) into processes
+        # from ProgramData, not the Windows directory.
+        program_data = environ.get('ProgramData', r'C:\ProgramData')
+        return [
+            environ.get('SystemRoot', r'C:\Windows'),
+            program_data.rstrip('\\') + r'\Microsoft\Windows Defender',
+        ]
     return ['/lib', '/lib64', '/usr/lib', '/usr/lib64']
 
 

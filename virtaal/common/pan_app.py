@@ -753,6 +753,11 @@ def get_abs_data_filename(path_parts, basedirs=None):
     ]
     return file_discovery.get_abs_data_filename(path_parts, basedirs=basedirs)
 
+def config_key(name):
+    """The key load_config() gives name back under: configparser
+        lowercases keys."""
+    return name.lower()
+
 def load_config(filename, section=None):
     """Load the configuration from the given filename (and optional section
         into a dictionary structure.

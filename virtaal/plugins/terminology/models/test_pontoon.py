@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 from translate.storage.placeables.terminology import TerminologyPlaceable
 
+from virtaal.common import pan_app
 from virtaal.common.test_utils import fail_binary_writes
 from virtaal.plugins.terminology.models.pontoon import (
     TerminologyModel,
@@ -409,6 +410,41 @@ def test_process_header_saves_the_file_and_records_its_etag(tmp_path):
 
     assert (tmp_path / 'en__af.tbx').read_bytes() == _tbx()
     assert model.config == {'en__af.tbx': 'abc123'}
+
+
+def _restart(model, tmp_path):
+    """Save the model's settings and read them back, as a restart does."""
+    ini = str(tmp_path / 'terminology.ini')
+    pan_app.save_config(ini, model.config, 'pontoon')
+    model.config = pan_app.load_config(ini, 'pontoon')
+
+
+def test_a_mixed_case_codes_etag_is_sent_after_a_restart(tmp_path):
+    model = _model(tmp_path, source_lang='en', target_lang='pt_BR')
+    model.init_matcher = lambda filename='': None
+    model._process_header(_FakeRequest(), _tbx(), localfile=str(tmp_path / 'en__pt_BR.tbx'))
+    _restart(model, tmp_path)
+    etags = []
+    model.client = SimpleNamespace(get=lambda url, callback, etag, **kwargs: etags.append(etag))
+
+    model._check_for_update('en', 'pt_BR')
+
+    assert etags == ['abc123']
+
+
+def test_a_mixed_case_codes_etag_is_forgotten_when_its_file_does_not_load(tmp_path, monkeypatch):
+    from virtaal.plugins.terminology.models import pontoon
+
+    def unreadable(content, filename=''):
+        raise PermissionError(13, 'Permission denied', filename)
+
+    monkeypatch.setattr(pontoon, '_parse_tbx_basic', unreadable)
+    (tmp_path / 'en__pt_BR.tbx').write_bytes(_tbx())
+    model = _model(tmp_path, source_lang='en', target_lang='pt_BR', config={'en__pt_BR.tbx': 'abc'})
+    _restart(model, tmp_path)
+
+    assert not model._load_cached_file('en', 'pt_BR')
+    assert model.config == {}
 
 
 def test_process_header_derives_the_filename_and_extension_when_not_given(tmp_path):

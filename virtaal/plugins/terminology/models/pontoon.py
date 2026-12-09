@@ -198,10 +198,10 @@ class TerminologyModel(BaseTerminologyModel):
         localfile = self._term_path(srclang, tgtlang)
         if localfile is None:
             return
-        filename = os.path.basename(localfile)
+        key = pan_app.config_key(os.path.basename(localfile))
         etag = None
-        if os.path.isfile(localfile) and filename in self.config:
-            etag = self.config[filename]
+        if os.path.isfile(localfile) and key in self.config:
+            etag = self.config[key]
 
         url = self._l10n_URL % {
             'srclang': quote(_pontoon_locale_code(srclang), safe=''),
@@ -306,7 +306,7 @@ class TerminologyModel(BaseTerminologyModel):
             etagline = [l for l in headers if l.lower().startswith(b'etag:')]
             if etagline:
                 etag = etagline[0][7:-1].decode('ascii', errors='replace')
-            self.config[os.path.basename(localfile)] = etag
+            self.config[pan_app.config_key(os.path.basename(localfile))] = etag
         else:
             # Keep the cached copy, and try again next time.
             logging.debug('Unhandled status code: %d' % (request.status))
@@ -333,8 +333,7 @@ class TerminologyModel(BaseTerminologyModel):
         localfile = self._term_path(srclang, tgtlang)
         if self.init_matcher(localfile or ''):
             return True
-        for key in (os.path.basename(localfile),):
-            self.config.pop(key, None)
+        self.config.pop(pan_app.config_key(os.path.basename(localfile)), None)
         return False
 
 

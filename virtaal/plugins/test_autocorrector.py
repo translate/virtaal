@@ -152,6 +152,74 @@ def test_autocorrect_replaces_a_known_abbreviation(tmp_path):
     assert reprange == (3, 6)
 
 
+# Keys as LibreOffice's lists have them (fr, en-GB, pt-BR), plus word
+# keys "tv" and "i" that are also the start of a longer key.
+PUNCTUATION_DOCUMENT_LIST = """<?xml version="1.0" encoding="utf-8"?>
+<block-list:block-list xmlns:block-list="http://openoffice.org/2001/block-list">
+  <block-list:block block-list:abbreviated-name="(c)" block-list:name="\u00a9"/>
+  <block-list:block block-list:abbreviated-name=":--:" block-list:name="\u2013"/>
+  <block-list:block block-list:abbreviated-name="-->" block-list:name="\u2192"/>
+  <block-list:block block-list:abbreviated-name="&lt;--" block-list:name="\u2190"/>
+  <block-list:block block-list:abbreviated-name="&lt;-->" block-list:name="\u2194"/>
+  <block-list:block block-list:abbreviated-name=":tv:" block-list:name="\U0001f4fa"/>
+  <block-list:block block-list:abbreviated-name="_&gt;" block-list:name="\u2198"/>
+  <block-list:block block-list:abbreviated-name="tv" block-list:name="TV"/>
+  <block-list:block block-list:abbreviated-name="i" block-list:name="I"/>
+  <block-list:block block-list:abbreviated-name="i e" block-list:name="i.e."/>
+  <block-list:block block-list:abbreviated-name="\u00bf?" block-list:name="\u2e2e"/>
+  <block-list:block block-list:abbreviated-name="adt" block-list:name="dat"/>
+  <block-list:block block-list:abbreviated-name="" block-list:name="never"/>
+</block-list:block-list>
+""".encode('utf-8')
+
+
+@pytest.mark.parametrize('src, inserted, expected', [
+    # #4895: keys starting with punctuation
+    ('(c)', ' ', ((0, 3), '\u00a9')),
+    ('Copyright (c)', ' ', ((10, 13), '\u00a9')),
+    ('Copyright\u00a0(c)', ',', ((10, 13), '\u00a9')),
+    ('\u0645\u0631\u062d\u0628\u0627 (c)', ' ', ((6, 9), '\u00a9')),
+    ('x :--:', ' ', ((2, 6), '\u2013')),
+    ('\u00bf?', ' ', ((0, 2), '\u2e2e')),
+    # ... but not glued to a word
+    ('x(c)', ' ', (None, '')),
+    ('x:--:', ' ', (None, '')),
+    ('x-_>', ' ', (None, '')),
+    ('a _>', ' ', ((2, 4), '\u2198')),
+    # the longest key wins
+    ('-->', ' ', ((0, 3), '\u2192')),
+    ('<-->', ' ', ((0, 4), '\u2194')),
+    ('<--', ' ', ((0, 3), '\u2190')),
+    ('<--', '', ((0, 3), '\u2190')),
+    # a key that starts a longer one waits for it
+    ('<--', '>', (None, '')),
+    (':tv', ':', (None, '')),
+    ('x :tv', ':', (None, '')),
+    (':tv:', ' ', ((0, 4), '\U0001f4fa')),
+    # word keys as before
+    ('tv', ':', ((0, 2), 'TV')),
+    ('x(tv', ' ', ((2, 4), 'TV')),
+    ('i', ' ', ((0, 1), 'I')),
+    ('Ek adt', ',', ((3, 6), 'dat')),
+    ('Ekadt', ' ', (None, '')),
+])
+def test_autocorrect_keys_with_punctuation(tmp_path, src, inserted, expected):
+    _write_document_list(tmp_path, 'af', PUNCTUATION_DOCUMENT_LIST)
+    corrector = AutoCorrector(main_controller=None, acorpath=str(tmp_path))
+    corrector.load_dictionary('af')
+
+    assert corrector.autocorrect(src + inserted + 'tail', len(src), inserted) == expected
+
+
+def test_load_dictionary_skips_an_empty_key(tmp_path):
+    _write_document_list(tmp_path, 'af', PUNCTUATION_DOCUMENT_LIST)
+    corrector = AutoCorrector(main_controller=None, acorpath=str(tmp_path))
+    corrector.load_dictionary('af')
+
+    assert '' not in corrector.correctiondict
+    assert corrector.autocorrect('word ', 4, ' ') == (None, '')
+
+
 def test_autocorrect_with_no_dictionary_does_nothing(tmp_path):
     corrector = AutoCorrector(main_controller=None, acorpath=str(tmp_path))
 

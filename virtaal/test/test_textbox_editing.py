@@ -20,6 +20,8 @@ from translate.storage.placeables import base, general
 
 from virtaal.controllers.placeablescontroller import PlaceablesController
 from virtaal.modes.searchmode import SearchMode
+from virtaal.plugins.autocorrector import AutoCorrector
+from virtaal.plugins.test_autocorrector import PUNCTUATION_DOCUMENT_LIST
 from virtaal.support.pogrep_compat import GrepFilter
 from virtaal.views.widgets import textbox as textbox_module
 
@@ -533,6 +535,56 @@ class TestTextBoxEditing(TestScaffolding):
             editor.redo()
 
         assert editor.text == original + text
+
+    @pytest.fixture
+    def autocorrected(self, tmp_path):
+        """Edits the one unit of a PO with target C{target}, autocorrected
+            with PUNCTUATION_DOCUMENT_LIST."""
+        correctors = []
+
+        def make(target):
+            path = tmp_path / 'autocorrect.po'
+            path.write_text(_ONE_UNIT_PO % target, encoding='utf-8')
+            editor = self._editor(str(path), 0)
+            acorpath = tmp_path / 'autocorr'
+            (acorpath / 'af').mkdir(parents=True)
+            (acorpath / 'af' / 'DocumentList.xml').write_bytes(PUNCTUATION_DOCUMENT_LIST)
+            corrector = AutoCorrector(self.main_controller, lang='af', acorpath=str(acorpath))
+            corrector.add_widget(editor.textbox)
+            correctors.append(corrector)
+            editor.place(editor.buffer.get_char_count())
+            return editor
+
+        yield make
+        for corrector in correctors:
+            corrector.clear_widgets()
+
+    @pytest.mark.parametrize('target, typed, expected', [
+        ('', '(c) ', '\u00a9 '),  # #4895
+        ('', 'Copyright (c), ', 'Copyright \u00a9, '),
+        ('', 'x :--: ', 'x \u2013 '),
+        ('', '<--> <-- --> ', '\u2194 \u2190 \u2192 '),
+        ('', ':tv: tv ', '\U0001f4fa TV '),
+        ('', 'x(c) ', 'x(c) '),
+        ('', 'i adt ', 'I dat '),
+        ('%s', ' (c) ', '%s \u00a9 '),
+        ('%s', '(c) ', '%s(c) '),
+    ])
+    def test_typing_an_autocorrect_key(self, autocorrected, target, typed, expected):
+        editor = autocorrected(target)
+
+        editor.type(typed)
+
+        assert editor.text == expected
+        assert editor.cursor == editor.buffer.get_char_count()
+
+    def test_undo_puts_back_the_autocorrected_key(self, autocorrected):
+        editor = autocorrected('')
+        editor.type('(c) ')
+
+        editor.undo()
+
+        assert editor.text == '(c) '
 
     def test_editing_keeps_each_parts_own_normalisation_form(self, tmp_path):
         path = tmp_path / 'nfd.po'

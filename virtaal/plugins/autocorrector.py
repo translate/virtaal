@@ -25,6 +25,17 @@ from virtaal.support.asset_manifest import (
 from virtaal.views.widgets.textbox import TextBox
 
 
+def correction_pattern(key):
+    """The text C{key} replaces, and the regular expression finding it
+        at the end of the text before the cursor: a key starting with a
+        letter or digit starts at a word boundary, one starting with
+        punctuation (C{(c)}, C{-->}) at the start of the text or after
+        whitespace.
+        """
+    start = r'\b' if key[:1].isalnum() else r'(?<!\S)'
+    return key, re.compile(start + re.escape(key) + '$')
+
+
 class AutoCorrector:
     """
     Does auto-correction on editable text widgets using OpenOffice.org auto-
@@ -32,8 +43,6 @@ class AutoCorrector:
     """
 
     wordsep_re = re.compile(r'\W+', re.UNICODE)
-
-    REPLACEMENT, REGEX = range(2)
 
     def __init__(self, main_controller, lang='', acorpath=None):
         """Create a new AutoCorrector instance and load the LibreOffice
@@ -96,14 +105,35 @@ class AutoCorrector:
 
         candidate = src[:endindex]
 
-        for key in self.correctiondict:
-            mobj = self.correctiondict[key][self.REGEX].search(candidate)
-            if mobj:
-                replace_range = mobj.start(), mobj.end()
-                replacement = self.correctiondict[key][self.REPLACEMENT]
-                return replace_range, replacement
+        # The longest key wins: "<-->", not the "-->" in it.
+        best = None
+        for replacement, regex in self.correctiondict.values():
+            mobj = regex.search(candidate)
+            if mobj and (best is None or (mobj.start() - mobj.end(), mobj.start()) < (best[0].start() - best[0].end(), best[0].start())):
+                best = mobj, replacement
+        if best is None:
+            return None, '' # No corrections done
 
-        return None, '' # No corrections done
+        mobj, replacement = best
+        if inserted and self._typing_longer_key(candidate, mobj.start(), inserted):
+            return None, ''
+        return (mobj.start(), mobj.end()), replacement
+
+    def _typing_longer_key(self, candidate, start, inserted):
+        """Whether C{inserted} continues a longer key starting with
+            punctuation rather than ending the one found at C{start}: the
+            ">" after "<--" in "<-->", or the ":" after "tv" in ":tv:".
+            Keys starting with a letter or digit don't wait, so "i" still
+            becomes "I" though a key starts with "i "."""
+        first = max(0, len(candidate) - self._longest_key)
+        for i in range(first, start + 1):
+            if i != start and i != 0 and not candidate[i - 1].isspace():
+                continue
+            if candidate[i].isalnum():
+                continue
+            if candidate[i:] + inserted in self._key_prefixes:
+                return True
+        return False
 
     def clear_widgets(self):
         """Removes references to all widgets that is being auto-corrected."""
@@ -128,6 +158,8 @@ class AutoCorrector:
             return
 
         self.unreadable = False
+        self._key_prefixes = set()
+        self._longest_key = 0
         if not lang:
             self.correctiondict = {}
             self.lang = ''
@@ -163,9 +195,15 @@ class AutoCorrector:
             return
 
         # Add auto-correction regex for each loaded word.
-        for key, value in self.correctiondict.items():
+        for key, value in list(self.correctiondict.items()):
             # lxml gives bytestrings for ASCII only values
-            self.correctiondict[key] = (str(value), re.compile(r'\b%s$' % (re.escape(key)), re.UNICODE))
+            text, regex = correction_pattern(key)
+            if not text:
+                del self.correctiondict[key]
+                continue
+            self.correctiondict[key] = (str(value), regex)
+            self._key_prefixes.update(text[:i] for i in range(1, len(text) + 1))
+            self._longest_key = max(self._longest_key, len(text))
 
         self.lang = lang
         return

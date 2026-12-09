@@ -2175,6 +2175,16 @@ jobs:
         if: contains(github.ref_name, '-rc')
         run: (cd translation-packs && zip -q "$GITHUB_WORKSPACE/release-assets/virtaal-translation-packs-$GITHUB_REF_NAME.zip" *.zip)
 
+      - name: Keep the translation packs zip
+        # check_release_assets.py checks this copy rather than
+        # downloading the release's, which would count as a download.
+        if: contains(github.ref_name, '-rc')
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-translation-packs
+          path: release-assets/virtaal-translation-packs-${{ github.ref_name }}.zip
+          compression-level: 0
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

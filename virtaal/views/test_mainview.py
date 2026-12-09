@@ -1286,11 +1286,55 @@ def test_apply_appearance_skips_when_detection_fails(monkeypatch):
 
 def test_poll_appearance_keeps_polling():
     calls = []
-    dummy = SimpleNamespace(_apply_appearance=lambda detect: calls.append(detect))
+    dummy = SimpleNamespace(
+        _apply_appearance=lambda detect: calls.append(detect),
+        _appearance_source=7)
     detect_is_dark = lambda: True
 
     assert MainView._poll_appearance(dummy, detect_is_dark) is True
     assert calls == [detect_is_dark]
+
+
+def test_poll_appearance_stops_once_polling_was_stopped():
+    calls = []
+    dummy = SimpleNamespace(
+        _apply_appearance=lambda detect: calls.append(detect),
+        _appearance_source=None)
+
+    assert MainView._poll_appearance(dummy, lambda: True) is False
+    assert calls == []
+
+
+def test_stop_appearance_polling_removes_the_poll_source(monkeypatch):
+    from gi.repository import GLib
+    removed = []
+    monkeypatch.setattr(GLib, 'source_remove', removed.append)
+    dummy = SimpleNamespace(_appearance_source=7)
+
+    MainView._stop_appearance_polling(dummy)
+    MainView._stop_appearance_polling(dummy)  # a second destroy is harmless
+
+    assert removed == [7]
+    assert dummy._appearance_source is None
+
+
+def test_destroying_the_main_window_removes_its_appearance_poll(monkeypatch):
+    from gi.repository import GLib
+    removed = []
+    monkeypatch.setattr(GLib, 'timeout_add_seconds', lambda seconds, func, *args: 42)
+    monkeypatch.setattr(GLib, 'source_remove', removed.append)
+    window = Gtk.Window()
+    view = MainView.__new__(MainView)
+    view._apply_appearance = lambda detect: None
+    view._appearance_source = None
+    window.connect('destroy', view._stop_appearance_polling)
+
+    view._start_appearance_polling(lambda: True)
+    assert view._appearance_source == 42
+    window.destroy()
+
+    assert removed == [42]
+    assert view._appearance_source is None
 
 
 def test_start_appearance_polling_applies_immediately_and_schedules_polling(monkeypatch):

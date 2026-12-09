@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from re import _parser as _sre_parse
 
 TIME_LIMIT = 2
 """Seconds a risky search may take once the child is ready to match."""
@@ -30,13 +31,7 @@ STARTUP_LIMIT = 15
 """Seconds the child may take to start (a frozen build may unpack first)."""
 _POLL = 0.01
 
-try:
-    from re import _parser as _sre_parse
-except ImportError:  # Python < 3.11
-    import sre_parse as _sre_parse
-
-# A possessive repeat (Python 3.11+) never backtracks into itself, but
-# its body can.
+# A possessive repeat never backtracks into itself, but its body can.
 _REPEATS = ('MAX_REPEAT', 'MIN_REPEAT')
 
 

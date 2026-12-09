@@ -183,7 +183,7 @@ NOW = coverage_totals.parse_date('2026-12-05T05:00:00Z')
 
 def test_dates_are_utc():
     assert coverage_totals.parse_date('2026-12-05T05:00:00+02:00') == coverage_totals.parse_date('2026-12-05T03:00Z')
-    assert coverage_totals.parse_date('2026-12-05T05:00:00+02:00').tzinfo == datetime.timezone.utc
+    assert coverage_totals.parse_date('2026-12-05T05:00:00+02:00').tzinfo == datetime.UTC
 
 
 def test_days_back_counts_calendar_days():

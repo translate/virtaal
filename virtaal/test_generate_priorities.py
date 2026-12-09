@@ -220,12 +220,10 @@ def test_report_warns_only_for_level_one(gen):
 
 
 def test_the_rules_name_only_messages_virtaal_pot_has(gen):
-    pytest.importorskip("tomllib")
     assert gen.stale_rules(gen.load_rules(), gen.template_messages()) == []
 
 
 def test_the_rules_language_codes_are_known(gen):
-    pytest.importorskip("tomllib")
     assert gen.apply_names({}, gen.load_rules(), gen.read_linguas())["iso639-3"]["English"] == "1"
 
 
@@ -256,7 +254,6 @@ def test_a_domain_override_isnt_checked_against_virtaal_pot(gen):
 
 
 def test_the_main_window_as_a_file_opens_is_core(gen):
-    pytest.importorskip("tomllib")
     rules = gen.load_rules()
 
     assert gen.sighting_level(rules, "file open", "Window 'vt:quality-checks.po'", "") == "1"

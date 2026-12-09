@@ -500,7 +500,9 @@ jobs:
 
       - name: Compile-check all Python files
         if: steps.queue.outputs.tested != 'true'
-        run: find . -name "*.py" -exec python -m py_compile {} +
+        # Tracked files only: a checkout-local venv (macOS) or build output
+        # would otherwise be compiled too, with third-party SyntaxWarnings.
+        run: git ls-files '*.py' | python -m compileall -q -i -
 
       - name: Run tests
         if: steps.queue.outputs.tested != 'true'
@@ -691,7 +693,9 @@ jobs:
 
       - name: Compile-check all Python files
         if: steps.queue.outputs.tested != 'true'
-        run: python -m compileall -q .
+        # Tracked files only: a checkout-local venv (macOS) or build output
+        # would otherwise be compiled too, with third-party SyntaxWarnings.
+        run: git ls-files '*.py' | python -m compileall -q -i -
 
       - name: Smoke test the GTK3 import
         if: steps.queue.outputs.tested != 'true'
@@ -1170,7 +1174,9 @@ jobs:
 
       - name: Compile-check all Python files
         if: steps.queue.outputs.tested != 'true'
-        run: find . -name "*.py" -exec python -m py_compile {} +
+        # Tracked files only: a checkout-local venv (macOS) or build output
+        # would otherwise be compiled too, with third-party SyntaxWarnings.
+        run: git ls-files '*.py' | python -m compileall -q -i -
 
       - name: Run tests
         if: steps.queue.outputs.tested != 'true'

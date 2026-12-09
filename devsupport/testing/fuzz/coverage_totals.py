@@ -177,8 +177,8 @@ def parse_date(text):
     """An ISO date or time (UTC unless it says otherwise), in UTC."""
     value = datetime.datetime.fromisoformat(text.replace('Z', '+00:00'))
     if value.tzinfo is None:
-        return value.replace(tzinfo=datetime.timezone.utc)
-    return value.astimezone(datetime.timezone.utc)
+        return value.replace(tzinfo=datetime.UTC)
+    return value.astimezone(datetime.UTC)
 
 
 def is_ancestor(commit, of):
@@ -268,8 +268,8 @@ def section(title, records):
 def days_back(now, days):
     """The start of the period of this many calendar days (UTC) up to
     now, today included: one nightly run a day."""
-    start = now.astimezone(datetime.timezone.utc).date() - datetime.timedelta(days=days - 1)
-    return datetime.datetime.combine(start, datetime.time(), datetime.timezone.utc)
+    start = now.astimezone(datetime.UTC).date() - datetime.timedelta(days=days - 1)
+    return datetime.datetime.combine(start, datetime.time(), datetime.UTC)
 
 
 def summary(records, now, days=(7, 30), since=None, since_commit=None, event=None, ancestor=is_ancestor):
@@ -314,7 +314,7 @@ def main(argv=None):
     summ.add_argument('--now', default=None, help='The date the periods end at (default: now).')
     args = parser.parse_args(argv)
 
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     if args.command == 'record':
         if args.run_id is None:
             parser.error('--run-id is needed outside GitHub Actions')

@@ -444,7 +444,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
 
     steps:
       - uses: actions/checkout@v7
@@ -529,9 +529,9 @@ jobs:
         run: xvfb-run -a --server-args="-screen 0 1024x768x24" virtaal --help
 
   test-distro:
-    # The oldest supported distro, installed the way a distro user would:
+    # The oldest supported Ubuntu LTS, installed the way a distro user would:
     # its own python3 and python3-gi, not a pip-built PyGObject.
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -1168,7 +1168,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     # Single Python version (whatever Homebrew currently ships), not the
-    # 3.10-3.14 matrix the Linux job runs: unlike apt, Homebrew doesn't
+    # 3.11-3.15 matrix the Linux job runs: unlike apt, Homebrew doesn't
     # provide an easy way to build PyGObject against several Python
     # versions at once, and this job's whole approach hinges on using
     # Homebrew's own Python (see the venv step below) rather than
@@ -1849,7 +1849,7 @@ jobs:
 
       - name: Cache flatpak-builder's module state
         # Downloaded sources plus built output for each Python deps
-        # module - lxml, pycurl and rapidfuzz (via python-Levenshtein)
+        # module - lxml, pycurl and rapidfuzz
         # compile from source tarballs, so without this every run
         # recompiles all of them from scratch even when neither
         # manifest has changed. --force-clean below only wipes

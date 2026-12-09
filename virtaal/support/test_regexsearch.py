@@ -27,8 +27,7 @@ from virtaal.support import regexsearch
     r'(?=(a+)+)b',
     r'(a?){30}a{30}',
     r'(a{1,2})+$',
-    pytest.param(r'((a+)+b)++', marks=pytest.mark.skipif(
-        sys.version_info < (3, 11), reason='possessive repeats are Python 3.11+')),
+    r'((a+)+b)++',
 ])
 def test_nested_repetition_is_risky(pattern):
     assert regexsearch.is_risky(pattern)

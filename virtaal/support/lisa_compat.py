@@ -65,8 +65,7 @@ def _patch(unit_class, use_lang):
 
 
 _patch(lisa.LISAunit, use_lang=False)
-# translate-toolkit 3.18+ (3.17.5 is the Python 3.10 pin): TMX units
-# find their target by language.
+# translate-toolkit 3.18+: TMX units find their target by language.
 if hasattr(lisa, "MultilingualLISAunit"):
     _patch(lisa.MultilingualLISAunit, use_lang=True)
 

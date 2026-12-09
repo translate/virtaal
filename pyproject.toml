@@ -72,7 +72,7 @@ dependencies = [
     "pycountry==26.2.16",
     "PyYAML==6.0.4",
     # Numbers in the UI language's own format (CLDR patterns and symbols).
-    "babel==2.18.0",
+    "babel==2.19.0",
 ]
 
 [project.optional-dependencies]

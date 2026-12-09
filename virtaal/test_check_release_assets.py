@@ -170,7 +170,85 @@ def test_main_exits_1_on_a_problem(check, monkeypatch):
 
 def test_main_exits_0_for_a_good_release(check, monkeypatch):
     release = _release(check, 'v1.0.0-rc2')
+    used = []
     monkeypatch.setattr(check, 'fetch_release', lambda tag, repo: release)
-    monkeypatch.setattr(check, 'check_files', lambda tag, repo, release: [])
+    monkeypatch.setattr(check, 'tag_run', lambda tag, repo: 42)
+    monkeypatch.setattr(check, 'artifact_downloader', lambda run: ('ci-artifacts', run))
+    monkeypatch.setattr(check, 'check_files',
+                        lambda tag, repo, release, downloader=None: used.append(downloader) or [])
 
     assert check.main(['v1.0.0-rc2']) == 0
+    # The tag's CI run's artifacts, never the release's own downloads.
+    assert used == [('ci-artifacts', 42)]
+
+
+def test_main_suggests_from_release_when_ci_artifacts_fail(check, monkeypatch, capsys):
+    monkeypatch.setattr(check, 'fetch_release', lambda tag, repo: _release(check, 'v1.0.0-rc2'))
+    monkeypatch.setattr(check, 'tag_run', lambda tag, repo: 42)
+    monkeypatch.setattr(check, 'check_files', lambda tag, repo, release, downloader=None:
+                        ['virtaal-1.0.0-rc2-setup.exe: download failed: no artifact matches'])
+
+    assert check.main(['v1.0.0-rc2']) == 1
+    assert 'could not download from ci.yml run 42 (artifacts expire); use --from-release' in capsys.readouterr().out
+
+
+def test_ci_artifact_names_the_build_artifact_for_each_asset(check):
+    assert [check.ci_artifact(name) for name in check.expected_assets('v1.0.0-rc2')] == [
+        ('Virtaal-windows-installer', 'virtaal-1.0.0-rc2-setup.exe'),
+        ('Virtaal-macos-dmg-arm64', 'Virtaal.dmg'),
+        ('Virtaal-macos-dmg-x86_64', 'Virtaal.dmg'),
+        ('Virtaal-flatpak-x86_64', 'Virtaal-linux-x86_64.flatpak'),
+        ('Virtaal-flatpak-aarch64', 'Virtaal-linux-aarch64.flatpak'),
+        ('Virtaal-appimage-x86_64', 'Virtaal-linux-x86_64.AppImage'),
+        ('Virtaal-appimage-aarch64', 'Virtaal-linux-aarch64.AppImage'),
+        ('release-translation-packs', 'virtaal-translation-packs-v1.0.0-rc2.zip'),
+    ]
+
+
+def _fake_gh(check, tag, calls):
+    """gh run download: extract the artifact's one file into --dir."""
+    artifacts = {check.ci_artifact(name)[0]: (name, check.ci_artifact(name)[1])
+                 for name in check.expected_assets(tag)}
+
+    def gh(*args):
+        calls.append(args)
+        name, inner = artifacts[args[args.index('--name') + 1]]
+        target = args[args.index('--dir') + 1]
+        os.makedirs(target)
+        with open(os.path.join(target, inner), 'wb') as f:
+            f.write(_content(name))
+        return ''
+    return gh
+
+
+def test_check_files_from_ci_artifacts_checks_every_asset(check, monkeypatch):
+    calls = []
+    monkeypatch.setattr(check, 'gh', _fake_gh(check, 'v1.0.0-rc2', calls))
+
+    problems = check.check_files('v1.0.0-rc2', 'repo', _release(check, 'v1.0.0-rc2'),
+                                 downloader=check.artifact_downloader(42))
+
+    assert problems == []
+    assert len(calls) == 8
+    assert all(call[:3] == ('run', 'download', '42') for call in calls)
+
+
+def test_main_reports_a_tag_without_a_ci_run(check, monkeypatch, capsys):
+    monkeypatch.setattr(check, 'fetch_release', lambda tag, repo: _release(check, 'v1.0.0-rc2'))
+    monkeypatch.setattr(check, 'tag_run', lambda tag, repo: None)
+    # No CI run must not fall back to downloading the release assets.
+    monkeypatch.setattr(check, 'check_files', lambda *a, **k: pytest.fail('downloaded assets'))
+
+    assert check.main(['v1.0.0-rc2']) == 1
+    assert 'no ci.yml run for v1.0.0-rc2; use --from-release' in capsys.readouterr().out
+
+
+def test_main_from_release_downloads_the_release_assets(check, monkeypatch):
+    used = []
+    monkeypatch.setattr(check, 'fetch_release', lambda tag, repo: _release(check, 'v1.0.0-rc2'))
+    monkeypatch.setattr(check, 'tag_run', lambda tag, repo: pytest.fail('looked for a CI run'))
+    monkeypatch.setattr(check, 'check_files',
+                        lambda tag, repo, release, downloader=check.download: used.append(downloader) or [])
+
+    assert check.main(['v1.0.0-rc2', '--from-release']) == 0
+    assert used == [check.download]

@@ -1318,22 +1318,50 @@ jobs:
       # and tags are.
       MACOS_SIGNING: ${{ secrets.MACOS_CERTIFICATE != '' }}
       MACOS_NOTARIZING: ${{ github.event_name != 'pull_request' && secrets.MACOS_CERTIFICATE != '' && secrets.APPLE_API_KEY != '' }}
+      BREW_FORMULAE: >-
+        pygobject3 gtk+3 gtk-mac-integration
+        gobject-introspection cairo pkg-config gettext
+        enchant gtkspell3 hunspell groff adwaita-icon-theme librsvg
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: true
 
+      - name: Check Homebrew has bottles for this runner
+        # Stopgap for #5216: Homebrew no longer builds Intel bottles, so
+        # on newer runner images it compiles from source until the job
+        # times out. Pull requests and the merge queue then skip the rest
+        # of the Intel build; main, tags and manual runs still build it.
+        id: bottles
+        if: matrix.arch == 'x86_64'
+        run: |
+          read -ra formulae <<<"$BREW_FORMULAE"
+          plan=$(brew install --dry-run "${formulae[@]}") || true
+          echo "$plan"
+          if grep -qE 'formulae? that would build from source' <<<"$plan"; then
+            case $GITHUB_EVENT_NAME in
+              pull_request|merge_group)
+                echo "::warning::Homebrew would build from source on this runner; skipping the Intel app build (#5216)."
+                echo "skip=true" >> "$GITHUB_OUTPUT"
+                ;;
+              *)
+                echo "::warning::Homebrew would build from source on this runner; the Intel app build may time out (#5216)."
+                ;;
+            esac
+          fi
+
       # Same Homebrew/venv setup as test-macos - PyInstaller needs a real,
       # working GTK3/PyGObject environment to trace and bundle, not just
       # virtaal's own pure-Python dependencies.
       - name: Install system dependencies (Homebrew)
+        if: steps.bottles.outputs.skip != 'true'
         run: |
           brew untap aws/tap || true
-          brew install pygobject3 gtk+3 gtk-mac-integration \
-            gobject-introspection cairo pkg-config gettext \
-            enchant gtkspell3 hunspell groff adwaita-icon-theme librsvg
+          read -ra formulae <<<"$BREW_FORMULAE"
+          brew install "${formulae[@]}"
 
       - name: Create venv with system site-packages
+        if: steps.bottles.outputs.skip != 'true'
         run: |
           python3 -m venv --system-site-packages .venv
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
@@ -1342,12 +1370,14 @@ jobs:
         # No actions/setup-python here (Homebrew's own Python is used
         # instead, see above), so its built-in `cache: pip` isn't
         # available - cache pip's own download cache directly.
+        if: steps.bottles.outputs.skip != 'true'
         uses: actions/cache@v6
         with:
           path: ~/Library/Caches/pip
           key: pip-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('pyproject.toml') }}
 
       - name: Hash the libraries PyInstaller will collect
+        if: steps.bottles.outputs.skip != 'true'
         id: bincache
         run: |
           echo "hash=$(brew list --versions | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
@@ -1356,6 +1386,7 @@ jobs:
       - name: Cache the enchant build
         # build_enchant.sh rebuilds only when its pin or these libraries
         # change.
+        if: steps.bottles.outputs.skip != 'true'
         uses: actions/cache@v6
         with:
           path: build/enchant-macos
@@ -1363,6 +1394,7 @@ jobs:
 
       - name: Cache the hu_HU dictionary
         # For the spell checking check (#1958); fetched only on a cache miss.
+        if: steps.bottles.outputs.skip != 'true'
         uses: actions/cache@v6
         with:
           path: build/dictionaries/hu_HU
@@ -1372,12 +1404,14 @@ jobs:
         # Entries are reused only when the source binary's digest matches.
         # No restore-keys, so a version change starts an empty cache
         # rather than growing the old one.
+        if: steps.bottles.outputs.skip != 'true'
         uses: actions/cache@v6
         with:
           path: ~/Library/Application Support/pyinstaller
           key: pyinstaller-${{ runner.os }}-${{ matrix.arch }}-${{ steps.bincache.outputs.hash }}-${{ hashFiles('pyproject.toml', 'devsupport/packaging/macos/build_standalone.sh') }}
 
       - name: Build self-contained .app bundle
+        if: steps.bottles.outputs.skip != 'true'
         env:
           # actions/checkout on a pull_request event checks out GitHub's
           # own ephemeral preview-merge commit, not the PR branch's real
@@ -1387,6 +1421,7 @@ jobs:
         run: devsupport/packaging/macos/build_standalone.sh
 
       - name: Check the declared minimum macOS
+        if: steps.bottles.outputs.skip != 'true'
         run: python3 devsupport/packaging/macos/minimum_macos.py --check dist/Virtaal.app
 
       - name: Report lite coverage
@@ -1433,7 +1468,7 @@ jobs:
           retention-days: 30
 
       - name: Import Developer ID certificate
-        if: env.MACOS_SIGNING == 'true'
+        if: steps.bottles.outputs.skip != 'true' && env.MACOS_SIGNING == 'true'
         env:
           MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
           MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
@@ -1459,7 +1494,7 @@ jobs:
           echo "CODESIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
 
       - name: Import notary API key
-        if: env.MACOS_NOTARIZING == 'true'
+        if: steps.bottles.outputs.skip != 'true' && env.MACOS_NOTARIZING == 'true'
         env:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
         run: |
@@ -1467,12 +1502,14 @@ jobs:
           echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
 
       - name: Sign the bundle
+        if: steps.bottles.outputs.skip != 'true'
         run: devsupport/packaging/macos/codesign_app.sh
 
       - name: Verify the bundle launches cleanly
         # Launch with a real file in the background, confirm the process
         # is still alive after enough time for GTK/plugin init, and
         # confirm the log is clean - empty, not just "didn't crash".
+        if: steps.bottles.outputs.skip != 'true'
         run: |
           dist/Virtaal.app/Contents/MacOS/virtaal devsupport/testfiles/checks.po > /tmp/bundle-launch.log 2>&1 &
           PID=$!
@@ -1496,6 +1533,7 @@ jobs:
         # The bundled enchant, hunspell and GtkSpell mark a misspelt word,
         # and nothing loads Homebrew's copies: this runner has them. Then
         # Hungarian, whose compounding crashed old hunspell (#1958).
+        if: steps.bottles.outputs.skip != 'true'
         timeout-minutes: 3
         run: |
           python3 devsupport/packaging/fetch_dictionaries.py build/dictionaries/hu_HU hu_HU
@@ -1522,6 +1560,7 @@ jobs:
         # A paste through the plugin leaves the app busy for well under 3 s
         # (#4443), a 2,000-character one still checked. "gtkspell" lines
         # are GtkSpell alone, for comparison.
+        if: steps.bottles.outputs.skip != 'true'
         timeout-minutes: 10
         run: |
           dist/Virtaal.app/Contents/MacOS/virtaal --run-module virtaal.support.spelling_timing en_GB /tmp/spelling-timing.txt
@@ -1533,6 +1572,7 @@ jobs:
       - name: Verify the bundled msgfmt check
         # The bundled libgettextpo, not Homebrew's, translating through
         # the bundled gettext-tools catalog.
+        if: steps.bottles.outputs.skip != 'true'
         timeout-minutes: 2
         run: |
           dist/Virtaal.app/Contents/MacOS/virtaal --run-module virtaal.support.gettextpo /tmp/gettextpo.txt
@@ -1544,11 +1584,12 @@ jobs:
         # Every shipped language's messages and its own name, in the UI
         # and editor fonts (#4421). A known gap that displays now is only
         # a warning here; the weekly font-coverage.yml fails on it.
+        if: steps.bottles.outputs.skip != 'true'
         timeout-minutes: 5
         run: devsupport/packaging/macos/check_font_coverage.sh dist/Virtaal.app
 
       - name: Notarize the bundle
-        if: env.MACOS_NOTARIZING == 'true'
+        if: steps.bottles.outputs.skip != 'true' && env.MACOS_NOTARIZING == 'true'
         env:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
@@ -1567,12 +1608,14 @@ jobs:
         # unlike a plain zip/tar, it's bundle-aware and preserves the
         # signature, symlinks (including Contents/MacOS/share), and
         # extended attributes faithfully.
+        if: steps.bottles.outputs.skip != 'true'
         run: ditto -c -k --sequesterRsrc --keepParent dist/Virtaal.app dist/Virtaal-macos-app.zip
 
       - name: Verify the signature survives the archive step
         # Cheap, immediate check that the fix above actually works -
         # unzip with ditto (not plain unzip - same bundle-aware reasoning
         # as packaging) and re-check codesign right here.
+        if: steps.bottles.outputs.skip != 'true'
         run: |
           ditto -x -k dist/Virtaal-macos-app.zip /tmp/verify-signature
           codesign --verify --deep --strict --verbose=2 /tmp/verify-signature/Virtaal.app
@@ -1581,16 +1624,18 @@ jobs:
           fi
 
       - uses: actions/upload-artifact@v7
+        if: steps.bottles.outputs.skip != 'true'
         with:
           name: Virtaal-macos-app-${{ matrix.arch }}
           path: dist/Virtaal-macos-app.zip
           if-no-files-found: error
 
       - name: Build .dmg installer
+        if: steps.bottles.outputs.skip != 'true'
         run: devsupport/packaging/macos/build_dmg.sh
 
       - name: Notarize the .dmg
-        if: env.MACOS_NOTARIZING == 'true'
+        if: steps.bottles.outputs.skip != 'true' && env.MACOS_NOTARIZING == 'true'
         env:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
@@ -1603,6 +1648,7 @@ jobs:
         # genuinely mountable and has what it should before shipping it
         # as a build artifact, rather than assuming dmgbuild succeeding
         # silently means the result is actually usable.
+        if: steps.bottles.outputs.skip != 'true'
         run: |
           hdiutil attach dist/Virtaal.dmg -mountpoint /tmp/verify-dmg -nobrowse -quiet
           test -x /tmp/verify-dmg/Virtaal.app/Contents/MacOS/virtaal
@@ -1610,6 +1656,7 @@ jobs:
           hdiutil detach /tmp/verify-dmg -quiet
 
       - uses: actions/upload-artifact@v7
+        if: steps.bottles.outputs.skip != 'true'
         with:
           name: Virtaal-macos-dmg-${{ matrix.arch }}
           path: dist/Virtaal.dmg

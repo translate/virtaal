@@ -200,9 +200,19 @@ def test_foreign_libraries(platform, roots, system, paths, foreign):
 
 
 def test_system_dirs():
-    assert system_dirs('win32', {'SystemRoot': r'D:\WINDOWS'}) == [r'D:\WINDOWS']
+    assert system_dirs('win32', {'SystemRoot': r'D:\WINDOWS', 'ProgramData': 'E:\\Data'}) == [
+        r'D:\WINDOWS',
+        r'E:\Data\Microsoft\Windows Defender',
+    ]
     assert '/System' in system_dirs('darwin')
     assert '/usr/lib' in system_dirs('linux')
+
+
+def test_windows_defenders_scanner_is_not_foreign():
+    scanner = r'C:\ProgramData\Microsoft\Windows Defender\Platform\4.18.26100.4-0\MpOav.dll'
+    system = system_dirs('win32', {})
+
+    assert foreign_libraries([scanner], [r'D:\dist\virtaal'], system, 'win32') == []
 
 
 def test_spelling_libraries():

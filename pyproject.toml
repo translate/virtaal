@@ -46,7 +46,7 @@ dependencies = [
     # supported-formats list (and Virtaal's Open dialog offers it),
     # but actually opening one raises ModuleNotFoundError.
     "fluent.syntax==0.19.0",
-    "pycurl==7.48.0",
+    "pycurl==7.49.0",
     # pycurl's own wheel bundles no CA bundle to verify against - see
     # httpclient.py's own _configure_ca_bundle().
     "certifi==2026.11.20",
@@ -55,7 +55,7 @@ dependencies = [
     # itself constrains lxml to <6.1 - a real cross-package conflict,
     # not just an availability gap, so this needs the same split.
     "lxml==6.0.4; python_version < '3.11'",
-    "lxml==6.1.3; python_version >= '3.11'",
+    "lxml==6.2.1; python_version >= '3.11'",
     # Same story as translate-toolkit above: python-Levenshtein's own
     # Levenshtein engine dependency dropped Python 3.10 support at
     # 0.27.5 (0.27.4 still supports it) - python-Levenshtein's own
@@ -64,7 +64,7 @@ dependencies = [
     "python-Levenshtein==0.27.4; python_version < '3.11'",
     "python-Levenshtein==0.27.5; python_version >= '3.11'",
     "cheroot==11.1.2",
-    "bottle==0.13.4",
+    "bottle==0.13.5",
     # translate-toolkit's tr_lang() (language-pair labels, font preview
     # text) prefers pycountry's bundled locale data over the system
     # iso-codes package - without it, those names silently fall back to
@@ -72,7 +72,7 @@ dependencies = [
     "pycountry==26.2.16",
     "PyYAML==6.0.4",
     # Numbers in the UI language's own format (CLDR patterns and symbols).
-    "babel==2.18.0",
+    "babel==2.19.0",
 ]
 
 [project.optional-dependencies]
@@ -81,7 +81,7 @@ test = ["pytest==9.2.0", "pytest-cov==7.1.0", "pytest-xdist==3.8.0", "pytest-tim
 docs = ["Sphinx==9.1.0; python_version >= '3.12'"]
 # Not wired into pre-commit or CI - GTK/GI stub coverage isn't good
 # enough yet for a repo-wide rollout.
-type-check = ["ty==0.0.107"]
+type-check = ["ty==1.2.0"]
 
 [project.urls]
 Homepage = "https://virtaal.translatehouse.org"

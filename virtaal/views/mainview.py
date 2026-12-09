@@ -302,6 +302,7 @@ class MainView(BaseView):
         self.btn_app = None
         self.app_menu = None
 
+        self._appearance_source = None
         if platform.is_mac:
             self._setup_macos_integration()
         elif platform.is_windows:
@@ -309,6 +310,7 @@ class MainView(BaseView):
         elif platform.is_flatpak:
             self._setup_flatpak_integration()
 
+        self.main_window.connect('destroy', self._stop_appearance_polling)
         self.main_window.connect('destroy', self._on_quit)
         self.main_window.connect('delete-event', self._on_quit)
         self._connect_menu_signals()
@@ -391,8 +393,16 @@ class MainView(BaseView):
             settings.set_property("gtk-application-prefer-dark-theme", is_dark)
 
     def _poll_appearance(self, detect_is_dark):
+        if self._appearance_source is None:
+            return False  # polling was stopped: don't poll a gone window
         self._apply_appearance(detect_is_dark)
         return True  # keep polling
+
+    def _stop_appearance_polling(self, *args):
+        if self._appearance_source is not None:
+            from gi.repository import GLib
+            GLib.source_remove(self._appearance_source)
+            self._appearance_source = None
 
     def _start_appearance_polling(self, detect_is_dark):
         # Follow the system light/dark appearance - GTK3 themes (Adwaita
@@ -403,7 +413,8 @@ class MainView(BaseView):
         # process.
         self._apply_appearance(detect_is_dark)
         from gi.repository import GLib
-        GLib.timeout_add_seconds(2, self._poll_appearance, detect_is_dark)
+        self._appearance_source = GLib.timeout_add_seconds(
+            2, self._poll_appearance, detect_is_dark)
 
     def _setup_macos_integration(self):
         self._start_appearance_polling(self._detect_macos_is_dark)

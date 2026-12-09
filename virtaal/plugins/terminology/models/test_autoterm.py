@@ -13,6 +13,7 @@ import time
 import pytest
 from translate.storage.placeables.terminology import TerminologyPlaceable
 
+from virtaal.common import pan_app
 from virtaal.common.test_utils import fail_binary_writes
 from virtaal.plugins.terminology.models.autoterm import TerminologyModel
 
@@ -165,7 +166,7 @@ def test_process_header_saves_the_etag_from_the_response_headers(tmp_path):
 
     TerminologyModel._process_header(fake_self, _FakeRequest(headers=b'ETag: "abc123"\r\n'), GOOD_PO, localfile=localfile)
 
-    assert fake_self.config[os.path.abspath(localfile)] == 'abc123'
+    assert fake_self.config == {'en__fr.po': 'abc123'}
 
 
 def test_process_header_an_unhandled_status_keeps_the_cached_terms(tmp_path):
@@ -347,7 +348,7 @@ def test_update_terms_refetches_a_fresh_file_that_does_not_load(monkeypatch, tmp
     fake_self.target_lang = 'fr'
     localfile = os.path.join(str(tmp_path), 'en__fr.po')
     open(localfile, 'wb').write(b'<html>Please log in</html>')
-    fake_self.config = {localfile: 'abc'}
+    fake_self.config = {'en__fr.po': 'abc'}
     fetched = []
     monkeypatch.setattr(fake_self, '_check_for_update', lambda s, t: fetched.append((s, t)))
 
@@ -376,7 +377,7 @@ def test_check_for_update_sends_a_known_etag(tmp_path):
     fake_self = _fake_self()
     localfile = os.path.join(str(tmp_path), 'en__fr.po')
     open(localfile, 'w').close()
-    fake_self.config = {os.path.abspath(localfile): '"abc123"'}
+    fake_self.config = {'en__fr.po': '"abc123"'}
     fake_self.client = _FakeClient()
 
     TerminologyModel._check_for_update(fake_self, 'en', 'fr')
@@ -385,6 +386,25 @@ def test_check_for_update_sends_a_known_etag(tmp_path):
     assert call['etag'] == '"abc123"'
     assert call['download'] is True
     assert call['error_callback'] is None
+
+
+def test_a_mixed_case_etag_is_sent_after_a_restart(tmp_path, monkeypatch):
+    # The cache folder is mixed case on macOS and Windows, as is pt_BR.
+    termdir = tmp_path / 'Application Support' / 'autoterm'
+    termdir.mkdir(parents=True)
+    monkeypatch.setattr(TerminologyModel, 'TERMDIR', str(termdir))
+    fake_self = _fake_self()
+    localfile = str(termdir / 'en__pt_BR.po')
+    TerminologyModel._process_header(fake_self, _FakeRequest(), GOOD_PO, localfile=localfile)
+    ini = str(tmp_path / 'terminology.ini')
+    pan_app.save_config(ini, fake_self.config, 'autoterm')
+    fake_self.config = pan_app.load_config(ini, 'autoterm')
+    fake_self.client = _FakeClient()
+
+    TerminologyModel._check_for_update(fake_self, 'en', 'pt_BR')
+
+    [call] = fake_self.client.calls
+    assert call['etag'] == 'abc123'
 
 
 def test_check_for_update_passes_none_as_localfile_when_nothing_cached(tmp_path):

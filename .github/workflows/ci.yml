@@ -1100,12 +1100,71 @@ jobs:
     steps:
       - run: echo "test-windows and build-windows-installer both passed"
 
+  macos-scope:
+    # Whether this run needs the full macOS set: both test-macos legs
+    # and both build-macos-app legs. macOS runners are few and shared,
+    # and a burst of pull request runs starves the merge queue's macOS
+    # jobs until its entries time out. So a pull request runs only the
+    # macos-15 test leg (the oldest macOS the app is built for) and no
+    # macOS build, unless it changes a file matching MACOS_PATHS. The
+    # merge queue, main, tags and manual runs always get the full set.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+    steps:
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          # The files that make a pull request run the full macOS set:
+          # extended regexes, matched case-insensitively against each
+          # changed path. The one list to edit.
+          MACOS_PATHS: |
+            ^devsupport/packaging/macos/
+            ^devsupport/mac-bundle/
+            ^devsupport/packaging/[^/]+\.py$
+            ^devsupport/packaging/pyinstaller-hooks/
+            ^setup\.py$
+            ^\.github/workflows/ci\.yml$
+            ^\.github/actions/
+            ^pyproject\.toml$
+            (^|/)uv\.lock$
+            (^|/)requirements[^/]*\.txt$
+            ^virtaal/.*(mac|osx|quartz)
+        run: |
+          full=true
+          # The files API lists at most 3000 files.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$CHANGED_FILES" -le 3000 ]; then
+            # A rename counts under its old name too: moving a file out of
+            # a macOS path changes the macOS build.
+            if files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)'); then
+              patterns=$(sed '/^$/d' <<<"$MACOS_PATHS")
+              if matched=$(grep -iE -e "$patterns" <<<"$files"); then
+                echo "macOS-relevant files changed:"
+                echo "$matched"
+              else
+                echo "No macOS-relevant files changed."
+                full=false
+              fi
+            else
+              echo "::warning::Couldn't list this pull request's files; running the full macOS set."
+            fi
+          fi
+          echo "full=$full" | tee -a "$GITHUB_OUTPUT"
+
   test-macos:
-    # The oldest macOS the app is built for, and the newest.
+    # The oldest macOS the app is built for, and the newest; pull
+    # requests only the oldest, unless macos-scope says otherwise.
+    needs: macos-scope
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-latest]
+        runner: ${{ fromJSON(needs.macos-scope.outputs.full == 'true' && '["macos-15", "macos-latest"]' || '["macos-15"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     # Single Python version (whatever Homebrew currently ships), not the
@@ -1235,18 +1294,21 @@ jobs:
     # as a fat binary from source, which Homebrew doesn't support -
     # building both architectures separately is the practical fix.
     #
-    # Pull requests build arm64 only: the Intel runner is the slowest in
-    # CI. The merge queue, main and tags build both.
+    # Pull requests build only when they change a macOS file (see
+    # macos-scope). The merge queue, main and tags always build.
     #
     # Not the newest runners: Homebrew's bottles target the runner's own
     # macOS, so the runner sets the oldest macOS the app runs on (#4369).
+    needs: macos-scope
+    if: needs.macos-scope.outputs.full == 'true'
     strategy:
       fail-fast: false
       matrix:
-        include: >-
-          ${{ fromJSON(github.event_name == 'pull_request'
-          && '[{"runner": "macos-15", "arch": "arm64"}]'
-          || '[{"runner": "macos-15", "arch": "arm64"}, {"runner": "macos-15-intel", "arch": "x86_64"}]') }}
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
     runs-on: ${{ matrix.runner }}
     # Notarization alone can take 5-15 minutes per submission.
     timeout-minutes: 45
@@ -1561,18 +1623,31 @@ jobs:
 
   macos:
     # Endpoint standing in for `test-macos` + `build-macos-app`, and the
-    # required check for both: the build matrix's legs differ between
-    # pull requests and the merge queue, so the legs can't be required
-    # by name. `if: always()` so a failed leg fails this job instead of
-    # skipping it, which a required check would count as passing.
-    needs: [test-macos, build-macos-app]
+    # required check for both: their legs differ between pull requests
+    # and the merge queue, so the legs can't be required by name. `if:
+    # always()` so a failed leg fails this job instead of skipping it,
+    # which a required check would count as passing.
+    needs: [macos-scope, test-macos, build-macos-app]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Fail if test-macos or any build-macos-app leg failed
+      - name: Fail if test-macos or build-macos-app didn't succeed
+        env:
+          SCOPE: ${{ needs.macos-scope.result }}
+          FULL: ${{ needs.macos-scope.outputs.full }}
+          TEST: ${{ needs.test-macos.result }}
+          BUILD: ${{ needs.build-macos-app.result }}
         run: |
-          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = "true" ]; then
+          # build-macos-app is skipped by design only on a pull request
+          # macos-scope found no macOS file in. Any other skip means a
+          # job it needs didn't succeed.
+          build=success
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$SCOPE" = success ] && [ "$FULL" = false ]; then
+            build=skipped
+          fi
+          echo "macos-scope: $SCOPE (full=$FULL), test-macos: $TEST, build-macos-app: $BUILD (expected $build)"
+          if [ "$SCOPE" != success ] || [ "$TEST" != success ] || [ "$BUILD" != "$build" ]; then
             echo "::error::test-macos or build-macos-app did not succeed."
             exit 1
           fi
@@ -1585,7 +1660,12 @@ jobs:
       - name: Fail if any leg of these jobs didn't succeed
         uses: $/.github/actions/job-legs
         with:
-          needs: ${{ toJSON(needs) }}
+          # Only the jobs that should have run: the action reads just the
+          # keys, and a skipped job counts as not succeeded.
+          needs: >-
+            ${{ needs.macos-scope.outputs.full == 'false'
+            && '{"test-macos": {}}'
+            || '{"test-macos": {}, "build-macos-app": {}}' }}
 
   publish-translation-progress:
     # The "Translate Virtaal" page on gh-pages reads progress.json from

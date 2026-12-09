@@ -220,7 +220,9 @@ them); the second signs it with
 the hardened runtime; the third wraps it into ``dist/Virtaal.dmg``
 (settings in ``devsupport/packaging/macos/dmgbuild-settings.py``).
 CI's ``build-macos-app`` job runs these same scripts and uploads the
-results as workflow artifacts on every push.
+results as workflow artifacts on pushes to ``main`` and ``v*`` tags,
+on every merge-queue run, and on pull requests that change
+macOS-relevant files (``macos-scope`` in ``ci.yml`` lists them).
 
 ``codesign_app.sh`` signs ad-hoc unless ``CODESIGN_IDENTITY`` names a
 "Developer ID Application" certificate in your keychain, in which case
@@ -242,7 +244,6 @@ GTK3 bottles, so there's no ``lipo``-style fat binary available here.
 An arm64-only build won't run on an Intel Mac at all (Rosetta 2 only
 translates x86_64 -> arm64, never the reverse), so CI builds both
 architectures separately (a matrix job - see ``build-macos-app`` in
-``ci.yml`` for the current runner labels; pull requests build arm64
-only) and uploads them as
+``ci.yml`` for the current runner labels) and uploads them as
 separate artifacts (``Virtaal-macos-app-arm64``/``-x86_64`` and the
 ``.dmg`` equivalents) rather than one universal bundle.

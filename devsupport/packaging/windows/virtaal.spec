@@ -125,6 +125,14 @@ if ENCHANT_DATA is not None and ENCHANT_DATA.is_dir():
             continue
         datas.append((str(p), str(Path("enchant/data") / p.relative_to(ENCHANT_DATA).parent)))
 
+# Python 3.15's installer keeps python3t.dll, which cp315-abi3.abi3t
+# extensions link, in abi3t-compat\, where PyInstaller 6.22.3 doesn't
+# look (pyinstaller/pyinstaller#9562). Drop once a release with the fix
+# is locked.
+ABI3T_COMPAT = Path(sys.base_prefix, "abi3t-compat")
+if ABI3T_COMPAT.is_dir():
+    os.environ["PATH"] = f"{ABI3T_COMPAT}{os.pathsep}{os.environ.get('PATH', '')}"
+
 a = Analysis(  # noqa: F821
     [str(ROOT / "bin" / "virtaal")],
     pathex=[str(ROOT)],

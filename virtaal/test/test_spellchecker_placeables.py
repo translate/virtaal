@@ -235,6 +235,7 @@ class TestSpellCheckerPlaceables(TestScaffolding):
 
     _THEME_SETTINGS = ('gtk-theme-name', 'gtk-application-prefer-dark-theme')
 
+    @pytest.mark.usefixtures('own_the_theme')
     @pytest.mark.parametrize('signal', [('style-updated',), ('style-set', None)])
     @pytest.mark.parametrize('dark', [True, False])
     def test_the_underline_follows_a_theme_switch(self, monkeypatch, dark, signal):

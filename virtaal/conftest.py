@@ -450,6 +450,15 @@ def _no_stats_cache_fill(monkeypatch):
 
 
 @pytest.fixture
+def own_the_theme(monkeypatch):
+    """For tests that switch gtk-application-prefer-dark-theme: on macOS
+    and Windows every MainView polls the system appearance and sets it
+    back (#5188)."""
+    from virtaal.views.mainview import MainView
+    monkeypatch.setattr(MainView, '_apply_appearance', lambda self, detect_is_dark: None)
+
+
+@pytest.fixture
 def destroy_new_windows():
     """Destroy the windows a test made. Only for tests with a fresh
     builder cache, whose windows no other test uses. Each leaked

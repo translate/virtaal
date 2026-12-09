@@ -564,6 +564,8 @@ class TestTextBoxEditing(TestScaffolding):
         ('', 'Copyright (c), ', 'Copyright \u00a9, '),
         ('', 'x :--: ', 'x \u2013 '),
         ('', '<--> <-- --> ', '\u2194 \u2190 \u2192 '),
+        ('', 'a->b ', 'a\u2192b '),
+        ('', 'Brand(tm) ', 'Brand\u2122 '),
         ('', ':tv: tv ', '\U0001f4fa TV '),
         ('', 'x(c) ', 'x(c) '),
         ('', 'i adt ', 'I dat '),

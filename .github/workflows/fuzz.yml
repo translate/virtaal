@@ -11,7 +11,9 @@ name: UI fuzzing
 
 on:
   schedule:
-    - cron: "0 3 * * *" # 03:00 UTC nightly
+    # Off the hour: GitHub delays top-of-hour schedules most. A run that
+    # still starts in working hours skips macOS (see timeouts below).
+    - cron: "23 1 * * *"
   workflow_dispatch:
     inputs:
       duration_seconds:
@@ -28,6 +30,20 @@ on:
         description: "Fedora job: make GLib criticals fatal, for a backtrace"
         type: boolean
         default: false
+      macos:
+        # macOS runners are shared with every PR and merge-queue run.
+        description: "Also fuzz on macOS (random part capped at 600 s)"
+        type: boolean
+        default: false
+      macos_runner:
+        # macos-15: the oldest macOS the app is built for. Scheduled runs
+        # use it, so the runner doesn't move when macos-latest does.
+        description: "macOS runner, with macos"
+        type: choice
+        options:
+          - macos-15
+          - macos-latest
+        default: macos-15
 
 permissions:
   contents: read
@@ -47,16 +63,23 @@ jobs:
   timeouts:
     # The fuzz jobs' time limits, from the requested duration: a backstop
     # only, as fuzz_ui.py stops each process that hangs. The sweep takes
-    # about 30 minutes, then the random part --duration-seconds.
+    # about 30 minutes (60 on macOS), then the random part
+    # --duration-seconds. Also whether macOS runs, and for how long.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       sweep: ${{ steps.minutes.outputs.sweep }}
       random: ${{ steps.minutes.outputs.random }}
+      macos: ${{ steps.macos.outputs.run }}
+      macos_seconds: ${{ steps.minutes.outputs.macos_seconds }}
+      macos_minutes: ${{ steps.minutes.outputs.macos_minutes }}
     steps:
       - id: minutes
         env:
           DURATION_SECONDS: ${{ inputs.duration_seconds || 600 }}
+          # The macOS random part's limit, so a long sweep holds one of
+          # the few shared macOS runners for about 75 minutes, not 6 hours.
+          MACOS_MAX_SECONDS: 600
         run: |
           case "$DURATION_SECONDS" in
             *[!0-9]*) ;;
@@ -71,6 +94,36 @@ jobs:
           cap() { echo $(( $1 < 360 ? $1 : 360 )); }
           echo "sweep=$(cap $(( 80 + minutes )))" >> "$GITHUB_OUTPUT"
           echo "random=$(cap $(( 20 + minutes )))" >> "$GITHUB_OUTPUT"
+          macos_seconds=$MACOS_MAX_SECONDS
+          if [ "${#DURATION_SECONDS}" -le 6 ] && [ $(( 10#$DURATION_SECONDS )) -lt "$MACOS_MAX_SECONDS" ]; then
+            macos_seconds=$(( 10#$DURATION_SECONDS ))
+          fi
+          echo "macos_seconds=$macos_seconds" >> "$GITHUB_OUTPUT"
+          echo "macos_minutes=$(( 80 + (macos_seconds + 59) / 60 ))" >> "$GITHUB_OUTPUT"
+
+      - id: macos
+        # Scheduled runs skip macOS when GitHub starts them late, in
+        # working hours, when PRs need the runners; dispatched runs
+        # include it only when asked.
+        env:
+          EVENT: ${{ github.event_name }}
+          MACOS_INPUT: ${{ inputs.macos || false }}
+          # Working hours, UTC: [start, end).
+          WORK_START_UTC: 6
+          WORK_END_UTC: 20
+        run: |
+          hour=$(( 10#$(date -u +%H) ))
+          run=false
+          if [ "$EVENT" = schedule ]; then
+            if [ "$hour" -lt "$WORK_START_UTC" ] || [ "$hour" -ge "$WORK_END_UTC" ]; then
+              run=true
+            else
+              echo "::notice::Started at $(date -u +%H:%M) UTC, in working hours: skipping macOS"
+            fi
+          elif [ "$MACOS_INPUT" = true ]; then
+            run=true
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
 
   fuzz-linux:
     needs: timeouts
@@ -302,8 +355,9 @@ jobs:
 
   fuzz-macos:
     needs: timeouts
-    runs-on: macos-latest
-    timeout-minutes: ${{ fromJSON(needs.timeouts.outputs.sweep) }}
+    if: needs.timeouts.outputs.macos == 'true'
+    runs-on: ${{ inputs.macos_runner || 'macos-15' }}
+    timeout-minutes: ${{ fromJSON(needs.timeouts.outputs.macos_minutes) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -339,14 +393,13 @@ jobs:
             --results fuzz-results
         env:
           PYTHONFAULTHANDLER: "1"
-          DURATION_SECONDS: ${{ inputs.duration_seconds || 600 }}
+          DURATION_SECONDS: ${{ needs.timeouts.outputs.macos_seconds }}
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Collect any system crash reports
         # run_fuzz.sh's lldb backtrace is usually enough on its own,
         # but macOS's own crash reporter captures the same crash
-        # independently (see the Release Blocker #8 investigation) -
-        # cheap to grab as a second source.
+        # independently: cheap to grab as a second source.
         if: always()
         run: |
           mkdir -p crash-reports

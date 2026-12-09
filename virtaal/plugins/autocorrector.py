@@ -24,16 +24,36 @@ from virtaal.support.asset_manifest import (
 )
 from virtaal.views.widgets.textbox import TextBox
 
+WILDCARD = '.*'
+
 
 def correction_pattern(key):
     """The text C{key} replaces, and the regular expression finding it
-        at the end of the text before the cursor: a key starting with a
-        letter or digit starts at a word boundary, one starting with
-        punctuation (C{(c)}, C{-->}) at the start of the text or after
-        whitespace.
+        at the end of the text before the cursor.
+
+        LibreOffice's wildcard: a key starting with C{.*} also replaces
+        its text at the end of a word (C{.*(c)}), one ending with C{.*}
+        at the start or in the middle of one (C{.*->.*}). Otherwise a
+        key starting with a letter or digit starts at a word boundary,
+        and one starting with punctuation (C{(c)}, C{-->}) at the start
+        of the text or after whitespace.
         """
-    start = r'\b' if key[:1].isalnum() else r'(?<!\S)'
-    return key, re.compile(start + re.escape(key) + '$')
+    text = key
+    any_start = text.startswith(WILDCARD) and len(text) > len(WILDCARD)
+    if any_start:
+        text = text[len(WILDCARD):]
+    any_end = text.endswith(WILDCARD) and len(text) > len(WILDCARD)
+    if any_end:
+        text = text[:-len(WILDCARD)]
+
+    if any_start:
+        start = ''
+    elif text[:1].isalnum():
+        start = r'\b'
+    else:
+        start = r'(?<!\S)'
+    end = r'(?=\S*$)' if any_end else '$'
+    return text, re.compile(start + re.escape(text) + end)
 
 
 class AutoCorrector:
@@ -105,7 +125,7 @@ class AutoCorrector:
 
         candidate = src[:endindex]
 
-        # The longest key wins: "<-->", not the "-->" in it.
+        # The longest key wins: "-->", not the "->" in it.
         best = None
         for replacement, regex in self.correctiondict.values():
             mobj = regex.search(candidate)
@@ -274,13 +294,15 @@ class AutoCorrector:
                     buffer = textbox.buffer
                     start_iter = elem.gui_info.treeindex_to_iter(reprange[0])
                     end_iter = elem.gui_info.treeindex_to_iter(reprange[1], (reprange[0], start_iter))
+                    # Text after the key stays: the "b" of "a->b".
+                    after = cursorpos - end_iter.get_offset()
 
                     self.main_controller.undo_controller.record_start()
                     buffer.delete(start_iter, end_iter)
                     buffer.insert(end_iter, replacement)
                     self.main_controller.undo_controller.record_stop()
 
-                    newcursorpos = elem.gui_info.treeindex_to_iter(reprange[0]).get_offset() + len(replacement) + len(text)
+                    newcursorpos = elem.gui_info.treeindex_to_iter(reprange[0]).get_offset() + len(replacement) + after + len(text)
                     def refresh():
                         textbox.refresh_cursor_pos = newcursorpos
                         textbox.refresh()

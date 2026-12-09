@@ -161,6 +161,10 @@ PUNCTUATION_DOCUMENT_LIST = """<?xml version="1.0" encoding="utf-8"?>
   <block-list:block block-list:abbreviated-name="-->" block-list:name="\u2192"/>
   <block-list:block block-list:abbreviated-name="&lt;--" block-list:name="\u2190"/>
   <block-list:block block-list:abbreviated-name="&lt;-->" block-list:name="\u2194"/>
+  <block-list:block block-list:abbreviated-name=".*->.*" block-list:name="\u2192"/>
+  <block-list:block block-list:abbreviated-name=".*(tm)" block-list:name="\u2122"/>
+  <block-list:block block-list:abbreviated-name=".*=.*" block-list:name="\u21d2"/>
+  <block-list:block block-list:abbreviated-name=".*soeur" block-list:name="s\u0153ur"/>
   <block-list:block block-list:abbreviated-name=":tv:" block-list:name="\U0001f4fa"/>
   <block-list:block block-list:abbreviated-name="_&gt;" block-list:name="\u2198"/>
   <block-list:block block-list:abbreviated-name="tv" block-list:name="TV"/>
@@ -186,6 +190,11 @@ PUNCTUATION_DOCUMENT_LIST = """<?xml version="1.0" encoding="utf-8"?>
     ('x:--:', ' ', (None, '')),
     ('x-_>', ' ', (None, '')),
     ('a _>', ' ', ((2, 4), '\u2198')),
+    # LibreOffice's ".*" wildcard
+    ('Brand(tm)', ' ', ((5, 9), '\u2122')),
+    ('consoeur', ' ', ((3, 8), 's\u0153ur')),
+    ('a->b', ' ', ((1, 3), '\u2192')),
+    ('a=->b', ' ', ((2, 4), '\u2192')),
     # the longest key wins
     ('-->', ' ', ((0, 3), '\u2192')),
     ('<-->', ' ', ((0, 4), '\u2194')),
@@ -443,7 +452,7 @@ def test_on_insert_text_schedules_and_applies_a_correction(monkeypatch, tmp_path
     refresh_calls = []
     textbox = SimpleNamespace(buffer=buf, refresh=lambda: refresh_calls.append('refreshed'))
 
-    corrector._on_insert_text(textbox, text=' ', cursorpos=99, elem=elem)
+    corrector._on_insert_text(textbox, text=' ', cursorpos=6, elem=elem)
 
     assert len(scheduled) == 1
     assert scheduled[0]() is False  # runs correct_text() for real

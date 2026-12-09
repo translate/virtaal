@@ -806,10 +806,7 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-          # Not 3.15: unicode_segmentation_rs's abi3t wheel needs a
-          # python3t.dll that PyInstaller can't find, so the bundle fails
-          # to import translate.storage.pypo.
-          python-version: "3.14"
+          python-version: "3.15"
           cache: pip
           cache-dependency-path: pyproject.toml
 

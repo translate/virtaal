@@ -13,6 +13,11 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # Until a pytest-xdist release handles pytest 9.2's node ids
+      # (pytest-dev/pytest-xdist#1386).
+      - dependency-name: "pytest"
+        versions: [">=9.2"]
     groups:
       python-dependencies:
         patterns:

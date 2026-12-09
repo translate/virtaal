@@ -302,6 +302,8 @@ class MainView(BaseView):
         self.btn_app = None
         self.app_menu = None
 
+        self._appearance_poll_source = None
+        self.main_window.connect('destroy', self._stop_appearance_polling)
         if platform.is_mac:
             self._setup_macos_integration()
         elif platform.is_windows:
@@ -391,6 +393,8 @@ class MainView(BaseView):
             settings.set_property("gtk-application-prefer-dark-theme", is_dark)
 
     def _poll_appearance(self, detect_is_dark):
+        if self._appearance_poll_source is None:
+            return False  # the main window is gone
         self._apply_appearance(detect_is_dark)
         return True  # keep polling
 
@@ -401,9 +405,16 @@ class MainView(BaseView):
         # notification for this (AppleInterfaceThemeChangedNotification,
         # WM_SETTINGCHANGE) is reliably delivered to a bare, unbundled
         # process.
+        self._stop_appearance_polling()
         self._apply_appearance(detect_is_dark)
         from gi.repository import GLib
-        GLib.timeout_add_seconds(2, self._poll_appearance, detect_is_dark)
+        self._appearance_poll_source = GLib.timeout_add_seconds(
+            2, self._poll_appearance, detect_is_dark)
+
+    def _stop_appearance_polling(self, *_args):
+        if self._appearance_poll_source is not None:
+            GLib.source_remove(self._appearance_poll_source)
+            self._appearance_poll_source = None
 
     def _setup_macos_integration(self):
         self._start_appearance_polling(self._detect_macos_is_dark)

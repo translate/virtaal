@@ -1286,7 +1286,9 @@ def test_apply_appearance_skips_when_detection_fails(monkeypatch):
 
 def test_poll_appearance_keeps_polling():
     calls = []
-    dummy = SimpleNamespace(_apply_appearance=lambda detect: calls.append(detect))
+    dummy = SimpleNamespace(
+        _appearance_poll_source=1,
+        _apply_appearance=lambda detect: calls.append(detect))
     detect_is_dark = lambda: True
 
     assert MainView._poll_appearance(dummy, detect_is_dark) is True
@@ -1297,16 +1299,80 @@ def test_start_appearance_polling_applies_immediately_and_schedules_polling(monk
     from gi.repository import GLib
     applied = []
     dummy = SimpleNamespace(
+        _appearance_poll_source=None,
+        _stop_appearance_polling=lambda: None,
         _apply_appearance=lambda detect: applied.append(detect),
         _poll_appearance=object())
     scheduled = []
-    monkeypatch.setattr(GLib, 'timeout_add_seconds', lambda seconds, func, *args: scheduled.append((seconds, func, args)))
+
+    def timeout_add_seconds(seconds, func, *args):
+        scheduled.append((seconds, func, args))
+        return 42
+
+    monkeypatch.setattr(GLib, 'timeout_add_seconds', timeout_add_seconds)
     detect_is_dark = lambda: True
 
     MainView._start_appearance_polling(dummy, detect_is_dark)
 
     assert applied == [detect_is_dark]
     assert scheduled == [(2, dummy._poll_appearance, (detect_is_dark,))]
+    assert dummy._appearance_poll_source == 42
+
+
+# The poll's lifetime (#5204): Linux never starts it, so these start it
+# directly, with a detector that never changes the theme.
+
+def _plain_view(monkeypatch):
+    monkeypatch.setattr(platform, 'is_mac', False)
+    monkeypatch.setattr(platform, 'is_windows', False)
+    monkeypatch.setattr(platform, 'is_flatpak', False)
+    monkeypatch.setattr(MainView, '_restore_window_geometry', lambda self: None)
+    monkeypatch.setattr(mainview.GLib, 'idle_add', lambda *args, **kwargs: None)
+    monkeypatch.setattr(baseview, '_builders', {})
+    return MainView(SimpleNamespace(connect=lambda *args: None, quit=lambda: None))
+
+
+def _poll_exists(source_id):
+    from gi.repository import GLib
+    return GLib.main_context_default().find_source_by_id(source_id) is not None
+
+
+def test_destroying_the_main_window_removes_its_appearance_poll(monkeypatch):
+    view = _plain_view(monkeypatch)
+    try:
+        view._start_appearance_polling(lambda: None)
+        source_id = view._appearance_poll_source
+        assert _poll_exists(source_id)
+    finally:
+        view.main_window.destroy()
+
+    assert not _poll_exists(source_id)
+    assert view._appearance_poll_source is None
+
+
+def test_starting_the_appearance_poll_again_keeps_one_poll(monkeypatch):
+    view = _plain_view(monkeypatch)
+    try:
+        view._start_appearance_polling(lambda: None)
+        first = view._appearance_poll_source
+        view._start_appearance_polling(lambda: None)
+        second = view._appearance_poll_source
+
+        assert not _poll_exists(first)
+        assert _poll_exists(second)
+    finally:
+        view.main_window.destroy()
+    assert not _poll_exists(second)
+
+
+def test_an_appearance_poll_after_the_window_is_gone_stops_itself(monkeypatch):
+    view = _plain_view(monkeypatch)
+    view._start_appearance_polling(lambda: None)
+    view.main_window.destroy()
+    detected = []
+
+    assert view._poll_appearance(lambda: detected.append(True)) is False
+    assert detected == []
 
 
 # _detect_macos_is_dark() #
@@ -2279,6 +2345,7 @@ def test_setup_windows_integration_polls_the_windows_dark_mode_detector(monkeypa
     scheduled = []
     monkeypatch.setattr(GLib, 'timeout_add_seconds', lambda seconds, cb, *a: scheduled.append((seconds, cb, a)))
     view = MainView.__new__(MainView)
+    view._appearance_poll_source = None
     applied = []
     view._apply_appearance = applied.append
 

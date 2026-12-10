@@ -79,12 +79,12 @@ docs = ["Sphinx==9.1.0; python_version >= '3.12'"]
 type-check = ["ty==1.2.0"]
 # Building these needs GTK3's headers (apt, gvsbuild); macOS uses
 # Homebrew's instead.
-gtk = ["pycairo==1.29.1", "pygobject==3.58.0"]
+gtk = ["pycairo==1.29.2", "pygobject==3.58.1"]
 # The release builds. setuptools and wheel: they install Virtaal with
 # --no-build-isolation.
 build-app = [
     "pyinstaller==6.22.3",
-    "setuptools==84.0.0",
+    "setuptools==84.2.1",
     "wheel==0.48.0",
     "dmgbuild==1.6.7; sys_platform == 'darwin'",
 ]

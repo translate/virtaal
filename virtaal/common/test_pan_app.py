@@ -83,6 +83,18 @@ def test_trim_log_to_last_launches_tolerates_a_missing_file(tmp_path):
     _trim_log_to_last_launches(str(tmp_path / "missing.log"), keep=2)  # doesn't raise
 
 
+def test_the_suite_never_uses_the_real_home():
+    # conftest points these at a scratch dir before pan_app is imported (#4082).
+    from gi.repository import GLib
+    scratch = os.environ['HOME']
+    assert os.path.basename(scratch).startswith('virtaal-test-home-')
+    for path in (pan_app.settings.filename, get_config_dir(), os.path.expanduser('~'),
+                 GLib.get_user_config_dir(), GLib.get_user_data_dir()):
+        assert os.path.commonpath([path, scratch]) == scratch, path
+    # GTK's file chooser doesn't check it (GLib criticals on Windows).
+    assert GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP)
+
+
 def test_get_config_dir_tolerates_a_plain_file_at_that_path(tmp_path, monkeypatch):
     # Real crash (#1427): os.makedirs() raised unhandled if the config
     # path already existed as a plain file, not a directory.

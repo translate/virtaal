@@ -134,6 +134,9 @@ This produces a local build in ``build-dir``, runnable directly with::
 ``pyproject.toml`` via flatpak-builder-tools' `flatpak-pip-generator
 <https://github.com/flatpak/flatpak-builder-tools/tree/master/pip>`_
 and shouldn't be hand-edited except where noted in its own comments.
+Each package in it that ``pyproject.toml`` pins or ``uv.lock`` lists
+must be at that version; the ``check-flatpak-deps-sync`` pre-commit
+check fails otherwise.
 
 To make the single-file bundle CI attaches to each release::
 

@@ -88,3 +88,48 @@ def test_any_valid_toml_list_layout_is_read(check, layout):
 def test_a_missing_dependencies_list_is_an_error(check):
     with pytest.raises(ValueError):
         check.pyproject_requirements("[project]\nname = 'virtaal'\n")
+
+
+UV_LOCK = """\
+version = 1
+
+[[package]]
+name = "translate-toolkit"
+version = "3.20.6"
+
+[[package]]
+name = "regex"
+version = "2026.1.2"
+
+[[package]]
+name = "lxml"
+version = "6.2.1"
+
+[[package]]
+name = "virtaal"
+source = { editable = "." }
+"""
+
+
+def test_a_bundled_package_at_a_version_uv_lock_lacks_is_reported(check):
+    assert check.lock_mismatches(UV_LOCK, DEPS_YAML) == [("regex", ["2026.1.1"], ["2026.1.2"])]
+
+
+def test_a_package_uv_lock_doesnt_list_is_a_build_tool(check):
+    assert check.lock_mismatches(UV_LOCK.replace('"regex"', '"cmake"'), DEPS_YAML) == []
+
+
+def test_only_the_lock_entry_for_the_flatpaks_python_counts(check):
+    forked = UV_LOCK.replace(
+        '[[package]]\nname = "regex"\nversion = "2026.1.2"\n',
+        '[[package]]\nname = "regex"\nversion = "2026.1.1"\n'
+        'resolution-markers = ["python_full_version < \'3.12\'"]\n\n'
+        '[[package]]\nname = "regex"\nversion = "2026.1.2"\n'
+        'resolution-markers = ["python_full_version >= \'3.12\'"]\n',
+    )
+    assert check.lock_mismatches(forked, DEPS_YAML) == [("regex", ["2026.1.1"], ["2026.1.2"])]
+
+
+def test_an_unsupported_resolution_marker_is_an_error(check):
+    with pytest.raises(ValueError):
+        check.resolution_marker_applies("sys_platform == 'linux'", (3, 14))

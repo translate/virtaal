@@ -54,10 +54,12 @@ env:
   # Abort a stalled git fetch so actions/checkout retries it (#4476).
   GIT_HTTP_LOW_SPEED_LIMIT: 1000
   GIT_HTTP_LOW_SPEED_TIME: 60
-  # Install lxml from a wheel, also in pip's isolated build environment:
-  # a release without one for the runner's Python would be built from
+  # Install lxml from a wheel, also in an isolated build environment: a
+  # release without one for the runner's Python would be built from
   # source, which needs libxml2 headers or a compiler some jobs lack.
-  PIP_ONLY_BINARY: lxml
+  UV_NO_BUILD_PACKAGE: lxml
+  # uv runs the job's own Python, never one it downloads.
+  UV_PYTHON_DOWNLOADS: never
 
 jobs:
   timeouts:
@@ -135,8 +137,17 @@ jobs:
           submodules: true
 
       - uses: actions/setup-python@v7
+        id: python
         with:
           python-version: "3.x"
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.10"
+          python-version: ${{ steps.python.outputs.python-version }}
+          enable-cache: true
+          # Keeps only the wheels uv built (PyGObject, pycairo).
+          prune-cache: true
 
       - name: Install system dependencies
         uses: $/.github/actions/apt-install
@@ -158,13 +169,11 @@ jobs:
             python3-dev
             xvfb
 
-      - name: Install Python dependencies
-        run: |
-          pip install --upgrade pip
-          pip install pygobject
-
       - name: Install virtaal
-        run: pip install .[spellcheck] pytest
+        # The gtk group builds PyGObject against apt's GTK3 headers.
+        run: |
+          uv sync --locked --no-editable --extra spellcheck --group test --group gtk
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Test the fuzzer
         run: python -m pytest -p no:cacheprovider devsupport/testing/fuzz
@@ -199,8 +208,17 @@ jobs:
           submodules: true
 
       - uses: actions/setup-python@v7
+        id: python
         with:
           python-version: "3.x"
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.10"
+          python-version: ${{ steps.python.outputs.python-version }}
+          enable-cache: true
+          # Keeps only the wheels uv built (PyGObject, pycairo).
+          prune-cache: true
 
       - name: Install system dependencies
         uses: $/.github/actions/apt-install
@@ -223,13 +241,11 @@ jobs:
             weston
             xvfb
 
-      - name: Install Python dependencies
-        run: |
-          pip install --upgrade pip
-          pip install pygobject
-
       - name: Install virtaal
-        run: pip install .[spellcheck] pytest
+        # The gtk group builds PyGObject against apt's GTK3 headers.
+        run: |
+          uv sync --locked --no-editable --extra spellcheck --group test --group gtk
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Fuzz
         run: |
@@ -286,7 +302,6 @@ jobs:
             openssl-devel
             python3-devel
             python3-gobject
-            python3-pip
             xauth
             xorg-x11-server-Xvfb
         run: |
@@ -306,16 +321,20 @@ jobs:
 
       - uses: actions/checkout@v7
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.10"
+          enable-cache: false
+
       - name: Create venv with system site-packages
         # Fedora's own PyGObject, not one built from PyPI.
         run: |
-          python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
-          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          uv venv --system-site-packages --python /usr/bin/python3 .venv
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Install virtaal
-        run: |
-          pip install --upgrade pip
-          pip install .[spellcheck] pytest
+        # Every locked package goes into the venv, even one Fedora has.
+        run: uv sync --locked --no-editable --extra spellcheck --group test
 
       - name: Versions
         run: |
@@ -370,18 +389,20 @@ jobs:
             gobject-introspection cairo pkg-config gettext \
             enchant gtkspell3
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.10"
+          enable-cache: false
+
       - name: Create venv with system site-packages
+        # Homebrew's own PyGObject.
         run: |
-          python3 -m venv --system-site-packages .venv
+          uv venv --system-site-packages --python "$(brew --prefix)/bin/python3" .venv
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
-      - name: Install Python dependencies
-        run: |
-          pip install --upgrade pip
-
       - name: Install virtaal
-        # --ignore-installed: see ci.yml's test-macos.
-        run: pip install --ignore-installed .[spellcheck] pytest
+        # Every locked package goes into the venv, even one Homebrew has.
+        run: uv sync --locked --no-editable --extra spellcheck --group test
 
       - name: Test the fuzzer
         run: python -m pytest -p no:cacheprovider devsupport/testing/fuzz
@@ -461,27 +482,37 @@ jobs:
           echo "LIB=$env:LIB;C:\gtk\lib" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - uses: actions/setup-python@v7
+        id: python
         with:
           python-version: "3.x"
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.10"
+          python-version: ${{ steps.python.outputs.python-version }}
+          enable-cache: true
+          # Keeps only the wheel uv built (PyGObject), which links
+          # against this gvsbuild's GTK3.
+          cache-suffix: gvsbuild-${{ env.gvsbuild_version }}
+          prune-cache: true
 
       - name: Restore PKG_CONFIG_PATH after setup-python
         shell: pwsh
         run: echo "PKG_CONFIG_PATH=C:\gtk\lib\pkgconfig" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
+      - name: Install virtaal
+        # The gtk group builds PyGObject against gvsbuild's GTK3.
+        run: |
+          uv sync --locked --no-editable --group test --group gtk
+          "$PWD\.venv\Scripts" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
       - name: Ensure GTK3 DLLs are found by Python's extension loader
+        # `python` is the venv's now, so it goes in the venv.
         shell: pwsh
         run: |
           $sitepkgs = python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"
           $content = "import os`nif os.name == 'nt':`n    os.add_dll_directory(r'C:\gtk\bin')`n"
           Set-Content -Path "$sitepkgs\sitecustomize.py" -Value $content -NoNewline
-
-      - name: Install Python dependencies
-        run: |
-          pip install --upgrade pip
-          pip install pycairo==1.29.1 pygobject==3.58.0
-
-      - name: Install virtaal
-        run: pip install . --group test
 
       - name: Test the fuzzer
         run: python -m pytest -p no:cacheprovider devsupport/testing/fuzz

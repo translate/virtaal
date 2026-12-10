@@ -17,8 +17,10 @@ build:
   tools:
     python: '3.14'
   commands:
-    - pip install --upgrade pip
-    - pip install Sphinx
-    - make docs
+    - asdf plugin add uv
+    - asdf install uv 0.13.10
+    - asdf global uv 0.13.10
+    - uv sync --locked --no-python-downloads --only-group docs
+    - uv run --no-sync make docs
     - mkdir -p $READTHEDOCS_OUTPUT/html
     - cp -rp docs/_build/html/* $READTHEDOCS_OUTPUT/html

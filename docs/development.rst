@@ -27,7 +27,10 @@ Dependencies and uv.lock
 ``pyproject.toml`` pins Virtaal's own dependencies; ``uv.lock`` pins
 every package, indirect ones included, for installs with ``uv sync``.
 After changing a dependency, run ``uv lock`` and commit both files: the
-``uv-lock`` check fails while ``uv.lock`` is out of date.
+``uv-lock`` check fails while ``uv.lock`` is out of date. A package the
+Flatpak bundles also needs its url and sha256 in
+``devsupport/packaging/flatpak/virtaal-python-deps.yaml`` moved to the
+new version (PyPI's JSON API has both).
 
 Copyright headers
 ===================

@@ -32,12 +32,14 @@ pytest-xdist worker-crash risk, not this file's own concern), so don't
 expect them to show up in _seen_messages.
 """
 
+import atexit
 import builtins
 import faulthandler
 import gc
 import gettext
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -50,6 +52,37 @@ from pathlib import Path
 import pytest
 from _pytest import runner
 
+
+def _use_a_scratch_home():
+    """Point the home and per-user app and XDG dirs at a scratch directory,
+    so the suite never reads or writes the developer's own Virtaal config,
+    spelling dictionaries or recent files (#4082). pan_app loads its
+    settings from get_config_dir() at import, so this runs before that."""
+    home = tempfile.mkdtemp(prefix="virtaal-test-home-")
+    atexit.register(shutil.rmtree, home, ignore_errors=True)
+    dirs = {
+        "HOME": "",
+        # expanduser() reads it on Windows.
+        "USERPROFILE": "",
+        "APPDATA": os.path.join("AppData", "Roaming"),
+        "XDG_CONFIG_HOME": ".config",
+        "XDG_DATA_HOME": os.path.join(".local", "share"),
+        "XDG_STATE_HOME": os.path.join(".local", "state"),
+        "XDG_CACHE_HOME": ".cache",
+    }
+    for name, subdir in dirs.items():
+        path = os.path.normpath(os.path.join(home, subdir))
+        os.makedirs(path, exist_ok=True)
+        os.environ[name] = path
+    # Windows looks the Desktop folder up under USERPROFILE. Without one,
+    # GTK's file chooser passes GLib a NULL path, and the GLib criticals
+    # that raises crash a pytest-xdist worker.
+    os.makedirs(os.path.join(home, "Desktop"), exist_ok=True)
+
+
+_use_a_scratch_home()
+
+# Only now: langmodel imports pan_app.
 from virtaal.models import langmodel
 from virtaal.support import statsdb
 
@@ -408,27 +441,18 @@ def pytest_runtest_protocol(item, nextitem):
 @pytest.fixture(autouse=True, scope="session")
 def _force_english_translations():
     """pan_app installs a real gettext translation at import time,
-    keyed off a developer's own real uilang setting in their local
-    virtaal.ini - tests asserting a literal English string would
-    otherwise pass or fail depending on whose machine runs them.
+    keyed off the system locale - tests asserting a literal English
+    string would otherwise pass or fail depending on whose machine
+    runs them.
     NullTranslations().install() makes _()/ngettext() pass strings
     through unchanged, independent of that.
 
     langmodel.gettext_lang is a separate translator bound from the
-    same real uilang, via the system's iso_639 catalog, that renders
+    same locale, via the system's iso_639 catalog, that renders
     LanguageModel(...).name - untouched by the patch above since it
     bypasses the builtin _() entirely."""
     gettext.NullTranslations().install()
     langmodel.gettext_lang = lambda name, code=None: name
-
-
-@pytest.fixture(autouse=True, scope="session")
-def _isolate_settings_file(tmp_path_factory):
-    """pan_app.settings is bound to the developer's real virtaal.ini at
-    import, and code under test saves it (#4082). Save to a temporary
-    file instead."""
-    from virtaal.common import pan_app
-    pan_app.settings.filename = str(tmp_path_factory.mktemp("config") / "virtaal.ini")
 
 
 @pytest.fixture(autouse=True, scope="session")

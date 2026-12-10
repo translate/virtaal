@@ -250,7 +250,8 @@ can see packages Virtaal doesn't depend on (PyInstaller may bundle
 them); the second signs it with
 the hardened runtime; the third installs dmgbuild into that venv and
 wraps the app into ``dist/Virtaal.dmg``
-(settings in ``devsupport/packaging/macos/dmgbuild-settings.py``).
+(settings in ``devsupport/packaging/macos/dmgbuild-settings.py``;
+dmgbuild needs macOS 14 or later).
 CI's ``build-macos-app`` job runs these same scripts and uploads the
 results as workflow artifacts on pushes to ``main`` and ``v*`` tags,
 on every merge-queue run, and on pull requests that change

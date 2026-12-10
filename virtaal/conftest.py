@@ -187,6 +187,12 @@ def pytest_configure(config):
     # AppKit on macOS (#4242).
     gc.disable()
     _requeue_only_unfinished_work()
+    # PyGObject turns GLib's own warnings into gobject.Warning. The
+    # xdist controller rebuilds a worker's warning by looking its class
+    # up in its module (pytest-dev/pytest-xdist#404), and gi refuses
+    # that for "gobject": INTERNALERROR, worker down.
+    from gi.repository import GObject
+    GObject.Warning.__module__ = "gi.repository.GObject"
     path = os.environ.get(_STACKS_ENV)
     if not path and os.environ.get(_STACKS_DIR_ENV):
         path = os.path.join(os.environ[_STACKS_DIR_ENV], f"{os.getpid()}.txt")

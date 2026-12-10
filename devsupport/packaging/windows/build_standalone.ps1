@@ -24,25 +24,19 @@ Set-Location $RepoRoot
 
 $Python = "python"
 
+# The build dependencies, installed from uv.lock as docs/building.rst says.
+# pyenchant's Windows wheel is self-contained (libenchant + backends +
+# dictionaries) - virtaal.spec bundles its data/ dir from this install.
+foreach ($dist in "pyinstaller", "pyenchant") {
+    & $Python -c "import importlib.metadata; importlib.metadata.version('$dist')" 2>$null
+    if ($LASTEXITCODE -ne 0) { throw "$dist isn't installed; see docs/building.rst" }
+}
+
 # setup.py's mo-compile step runs unconditionally as a side effect of
 # *any* setup.py invocation (see setup.py's own module docstring) - this
 # is the documented way to trigger it without going through pip/build.
 & $Python setup.py --version | Out-Null
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-$pyinstallerInstalled = & $Python -m pip show pyinstaller 2>$null
-if (-not $pyinstallerInstalled) {
-    & $Python -m pip install pyinstaller
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-}
-
-# pyenchant's Windows wheel is self-contained (libenchant + backends +
-# dictionaries) - virtaal.spec bundles its data/ dir from this install.
-$pyenchantInstalled = & $Python -m pip show pyenchant 2>$null
-if (-not $pyenchantInstalled) {
-    & $Python -m pip install pyenchant
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-}
 
 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue build\virtaal, dist\virtaal
 

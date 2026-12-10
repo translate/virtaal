@@ -244,8 +244,9 @@ fast, no CPU emulation involved.
 Match what ``test-windows`` in ``.github/workflows/ci.yml`` actually
 installs inside the VM, rather than improvising a different setup:
 
-1. Install `Git for Windows <https://git-scm.com/download/win>`_ and a
-   current Python (matching what ``windows-latest`` runs) from
+1. Install `Git for Windows <https://git-scm.com/download/win>`_,
+   `uv <https://docs.astral.sh/uv/>`_ and a current Python (matching
+   what ``windows-latest`` runs) from
    `python.org <https://www.python.org/downloads/windows/>`_ - ARM64
    builds are available directly.
 2. Install `Visual Studio Build Tools <https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio>`_
@@ -260,9 +261,9 @@ installs inside the VM, rather than improvising a different setup:
    on ``PATH``), set the same environment variables ``ci.yml``'s Windows job
    sets - ``PKG_CONFIG_PATH``, ``GI_TYPELIB_PATH``, ``INCLUDE``/``LIB`` pointing
    at ``C:\gtk``, and add ``C:\gtk\bin`` to ``PATH`` - before
-   ``pip install . --group test``. Read through the
-   ``test-windows`` job's steps directly for the exact current values and
-   ordering (some of them, like ``PKG_CONFIG_PATH``, get silently
+   ``uv sync --locked --no-editable --group test --group gtk``. Read
+   through the ``test-windows`` job's steps directly for the exact
+   current values and ordering (some of them, like ``PKG_CONFIG_PATH``, get silently
    overwritten by other tools if set in the wrong order - see that
    job's own comments for why).
 

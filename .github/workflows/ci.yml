@@ -682,41 +682,46 @@ jobs:
           echo "LIB=$env:LIB;C:\gtk\lib" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - uses: actions/setup-python@v7
+        id: python
         with:
           python-version: "3.x"
-          cache: pip
-          cache-dependency-path: pyproject.toml
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.10"
+          python-version: ${{ steps.python.outputs.python-version }}
+          enable-cache: true
+          # Keeps only the wheel uv built (PyGObject), which links
+          # against this gvsbuild's GTK3.
+          cache-suffix: gvsbuild-${{ env.gvsbuild_version }}
+          prune-cache: true
 
       - name: Restore PKG_CONFIG_PATH after setup-python
         # actions/setup-python overwrites PKG_CONFIG_PATH via
         # $GITHUB_ENV during setup, clobbering the job-level value above
-        # for every later step - without this, pip install pygobject's
-        # meson build loses pkg-config's ability to find glib/gobject-
-        # introspection/gtk3's .pc files.
+        # for every later step - without this, PyGObject's meson build
+        # loses pkg-config's ability to find glib/gobject-introspection/
+        # gtk3's .pc files.
         shell: pwsh
         run: echo "PKG_CONFIG_PATH=C:\gtk\lib\pkgconfig" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Install virtaal
+        # The gtk group builds PyGObject against gvsbuild's GTK3.
+        run: |
+          uv sync --locked --no-editable --group test --group gtk
+          "$PWD\.venv\Scripts" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Ensure GTK3 DLLs are found by Python's extension loader
         # Python 3.8+ no longer searches PATH for an extension module's
         # own dependent DLLs - a sitecustomize.py (auto-imported at
         # interpreter startup) is the standard fix, covering every
         # later step in the job without touching virtaal's own source.
+        # `python` is the venv's now, so it goes in the venv.
         shell: pwsh
         run: |
           $sitepkgs = python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"
           $content = "import os`nif os.name == 'nt':`n    os.add_dll_directory(r'C:\gtk\bin')`n"
           Set-Content -Path "$sitepkgs\sitecustomize.py" -Value $content -NoNewline
-
-      - name: Install Python dependencies
-        # One call, not one pip invocation per package - each separate
-        # invocation pays its own resolver/startup cost, measurably
-        # slower on Windows than the equivalent single batched install.
-        run: |
-          pip install --upgrade pip
-          pip install pycairo==1.29.1 pygobject==3.58.0
-
-      - name: Install virtaal
-        run: pip install . --group test
 
       - name: Compile-check all Python files
         if: steps.queue.outputs.tested != 'true'
@@ -832,17 +837,30 @@ jobs:
           echo "LIB=$env:LIB;C:\gtk\lib" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - uses: actions/setup-python@v7
+        id: python
         with:
           # Not 3.15: unicode_segmentation_rs's abi3t wheel needs a
           # python3t.dll that PyInstaller can't find, so the bundle fails
           # to import translate.storage.pypo.
           python-version: "3.14"
-          cache: pip
-          cache-dependency-path: pyproject.toml
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.10"
+          python-version: ${{ steps.python.outputs.python-version }}
+          enable-cache: true
+          cache-suffix: gvsbuild-${{ env.gvsbuild_version }}
+          prune-cache: true
 
       - name: Restore PKG_CONFIG_PATH after setup-python
         shell: pwsh
         run: echo "PKG_CONFIG_PATH=C:\gtk\lib\pkgconfig" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Install virtaal
+        # The build-app group has PyInstaller.
+        run: |
+          uv sync --locked --no-editable --extra spellcheck --group gtk --group build-app
+          "$PWD\.venv\Scripts" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Ensure GTK3 DLLs are found by Python's extension loader
         shell: pwsh
@@ -851,23 +869,13 @@ jobs:
           $content = "import os`nif os.name == 'nt':`n    os.add_dll_directory(r'C:\gtk\bin')`n"
           Set-Content -Path "$sitepkgs\sitecustomize.py" -Value $content -NoNewline
 
-      - name: Install Python dependencies
-        # One call, not one pip invocation per package - see test-windows's
-        # own step comment for why.
-        run: |
-          pip install --upgrade pip
-          pip install setuptools==84.0.0 wheel==0.48.0 pycairo==1.29.1 pygobject==3.58.0 pyinstaller==6.22.3
-
-      - name: Install virtaal
-        run: pip install .[spellcheck]
-
       - name: Cache gtkspell3
         # build_gtkspell.ps1 rebuilds only when its pins or the wheel's
         # enchant change. Not in C:\gtk: test-windows restores that.
         uses: actions/cache@v6
         with:
           path: C:\gtkspell
-          key: windows-gtkspell-${{ env.gvsbuild_version }}-${{ hashFiles('devsupport/packaging/windows/build_gtkspell.ps1', 'devsupport/packaging/windows/GtkSpell-3.0.gir', 'pyproject.toml') }}
+          key: windows-gtkspell-${{ env.gvsbuild_version }}-${{ hashFiles('devsupport/packaging/windows/build_gtkspell.ps1', 'devsupport/packaging/windows/GtkSpell-3.0.gir', 'uv.lock') }}
 
       - name: Build gtkspell3
         shell: pwsh

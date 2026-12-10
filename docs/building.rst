@@ -269,7 +269,9 @@ be notarized and stapled with an App Store Connect API key::
 CI does all of this when the repository has the ``MACOS_CERTIFICATE``
 (base64 ``.p12``), ``MACOS_CERTIFICATE_PWD``, ``APPLE_API_KEY``
 (base64 ``.p8``), ``APPLE_API_KEY_ID`` and ``APPLE_API_ISSUER_ID``
-secrets.
+secrets. Pull requests aren't notarized, and merge-queue runs are
+only when the queued change touches one of those macOS-relevant files
+or its files can't be listed.
 
 This produces a single-architecture build matching whatever
 Python/Homebrew it's built with - Homebrew doesn't ship universal2

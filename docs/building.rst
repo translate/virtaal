@@ -156,7 +156,8 @@ GTK and the spell checker, packed with `appimagetool
 <https://github.com/AppImage/appimagetool>`_. Build it on Ubuntu 24.04:
 the AppImage runs on distributions with the same or a newer glibc.
 Install the packages listed at the top of
-``devsupport/packaging/linux/build_appimage.sh``, then::
+``devsupport/packaging/linux/build_appimage.sh`` and uv (the build takes
+``uv.lock``'s versions of the Python packages), then::
 
   xvfb-run -a devsupport/packaging/linux/build_appimage.sh
 

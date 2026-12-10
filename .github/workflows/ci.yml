@@ -1144,6 +1144,11 @@ jobs:
     # macOS build, unless it changes a file matching MACOS_PATHS. The
     # merge queue, main, tags and manual runs always get the full set.
     # A push to main the merge queue already tested runs no test-macos.
+    #
+    # Also whether build-macos-app notarizes: never on a pull request,
+    # and in the merge queue only when the queued change matches
+    # MACOS_PATHS (the notary adds minutes and its own outages to every
+    # entry).
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -1153,6 +1158,7 @@ jobs:
     outputs:
       full: ${{ steps.scope.outputs.full }}
       tested: ${{ steps.queue.outputs.tested }}
+      notarize: ${{ steps.scope.outputs.notarize }}
     steps:
       - name: Check whether the merge queue tested this commit
         id: queue
@@ -1163,9 +1169,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
-          # The files that make a pull request run the full macOS set:
-          # extended regexes, matched case-insensitively against each
-          # changed path. The one list to edit.
+          BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+          # The files that make a pull request run the full macOS set,
+          # and the merge queue notarize: extended regexes, matched
+          # case-insensitively against each changed path. The one list
+          # to edit.
           MACOS_PATHS: |
             ^devsupport/packaging/macos/
             ^devsupport/mac-bundle/
@@ -1180,24 +1189,47 @@ jobs:
             ^virtaal/.*(mac|osx|quartz)
         run: |
           full=true
-          # The files API lists at most 3000 files.
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$CHANGED_FILES" -le 3000 ]; then
-            # A rename counts under its old name too: moving a file out of
-            # a macOS path changes the macOS build.
-            if files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)'); then
-              patterns=$(sed '/^$/d' <<<"$MACOS_PATHS")
-              if matched=$(grep -iE -e "$patterns" <<<"$files"); then
-                echo "macOS-relevant files changed:"
-                echo "$matched"
-              else
-                echo "No macOS-relevant files changed."
-                full=false
+          notarize=true
+          listed=false
+          # A rename counts under its old name too: moving a file out of a
+          # macOS path changes the macOS build.
+          case $GITHUB_EVENT_NAME in
+            pull_request)
+              notarize=false
+              # The files API lists at most 3000 files.
+              if [ "$CHANGED_FILES" -le 3000 ]; then
+                if files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)'); then
+                  listed=true
+                else
+                  echo "::warning::Couldn't list this pull request's files; running the full macOS set."
+                fi
               fi
+              ;;
+            merge_group)
+              # The queued change: its merge group against the commit it
+              # is queued behind. The compare API lists at most 300 files.
+              if files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE_SHA...$HEAD_SHA" --jq 'if (.files | length) < 300 then .files[] | .filename, (.previous_filename // empty) else error("300 or more changed files") end'); then
+                listed=true
+              else
+                echo "::warning::Couldn't list the queued change's files; notarizing."
+              fi
+              ;;
+          esac
+          if [ "$listed" = true ]; then
+            patterns=$(sed '/^$/d' <<<"$MACOS_PATHS")
+            if matched=$(grep -iE -e "$patterns" <<<"$files"); then
+              echo "macOS-relevant files changed:"
+              echo "$matched"
+            elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+              echo "No macOS-relevant files changed."
+              full=false
             else
-              echo "::warning::Couldn't list this pull request's files; running the full macOS set."
+              echo "No macOS-relevant files changed; not notarizing."
+              notarize=false
             fi
           fi
           echo "full=$full" | tee -a "$GITHUB_OUTPUT"
+          echo "notarize=$notarize" | tee -a "$GITHUB_OUTPUT"
 
   test-macos:
     # The oldest macOS the app is built for, and the newest; pull
@@ -1340,10 +1372,9 @@ jobs:
     timeout-minutes: 45
     env:
       # Secrets aren't exposed to fork PRs: those builds are signed
-      # ad-hoc. Pull requests aren't notarized; the merge queue, main
-      # and tags are.
+      # ad-hoc. Which runs are notarized: see macos-scope.
       MACOS_SIGNING: ${{ secrets.MACOS_CERTIFICATE != '' }}
-      MACOS_NOTARIZING: ${{ github.event_name != 'pull_request' && secrets.MACOS_CERTIFICATE != '' && secrets.APPLE_API_KEY != '' }}
+      MACOS_NOTARIZING: ${{ needs.macos-scope.outputs.notarize == 'true' && secrets.MACOS_CERTIFICATE != '' && secrets.APPLE_API_KEY != '' }}
       BREW_FORMULAE: >-
         pygobject3 gtk+3 gtk-mac-integration
         gobject-introspection cairo pkg-config gettext

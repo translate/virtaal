@@ -1143,14 +1143,21 @@ jobs:
     # macos-15 test leg (the oldest macOS the app is built for) and no
     # macOS build, unless it changes a file matching MACOS_PATHS. The
     # merge queue, main, tags and manual runs always get the full set.
+    # A push to main the merge queue already tested runs no test-macos.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     outputs:
       full: ${{ steps.scope.outputs.full }}
+      tested: ${{ steps.queue.outputs.tested }}
     steps:
+      - name: Check whether the merge queue tested this commit
+        id: queue
+        uses: $/.github/actions/queue-tested
+
       - id: scope
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1196,6 +1203,7 @@ jobs:
     # The oldest macOS the app is built for, and the newest; pull
     # requests only the oldest, unless macos-scope says otherwise.
     needs: macos-scope
+    if: needs.macos-scope.outputs.tested != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -1212,10 +1220,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: true
-
-      - name: Check whether the merge queue tested this commit
-        id: queue
-        uses: $/.github/actions/queue-tested
 
       - name: Install system dependencies (Homebrew)
         # pygobject3/gtk+3 for the app itself, gtk-mac-integration for
@@ -1258,13 +1262,11 @@ jobs:
         run: uv sync --locked --no-editable --extra spellcheck --group test
 
       - name: Compile-check all Python files
-        if: steps.queue.outputs.tested != 'true'
         # Tracked files only: a checkout-local venv (macOS) or build output
         # would otherwise be compiled too, with third-party SyntaxWarnings.
         run: git ls-files '*.py' | python -m compileall -q -i -
 
       - name: Run tests
-        if: steps.queue.outputs.tested != 'true'
         # No xvfb-run equivalent: macOS's WindowServer is a real system
         # daemon that's always running, even in CI, unlike X11 which has
         # no display server at all without one. Coverage collected here
@@ -1291,7 +1293,6 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload coverage to Codecov
-        if: steps.queue.outputs.tested != 'true'
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -1299,7 +1300,6 @@ jobs:
           fail_ci_if_error: false
 
       - name: Smoke test the CLI
-        if: steps.queue.outputs.tested != 'true'
         run: virtaal --help
 
   build-macos-app:
@@ -1710,18 +1710,24 @@ jobs:
         env:
           SCOPE: ${{ needs.macos-scope.result }}
           FULL: ${{ needs.macos-scope.outputs.full }}
+          TESTED: ${{ needs.macos-scope.outputs.tested }}
           TEST: ${{ needs.test-macos.result }}
           BUILD: ${{ needs.build-macos-app.result }}
         run: |
           # build-macos-app is skipped by design only on a pull request
-          # macos-scope found no macOS file in. Any other skip means a
-          # job it needs didn't succeed.
+          # macos-scope found no macOS file in, test-macos only on a push
+          # the merge queue already tested. Any other skip means a job
+          # it needs didn't succeed.
           build=success
           if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$SCOPE" = success ] && [ "$FULL" = false ]; then
             build=skipped
           fi
-          echo "macos-scope: $SCOPE (full=$FULL), test-macos: $TEST, build-macos-app: $BUILD (expected $build)"
-          if [ "$SCOPE" != success ] || [ "$TEST" != success ] || [ "$BUILD" != "$build" ]; then
+          test=success
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$SCOPE" = success ] && [ "$TESTED" = true ]; then
+            test=skipped
+          fi
+          echo "macos-scope: $SCOPE (full=$FULL, tested=$TESTED), test-macos: $TEST (expected $test), build-macos-app: $BUILD (expected $build)"
+          if [ "$SCOPE" != success ] || [ "$TEST" != "$test" ] || [ "$BUILD" != "$build" ]; then
             echo "::error::test-macos or build-macos-app did not succeed."
             exit 1
           fi
@@ -1739,6 +1745,9 @@ jobs:
           needs: >-
             ${{ needs.macos-scope.outputs.full == 'false'
             && '{"test-macos": {}}'
+            || github.event_name == 'push'
+            && needs.macos-scope.outputs.tested == 'true'
+            && '{"build-macos-app": {}}'
             || '{"test-macos": {}, "build-macos-app": {}}' }}
 
   publish-translation-progress:
@@ -2240,6 +2249,7 @@ jobs:
         appdata-screenshots,
         test,
         test-windows,
+        macos-scope,
         test-macos,
       ]
     if: always()
@@ -2252,6 +2262,16 @@ jobs:
             echo "::error::One or more required jobs did not succeed."
             exit 1
           fi
+      - name: List the jobs that should have run
+        id: legs
+        # test-macos is skipped by design on a push the merge queue
+        # already tested (macos-scope); every other skip fails below.
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          TESTED: ${{ github.event_name == 'push' && needs.macos-scope.outputs.tested == 'true' }}
+        run: |
+          needs=$(jq -c 'if env.TESTED == "true" then del(.["test-macos"]) else . end' <<<"$NEEDS")
+          echo "needs=$needs" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
           sparse-checkout: |
@@ -2261,7 +2281,7 @@ jobs:
       - name: Fail if any leg of these jobs didn't succeed
         uses: $/.github/actions/job-legs
         with:
-          needs: ${{ toJSON(needs) }}
+          needs: ${{ steps.legs.outputs.needs }}
 
   release:
     # Fires only on a v* tag push. Deliberately depends on the

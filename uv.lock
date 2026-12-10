@@ -1476,15 +1476,15 @@ wheels = [
 
 [[package]]
 name = "translate-toolkit"
-version = "3.20.6"
+version = "3.21.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "lxml" },
     { name = "unicode-segmentation-rs" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e7/ec/c4572b49fdb9246f0610b6efcc6169d331f650dfdf2670e1a96c756c468c/translate_toolkit-3.20.6.tar.gz", hash = "sha256:232a2043c438a390fb911eb6b4124e01a983fa8f193e58c422e72cd34bac6a05", size = 655934, upload-time = "2026-11-10T12:49:51.617Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/53/52/c17af86784835c4380d2a9e18c868896618f8a6a3adfe55b09e4cbbd2e4e/translate_toolkit-3.21.3.tar.gz", hash = "sha256:648196be5106da49fcf9fedae87476c11cb206cc3c55862f4d0485756843195e", size = 689802, upload-time = "2026-12-09T14:41:07.203Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/5d/69/e3c2c729dc5513931e7ddda382d4b3a60d297e44427be0018e67772b0ba6/translate_toolkit-3.20.6-py3-none-any.whl", hash = "sha256:f67aa96dc90f274f4715bfe9f72610db7ee39469c5743105148ff7b545fa3f92", size = 880877, upload-time = "2026-11-10T12:49:49.75Z" },
+    { url = "https://files.pythonhosted.org/packages/44/0b/f4f8b67b3824ddb6c6cc94a0ac8ac2ede786591dcd82581a01ce9c7f0eae/translate_toolkit-3.21.3-py3-none-any.whl", hash = "sha256:4a71fe234b6cd3910691d4c1e8821d6546be15f13ca3ca7e737e1325ce8397d8", size = 915514, upload-time = "2026-12-09T14:41:05.608Z" },
 ]
 
 [package.optional-dependencies]
@@ -1656,7 +1656,7 @@ requires-dist = [
     { name = "pycurl", specifier = "==7.49.0" },
     { name = "pyenchant", marker = "extra == 'spellcheck'", specifier = "==3.3.0" },
     { name = "pyyaml", specifier = "==6.0.4" },
-    { name = "translate-toolkit", extras = ["levenshtein"], specifier = "==3.20.6" },
+    { name = "translate-toolkit", extras = ["levenshtein"], specifier = "==3.21.3" },
 ]
 provides-extras = ["spellcheck"]
 

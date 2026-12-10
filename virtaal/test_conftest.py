@@ -289,3 +289,36 @@ def test_the_xdist_requeue_fix_is_skipped_once_xdist_has_it(monkeypatch):
     conftest._requeue_only_unfinished_work()
 
     assert LoadScopeScheduling.remove_node is unpatched
+
+
+@pytest.mark.timeout(180)
+def test_a_glib_warning_on_an_xdist_worker_reaches_the_summary(tmp_path):
+    # PyGObject passes GLib's own warnings and criticals on as
+    # gobject.Warning (GTK's file chooser on Windows, for one).
+    (tmp_path / "test_glib_warning.py").write_text(textwrap.dedent("""
+        from gi.repository import GObject
+
+        def test_warns():
+            GObject.Object().stop_emission_by_name("notify")
+    """))
+    root = os.path.dirname(os.path.dirname(os.path.abspath(conftest.__file__)))
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(
+        filter(None, [root, os.environ.get("PYTHONPATH")])
+    )}
+    for name in (conftest._CHILD_ENV, conftest._REPORTS_ENV, conftest._STACKS_ENV,
+                 conftest._STACKS_DIR_ENV):
+        env.pop(name, None)
+
+    result = subprocess.run(
+        # The suite's own settings, as its filterwarnings keep known
+        # gi deprecations out of conftest's end-of-run check.
+        [sys.executable, "-m", "pytest", "-c", os.path.join(root, "pyproject.toml"),
+         "-p", "no:cacheprovider", "-p", "virtaal.conftest", "-n", "2",
+         str(tmp_path / "test_glib_warning.py")],
+        cwd=tmp_path, env=env, capture_output=True, text=True, timeout=150,
+    )
+
+    output = result.stdout + result.stderr
+    assert "INTERNALERROR" not in output, output
+    assert result.returncode == 0, output
+    assert 'no emission of signal "notify" to stop' in output, output

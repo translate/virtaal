@@ -37,7 +37,7 @@ dependencies = [
     # The levenshtein extra brings RapidFuzz, the fast fuzzy matcher
     # behind TM suggestions; without it translate-toolkit falls back to
     # a slow pure-Python one.
-    "translate-toolkit[levenshtein]==3.20.6",
+    "translate-toolkit[levenshtein]==3.21.3",
     # translate-toolkit gates Fluent (.ftl) support behind its own
     # "fluent" extra rather than a plain dependency - without this,
     # translate.storage.factory still lists "Fluent file" in the

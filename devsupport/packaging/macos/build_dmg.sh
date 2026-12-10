@@ -11,15 +11,18 @@
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
-PYTHON="$PWD/.venv/bin/python3"
-[ -x "$PYTHON" ] || PYTHON="python3"
+# build_standalone.sh's venv: a uv-made .venv has no pip.
+PYTHON="$PWD/build/standalone-venv/bin/python3"
+CONSTRAINTS="$PWD/build/constraints.txt"
 
-[ -d dist/Virtaal.app ] || {
-  echo "dist/Virtaal.app not found - run build_standalone.sh first." >&2
+[ -d dist/Virtaal.app ] && [ -x "$PYTHON" ] || {
+  echo "dist/Virtaal.app or build/standalone-venv not found - run build_standalone.sh first." >&2
   exit 1
 }
 
-"$PYTHON" -m pip install -q dmgbuild==1.6.7
+# uv.lock's version.
+devsupport/packaging/export_constraints.sh "$CONSTRAINTS"
+"$PYTHON" -m pip install -q -c "$CONSTRAINTS" dmgbuild
 
 rm -f dist/Virtaal.dmg
 "$PYTHON" -m dmgbuild --settings devsupport/packaging/macos/dmgbuild-settings.py \

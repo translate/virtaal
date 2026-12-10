@@ -9,11 +9,14 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: "pip"
+  # Updates pyproject.toml's pins and uv.lock together.
+  - package-ecosystem: "uv"
     directory: "/"
     schedule:
       interval: "weekly"
     ignore:
+      # Babel 2.19 changes number digits and language names (#5119).
+      - dependency-name: "babel"
       # Until a pytest-xdist release handles pytest 9.2's node ids
       # (pytest-dev/pytest-xdist#1386).
       - dependency-name: "pytest"

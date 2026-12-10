@@ -2025,21 +2025,30 @@ jobs:
           grep -q "^marked: xqzwy$" enchant-hu.txt
           grep -qx "foreign: *" enchant-hu.txt
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        if: steps.queue.outputs.tested != 'true'
+        with:
+          version: "0.13.10"
+          enable-cache: false
+
       - name: Run the tests inside the installed Flatpak
         if: steps.queue.outputs.tested != 'true'
-        # The GNOME runtime's own Python and GTK, which the Flatpak ships;
-        # pytest-cov is left out (coverage comes from the test job). The
-        # installed app, not flatpak-builder --run: the runtime decodes
+        # The GNOME runtime's own Python and GTK, which the Flatpak ships,
+        # and the test group at uv.lock's versions, without pytest-cov
+        # (coverage comes from the test job). The installed app, not
+        # flatpak-builder --run: the runtime decodes
         # images with flatpak-spawn, which starts the installed app and
         # needs a session bus. --devel for the SDK's pip. FLATPAK_ID unset:
         # the tests expect a checkout; Flatpak-only code has its own tests.
         # Uninstalled afterwards so the runtime cache doesn't keep it.
         run: |
-          read -ra deps <<< "$(python3 -c 'import tomllib; print(" ".join(d for d in tomllib.load(open("pyproject.toml", "rb"))["dependency-groups"]["test"] if not d.startswith("pytest-cov")))')"
+          mkdir -p build
+          uv export --quiet --locked --no-emit-project --only-group test \
+            --no-emit-package pytest-cov --no-emit-package coverage -o build/flatpak-test-requirements.txt
           xvfb-run -a --server-args="-screen 0 1024x768x24" dbus-run-session -- \
             flatpak run --devel --filesystem="$GITHUB_WORKSPACE" --command=sh io.github.translate.Virtaal \
-            -euxc 'cd "$1"; shift; python3 -m pip install --target /tmp/testdeps "$@"; PYTHONPATH=/tmp/testdeps env -u FLATPAK_ID python3 -m pytest -rvxs -n auto --dist loadgroup virtaal' \
-            sh "$GITHUB_WORKSPACE" "${deps[@]}"
+            -euxc 'cd "$1"; python3 -m pip install --target /tmp/testdeps -r build/flatpak-test-requirements.txt; PYTHONPATH=/tmp/testdeps env -u FLATPAK_ID python3 -m pytest -rvxs -n auto --dist loadgroup virtaal' \
+            sh "$GITHUB_WORKSPACE"
           flatpak uninstall --user -y --noninteractive io.github.translate.Virtaal
 
       - uses: actions/upload-artifact@v7

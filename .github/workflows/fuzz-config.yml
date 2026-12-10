@@ -24,6 +24,12 @@ env:
   # Abort a stalled git fetch so actions/checkout retries it (#4476).
   GIT_HTTP_LOW_SPEED_LIMIT: 1000
   GIT_HTTP_LOW_SPEED_TIME: 60
+  # Install lxml from a wheel, also in an isolated build environment: a
+  # release without one for the runner's Python would be built from
+  # source, which needs libxml2 headers or a compiler some jobs lack.
+  UV_NO_BUILD_PACKAGE: lxml
+  # uv runs the job's own Python, never one it downloads.
+  UV_PYTHON_DOWNLOADS: never
 
 jobs:
   fuzz-config-linux:
@@ -36,8 +42,17 @@ jobs:
           submodules: true
 
       - uses: actions/setup-python@v7
+        id: python
         with:
           python-version: "3.x"
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.10"
+          python-version: ${{ steps.python.outputs.python-version }}
+          enable-cache: true
+          # Keeps only the wheels uv built (PyGObject, pycairo).
+          prune-cache: true
 
       - name: Install system dependencies
         uses: $/.github/actions/apt-install
@@ -57,13 +72,11 @@ jobs:
             python3-dev
             xvfb
 
-      - name: Install Python dependencies
-        run: |
-          pip install --upgrade pip
-          pip install pygobject
-
       - name: Install virtaal
-        run: pip install .[spellcheck] pytest
+        # The gtk group builds PyGObject against apt's GTK3 headers.
+        run: |
+          uv sync --locked --no-editable --extra spellcheck --group test --group gtk
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Test the fuzzer
         run: python -m pytest -p no:cacheprovider devsupport/testing/fuzz

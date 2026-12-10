@@ -84,7 +84,7 @@ gtk = ["pycairo==1.29.1", "pygobject==3.58.0"]
 # --no-build-isolation.
 build-app = [
     "pyinstaller==6.22.3",
-    "setuptools==84.0.0",
+    "setuptools==84.1.0",
     "wheel==0.48.0",
     "dmgbuild==1.6.7; sys_platform == 'darwin'",
 ]

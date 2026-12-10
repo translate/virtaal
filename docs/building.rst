@@ -184,15 +184,28 @@ Windows
 =======
 
 Requires `gvsbuild <https://github.com/wingtk/gvsbuild>`_'s GTK3
-build and `Inno Setup <https://jrsoftware.org/isinfo.php>`_, in
-addition to the running-from-source prerequisites above::
+build, `Inno Setup <https://jrsoftware.org/isinfo.php>`_ and
+`uv <https://docs.astral.sh/uv/>`_, in addition to the
+running-from-source prerequisites above. Build with Python 3.14, as CI
+does: with 3.15, the bundle can't load unicode-segmentation-rs, which
+translate-toolkit needs. In a shell set up for gvsbuild and MSVC as
+``ci.yml``'s ``build-windows-installer`` job does, install
+``uv.lock``'s versions of the Python packages, let Python load GTK3's
+DLLs (it doesn't search ``PATH`` for them), build GtkSpell against
+pyenchant's enchant and build::
 
+  uv sync --python 3.14 --locked --no-editable --extra spellcheck --group gtk --group build-app
+  .venv\Scripts\Activate.ps1
+  Set-Content .venv\Lib\site-packages\sitecustomize.py "import os; os.add_dll_directory(r'C:\gtk\bin')"
+  devsupport\packaging\windows\build_gtkspell.ps1 C:\gtkspell
+  $env:PATH += ";C:\gtkspell\bin"
+  $env:GI_TYPELIB_PATH += ";C:\gtkspell\lib\girepository-1.0"
   devsupport\packaging\windows\build_standalone.ps1
   devsupport\packaging\windows\build_installer.ps1
 
-The first produces a frozen ``dist\virtaal\`` tree (PyInstaller,
-one-dir mode - see that script's own comments for why not
-``--onefile``); the second wraps it into a single
+``build_standalone.ps1`` produces a frozen ``dist\virtaal\`` tree
+(PyInstaller, one-dir mode - see that script's own comments for why not
+``--onefile``); ``build_installer.ps1`` wraps it into a single
 ``virtaal-<version>-setup.exe`` via Inno Setup
 (``devsupport/packaging/windows/virtaal.iss``).
 

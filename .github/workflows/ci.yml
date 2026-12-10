@@ -1860,19 +1860,41 @@ jobs:
           flatpak remote-add --if-not-exists --user flathub \
             https://dl.flathub.org/repo/flathub.flatpakrepo
 
+      - name: Read the runtime and SDK from the manifest
+        id: runtime
+        working-directory: devsupport/packaging/flatpak
+        run: |
+          flatpak-builder --show-manifest io.github.translate.Virtaal.yml > "$RUNNER_TEMP/manifest.json"
+          python3 - "$RUNNER_TEMP/manifest.json" >> "$GITHUB_OUTPUT" <<'EOF'
+          import json, sys
+          m = json.load(open(sys.argv[1]))
+          version = m.get("runtime-version", "master")
+          sdk = m["sdk"].split("/", 2)
+          sdk_branch = sdk[2] if len(sdk) == 3 else version
+          refs = [f"{m['runtime']}//{version}", f"{sdk[0]}//{sdk_branch}"]
+          extra = m.get("sdk-extensions", [])
+          if "base" in m:
+              branch = m.get("branch", m.get("default-branch", "master"))
+              extra.append(f"{m['base']}//{m.get('base-version', branch)}")
+          print("refs=" + " ".join(refs))
+          print("key=" + "_".join(refs + extra).replace("//", "-"))
+          EOF
+
       - name: Cache the GNOME runtime/SDK
-        # Only changes when the manifest bumps runtime-version - avoids
-        # re-downloading the whole GNOME Platform/Sdk from Flathub on
-        # every run. `flatpak install` below still runs unconditionally;
-        # it's already a fast no-op when the runtime is already present.
+        # Keyed on the runtime and SDK refs, not the whole manifest, so
+        # other manifest edits don't save another copy. No restore-keys:
+        # a runtime bump starts from an empty cache.
         uses: actions/cache@v6
         with:
           path: ~/.local/share/flatpak
-          key: flatpak-runtime-${{ matrix.arch }}-${{ hashFiles('devsupport/packaging/flatpak/io.github.translate.Virtaal.yml') }}
+          key: flatpak-runtime-${{ matrix.arch }}-${{ steps.runtime.outputs.key }}
 
       - name: Install the GNOME runtime/SDK
+        env:
+          REFS: ${{ steps.runtime.outputs.refs }}
         run: |
-          flatpak install --user -y flathub org.gnome.Platform//51 org.gnome.Sdk//51
+          read -ra refs <<< "$REFS"
+          flatpak install --user -y flathub "${refs[@]}"
 
       - name: Cache flatpak-builder's module state
         # Downloaded sources plus built output for each Python deps
@@ -1923,7 +1945,7 @@ jobs:
         env:
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          flatpak install --user -y --noninteractive flathub org.flatpak.Builder
+          flatpak install --user -y --noninteractive --or-update flathub org.flatpak.Builder
           # The runner's flatpak-builder is too old for --compose-url-policy;
           # Flathub's, set up as its flathub-build does, also commits the
           # screenshots ref.

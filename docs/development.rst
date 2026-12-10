@@ -21,6 +21,14 @@ That installs a git hook so the checks run automatically before each
 commit. ``pre-commit`` itself also still works unmodified against the
 same config file, if you'd rather use that.
 
+Dependencies and uv.lock
+========================
+
+``pyproject.toml`` pins Virtaal's own dependencies; ``uv.lock`` pins
+every package, indirect ones included, for installs with ``uv sync``.
+After changing a dependency, run ``uv lock`` and commit both files: the
+``uv-lock`` check fails while ``uv.lock`` is out of date.
+
 Copyright headers
 ===================
 

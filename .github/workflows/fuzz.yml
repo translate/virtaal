@@ -481,7 +481,7 @@ jobs:
           pip install pycairo==1.29.1 pygobject==3.58.0
 
       - name: Install virtaal
-        run: pip install .[test]
+        run: pip install . --group test
 
       - name: Test the fuzzer
         run: python -m pytest -p no:cacheprovider devsupport/testing/fuzz

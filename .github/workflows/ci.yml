@@ -1235,6 +1235,11 @@ jobs:
             gobject-introspection cairo pkg-config gettext \
             enchant gtkspell3
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.10"
+          enable-cache: false
+
       - name: Create venv with system site-packages
         # --system-site-packages so this venv's Python can see Homebrew's
         # compiled `gi` module - a plain venv can't see it at all.
@@ -1243,28 +1248,14 @@ jobs:
         # runs in) makes every later step in this job use the venv
         # automatically.
         run: |
-          python3 -m venv --system-site-packages .venv
+          uv venv --system-site-packages --python "$(brew --prefix)/bin/python3" .venv
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
-      - name: Cache pip downloads
-        # No actions/setup-python here (Homebrew's own Python is used
-        # instead, see above), so its built-in `cache: pip` isn't
-        # available - cache pip's own download cache directly.
-        uses: actions/cache@v6
-        with:
-          path: ~/Library/Caches/pip
-          key: pip-${{ matrix.runner }}-${{ runner.arch }}-${{ hashFiles('pyproject.toml') }}
-
-      - name: Install Python dependencies
-        run: |
-          pip install --upgrade pip
-
       - name: Install virtaal
-        # GTK3/PyGObject need no pip install here (unlike Linux) - the
+        # GTK3/PyGObject need no install here (unlike Linux) - the
         # --system-site-packages venv above sees Homebrew's `gi` directly.
-        # --ignore-installed keeps every other dependency in the venv at
-        # pyproject.toml's version instead of reusing Homebrew's copy.
-        run: pip install --ignore-installed .[spellcheck] --group test
+        # Every locked package goes into the venv, even one Homebrew has.
+        run: uv sync --locked --no-editable --extra spellcheck --group test
 
       - name: Compile-check all Python files
         if: steps.queue.outputs.tested != 'true'
@@ -1385,7 +1376,7 @@ jobs:
             esac
           fi
 
-      # Same Homebrew/venv setup as test-macos - PyInstaller needs a real,
+      # Same Homebrew setup as test-macos - PyInstaller needs a real,
       # working GTK3/PyGObject environment to trace and bundle, not just
       # virtaal's own pure-Python dependencies.
       - name: Install system dependencies (Homebrew)
@@ -1395,21 +1386,22 @@ jobs:
           read -ra formulae <<<"$BREW_FORMULAE"
           brew install "${formulae[@]}"
 
-      - name: Create venv with system site-packages
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        # build_standalone.sh and build_dmg.sh take uv.lock's versions.
         if: steps.bottles.outputs.skip != 'true'
-        run: |
-          python3 -m venv --system-site-packages .venv
-          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+        with:
+          version: "0.13.10"
+          enable-cache: false
 
       - name: Cache pip downloads
-        # No actions/setup-python here (Homebrew's own Python is used
-        # instead, see above), so its built-in `cache: pip` isn't
+        # build_standalone.sh's venv uses Homebrew's own Python, not
+        # actions/setup-python's, so its built-in `cache: pip` isn't
         # available - cache pip's own download cache directly.
         if: steps.bottles.outputs.skip != 'true'
         uses: actions/cache@v6
         with:
           path: ~/Library/Caches/pip
-          key: pip-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('pyproject.toml') }}
+          key: pip-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('uv.lock') }}
 
       - name: Hash the libraries PyInstaller will collect
         if: steps.bottles.outputs.skip != 'true'
@@ -1443,7 +1435,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/Library/Application Support/pyinstaller
-          key: pyinstaller-${{ runner.os }}-${{ matrix.arch }}-${{ steps.bincache.outputs.hash }}-${{ hashFiles('pyproject.toml', 'devsupport/packaging/macos/build_standalone.sh') }}
+          key: pyinstaller-${{ runner.os }}-${{ matrix.arch }}-${{ steps.bincache.outputs.hash }}-${{ hashFiles('uv.lock', 'devsupport/packaging/macos/build_standalone.sh') }}
 
       - name: Build self-contained .app bundle
         if: steps.bottles.outputs.skip != 'true'

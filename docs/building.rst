@@ -214,34 +214,39 @@ pyenchant's enchant and build::
 macOS
 =====
 
-A plain ``python3 -m venv`` can't see Homebrew's GTK3/PyGObject at
-all - create the venv with ``--system-site-packages`` instead, after
-installing the running-from-source prerequisites above via Homebrew
-(``pygobject3 gtk+3 gtk-mac-integration``, plus ``enchant
-gtkspell3`` for spell checking)::
+Install the running-from-source prerequisites above with Homebrew
+(``pygobject3 gtk+3 gtk-mac-integration``, plus ``enchant gtkspell3``
+for spell checking) and `uv <https://docs.astral.sh/uv/>`_. Homebrew's
+PyGObject is built for Homebrew's own Python, and a plain venv can't
+see it at all: create the venv from that Python with
+``--system-site-packages``, then install ``uv.lock``'s versions of the
+other Python packages into it::
 
-  brew install pygobject3 gtk+3 gtk-mac-integration enchant gtkspell3
-  python3 -m venv --system-site-packages .venv
-  . .venv/bin/activate
-  pip install .[spellcheck] --group test
-  python bin/virtaal
+  brew install pygobject3 gtk+3 gtk-mac-integration enchant gtkspell3 uv
+  uv venv --system-site-packages --python "$(brew --prefix)/bin/python3"
+  uv sync --locked --extra spellcheck --group test
+  .venv/bin/python bin/virtaal
 
 Building a distributable ``.app``/``.dmg`` uses `PyInstaller
 <https://pyinstaller.org/>`_ and `dmgbuild
-<https://dmgbuild.readthedocs.io/>`_ on top of the above, and bundles
-Homebrew's Adwaita icon theme with librsvg to draw it::
+<https://dmgbuild.readthedocs.io/>`_, at ``uv.lock``'s versions, on top
+of the above. It builds enchant with its hunspell provider (which needs
+hunspell, groff and pkg-config) and bundles Homebrew's Adwaita icon
+theme with librsvg to draw it::
 
-  brew install adwaita-icon-theme librsvg
+  brew install hunspell groff pkg-config adwaita-icon-theme librsvg
   devsupport/packaging/macos/build_standalone.sh
   devsupport/packaging/macos/codesign_app.sh
   devsupport/packaging/macos/build_dmg.sh
 
 The first produces ``dist/Virtaal.app`` (PyInstaller, settings in
 ``devsupport/packaging/macos/virtaal.spec``), building in its own fresh
-``build/standalone-venv`` rather than ``.venv``, and fails if that venv
+``build/standalone-venv`` rather than ``.venv`` (from ``.venv``'s
+base Python, or ``VIRTAAL_BUILD_PYTHON``), and fails if that venv
 can see packages Virtaal doesn't depend on (PyInstaller may bundle
 them); the second signs it with
-the hardened runtime; the third wraps it into ``dist/Virtaal.dmg``
+the hardened runtime; the third installs dmgbuild into that venv and
+wraps the app into ``dist/Virtaal.dmg``
 (settings in ``devsupport/packaging/macos/dmgbuild-settings.py``).
 CI's ``build-macos-app`` job runs these same scripts and uploads the
 results as workflow artifacts on pushes to ``main`` and ``v*`` tags,

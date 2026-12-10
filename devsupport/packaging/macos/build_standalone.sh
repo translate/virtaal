@@ -17,8 +17,6 @@
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
-PYINSTALLER_VERSION=6.22.3  # keep in step with ci.yml's Windows build
-
 # A fresh venv, not .venv: PyInstaller bundles whatever an import trace
 # reaches, so a stray package can ship a native library that shadows
 # GTK's (#3871). Only Homebrew's PyGObject and pycairo are linked in, not
@@ -42,11 +40,12 @@ for mod, dist in ((gi, "PyGObject"), (cairo, "pycairo")):
     for src in [mod.__path__[0], *glob.glob(os.path.join(site, dist + "-*.dist-info"))]:
         os.symlink(src, os.path.join(sys.argv[1], os.path.basename(src)))
 EOF
-# setup.py imports translate-toolkit to compile .mo files, so it has to
-# be present before virtaal's own install resolves it to the pinned one.
-"$PYTHON" -m pip install -q setuptools==84.0.0 wheel==0.48.0 \
-    "pyinstaller==$PYINSTALLER_VERSION" translate-toolkit
-"$PYTHON" -m pip install -q --no-build-isolation ".[spellcheck]"
+# uv.lock's versions. setup.py imports translate-toolkit to compile .mo
+# files, so it has to be present before virtaal's own install.
+CONSTRAINTS="$PWD/build/constraints.txt"
+devsupport/packaging/export_constraints.sh "$CONSTRAINTS"
+"$PYTHON" -m pip install -q -c "$CONSTRAINTS" setuptools wheel pyinstaller translate-toolkit
+"$PYTHON" -m pip install -q -c "$CONSTRAINTS" --no-build-isolation ".[spellcheck]"
 "$PYTHON" devsupport/packaging/macos/check_build_venv.py
 
 # setup.py's mo-compile step runs unconditionally as a side effect of

@@ -95,6 +95,15 @@ def test_selected_text_returns_the_stripped_selection():
     assert selector.selected_text(buf) == 'quick'
 
 
+def test_selected_text_is_none_for_a_blank_selection():
+    selector = WordAtCursorSelector()
+    buf = Gtk.TextBuffer()
+    buf.set_text('a   b')
+    buf.select_range(buf.get_iter_at_offset(1), buf.get_iter_at_offset(4))
+
+    assert selector.selected_text(buf) is None
+
+
 def test_selected_text_falls_back_to_the_word_at_the_cursor():
     selector = WordAtCursorSelector()
     buf = Gtk.TextBuffer()

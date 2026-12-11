@@ -66,6 +66,7 @@ def test_exit_destroys_the_console():
     _send(console, Gdk.KEY_Return)
 
     assert destroyed == [True]
+    assert _text(console) == '>>> exit()\n'  # no new prompt
 
 
 def test_an_error_is_shown_and_the_console_stays():
@@ -314,3 +315,24 @@ def test_disabling_the_plugin_removes_its_window_menu_item_and_shortcut(main_con
     assert mc.synced == [True]
     plugin.menuitem.activate()
     assert plugin.window is None
+
+
+@pytest.mark.parametrize(
+    ('keyval', 'state', 'command'),
+    [(Gdk.KEY_d, Gdk.ModifierType.CONTROL_MASK, ''), (Gdk.KEY_Return, 0, 'exit()')],
+    ids=['Ctrl+D', 'exit()'],
+)
+def test_closing_the_console_closes_its_window(main_controller, keyval, state, command):
+    plugin = Plugin('_python_console', main_controller)
+    plugin.show_console()
+    window = plugin.window
+    console = window.get_child()
+    console.view.get_buffer().insert(console.view.get_buffer().get_end_iter(), command)
+    destroyed = []
+    window.connect('destroy', lambda w: destroyed.append(w))
+
+    _send(console, keyval, state)
+
+    assert destroyed == [window]
+    assert plugin.window is None
+    console.destroy()  # a second close does nothing

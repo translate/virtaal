@@ -138,7 +138,8 @@ class PythonConsole(Gtk.ScrolledWindow):
             com_mark = "... "
         else:
             # Eval the command
-            self.__run(self.current_command)
+            if not self.__run(self.current_command):
+                return True
             self.current_command = ''
             self.block_command = False
             com_mark = ">>> "
@@ -259,9 +260,11 @@ class PythonConsole(Gtk.ScrolledWindow):
         self.view.scroll_to_iter(buffer.get_end_iter(), 0.0)
 
     def __run(self, command):
+        """Run the command; return False if it closed the console."""
         sys.stdout, self.stdout = self.stdout, sys.stdout
         sys.stderr, self.stderr = self.stderr, sys.stderr
 
+        closed = False
         try:
             try:
                 r = eval(command, self.namespace, self.namespace)
@@ -270,7 +273,7 @@ class PythonConsole(Gtk.ScrolledWindow):
             except SyntaxError:
                 exec(command, self.namespace)
         except SystemExit:
-            self.destroy()
+            closed = True
         except BaseException:
             # Whatever the typed code raises is shown, as at the
             # interactive prompt.
@@ -278,6 +281,9 @@ class PythonConsole(Gtk.ScrolledWindow):
 
         sys.stdout, self.stdout = self.stdout, sys.stdout
         sys.stderr, self.stderr = self.stderr, sys.stderr
+        if closed:
+            self.destroy()
+        return not closed
 
     def destroy(self):
         if self.destroy_cb is not None:
@@ -398,7 +404,7 @@ class Plugin(BasePlugin):
                 'sv': self.main_controller.store_controller.view,
                 'uv': self.main_controller.unit_controller.view,
             }
-            console = PythonConsole(namespace=ns, destroy_cb=self._on_console_destroyed)
+            console = PythonConsole(namespace=ns, destroy_cb=self._on_console_closed)
             console.set_size_request(600, 400)
 
             self.window = Gtk.Window()
@@ -410,6 +416,10 @@ class Plugin(BasePlugin):
         self.window.grab_focus()
 
     # EVENT HANDLERS #
+    def _on_console_closed(self):
+        if self.window:
+            self.window.destroy()
+
     def _on_console_destroyed(self, *args):
         self.window = None
 

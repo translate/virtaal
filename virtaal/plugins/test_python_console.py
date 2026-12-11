@@ -5,18 +5,18 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
-"""Characterization tests for PythonConsole's key-press dispatch
-(__key_press_event_cb) - previously untested. PythonConsole needs no
-Virtaal scaffolding to construct, so these drive it directly with a
-minimal fake Gdk.Event."""
+"""Tests for the Python console plug-in. PythonConsole needs no Virtaal
+scaffolding to construct, so the key tests drive its key-press dispatch
+(__key_press_event_cb) directly with a minimal fake Gdk.Event."""
 
 import warnings
+from types import SimpleNamespace
 
 import pytest
-from gi.repository import Gdk
+from gi.repository import Gdk, Gtk
 
 from virtaal.common.platform import platform
-from virtaal.plugins._python_console import PythonConsole
+from virtaal.plugins._python_console import Plugin, PythonConsole
 
 
 class _FakeEvent:
@@ -266,3 +266,51 @@ def test_writelines_to_stdout_prints_each_line_unchanged():
     _send(console, Gdk.KEY_Return)
 
     assert _text(console) == ">>> import sys; sys.stdout.writelines(['a\\n', 'b'])\na\nb>>> "
+
+
+def _main_controller():
+    menu = Gtk.Menu()
+    main_window = Gtk.Window()
+    synced = []
+    view = SimpleNamespace(
+        gui=SimpleNamespace(get_object={'menu_view': menu}.get),
+        main_window=main_window,
+        add_accel_group=main_window.add_accel_group,
+        sync_menubar=lambda: synced.append(True),
+    )
+    controller = SimpleNamespace(view=None)
+    return SimpleNamespace(
+        view=view,
+        store_controller=controller,
+        unit_controller=controller,
+        menu=menu,
+        synced=synced,
+    )
+
+
+@pytest.fixture
+def main_controller():
+    before = Gtk.Window.list_toplevels()
+    yield _main_controller()
+    for window in Gtk.Window.list_toplevels():
+        if window not in before:
+            window.destroy()
+
+
+def test_disabling_the_plugin_removes_its_window_menu_item_and_shortcut(main_controller):
+    mc = main_controller
+    plugin = Plugin('_python_console', mc)
+    plugin.show_console()
+    window = plugin.window
+    destroyed = []
+    window.connect('destroy', lambda w: destroyed.append(w))
+
+    plugin.destroy()
+
+    assert destroyed == [window]
+    assert plugin.window is None
+    assert plugin.menuitem not in mc.menu.get_children()
+    assert plugin.accel_group not in Gtk.accel_groups_from_object(mc.view.main_window)
+    assert mc.synced == [True]
+    plugin.menuitem.activate()
+    assert plugin.window is None

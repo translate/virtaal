@@ -56,8 +56,12 @@ class TerminologyModel(BaseTerminologyModel):
         lang_controller = self.main_controller.lang_controller
         self.source_lang = lang_controller.source_lang.code
         self.target_lang = lang_controller.target_lang.code
-        self._signal_tracker.connect(lang_controller, 'source-lang-changed', self._on_lang_changed, 'source')
-        self._signal_tracker.connect(lang_controller, 'target-lang-changed', self._on_lang_changed, 'target')
+        self._signal_tracker.connect(
+            lang_controller, 'source-lang-changed', self._on_lang_changed, 'source'
+        )
+        self._signal_tracker.connect(
+            lang_controller, 'target-lang-changed', self._on_lang_changed, 'target'
+        )
 
         self.update_terms()
 
@@ -85,7 +89,6 @@ class TerminologyModel(BaseTerminologyModel):
         TerminologyPlaceable.matchers.append(self.matcher)
         return loaded
 
-
     # ACCESSORS #
     def _get_curr_term_filename(self, srclang=None, tgtlang=None, ext=None):
         if srclang is None:
@@ -103,11 +106,12 @@ class TerminologyModel(BaseTerminologyModel):
             if filename.startswith(base + os.extsep):
                 return filename
         return base + os.extsep + ext
+
     curr_term_filename = property(_get_curr_term_filename)
 
     def _term_path(self, srclang=None, tgtlang=None, ext=None):
         """The cache file for this language pair in TERMDIR, or None if
-            a language code can't be part of a file name."""
+        a language code can't be part of a file name."""
         filename = self._get_curr_term_filename(srclang, tgtlang, ext)
         if filename is None:
             return None
@@ -115,10 +119,9 @@ class TerminologyModel(BaseTerminologyModel):
 
     def _init_matcher_for(self, srclang, tgtlang, filename=''):
         """init_matcher(filename), unless the languages changed after
-            srclang/tgtlang were requested."""
+        srclang/tgtlang were requested."""
         if srclang is None or (srclang, tgtlang) == (self.source_lang, self.target_lang):
             self.init_matcher(filename)
-
 
     # METHODS #
     def update_terms(self, srclang=None, tgtlang=None):
@@ -154,6 +157,7 @@ class TerminologyModel(BaseTerminologyModel):
             return True
         stats = os.stat(localfile)
         from datetime import datetime
+
         return (time.mktime(datetime.now().timetuple()) - stats.st_mtime) > THREE_DAYS
 
     def _check_for_update(self, srclang, tgtlang):
@@ -165,24 +169,32 @@ class TerminologyModel(BaseTerminologyModel):
         if os.path.isfile(localfile) and key in self.config:
             etag = self.config[key]
 
-        url = self._l10n_URL % {'srclang': quote(srclang, safe=''), 'tgtlang': quote(tgtlang, safe='')}
+        url = self._l10n_URL % {
+            'srclang': quote(srclang, safe=''),
+            'tgtlang': quote(tgtlang, safe=''),
+        }
 
         if not os.path.isfile(localfile):
             localfile = None
-        callback = lambda *args: self._process_header(*args, localfile=localfile, srclang=srclang, tgtlang=tgtlang)
+        callback = lambda *args: self._process_header(
+            *args, localfile=localfile, srclang=srclang, tgtlang=tgtlang
+        )
 
         if logging.root.level != logging.DEBUG:
             self.client.get(url, callback, etag, download=True)
         else:
+
             def error_log(request, result):
                 logging.debug('Could not get %s: status %d' % (url, request.status))
+
             self.client.get(url, callback, etag, error_callback=error_log, download=True)
 
     def _get_ext_from_url(self, url):
         from urllib.parse import urlparse
+
         parsed = urlparse(url)
-        #dir, filename = os.path.split(parsed.path)
-        #rewritten for compatibility with Python 2.4:
+        # dir, filename = os.path.split(parsed.path)
+        # rewritten for compatibility with Python 2.4:
         dir, filename = os.path.split(parsed[2])
         if not filename or '.' not in filename:
             return None
@@ -197,6 +209,7 @@ class TerminologyModel(BaseTerminologyModel):
         from io import BytesIO
 
         from translate.storage.factory import _guess_extension
+
         s = BytesIO(content)
         try:
             return _guess_extension(s)
@@ -238,8 +251,12 @@ class TerminologyModel(BaseTerminologyModel):
                 ext = os.path.splitext(localfile)[1].lstrip(os.extsep)
 
             if not self._parses_as(result, ext):
-                logging.debug('Response for %s does not parse as %s - discarding' % (localfile, ext))
-                self._init_matcher_for(srclang, tgtlang, localfile if os.path.isfile(localfile) else '')
+                logging.debug(
+                    'Response for %s does not parse as %s - discarding' % (localfile, ext)
+                )
+                self._init_matcher_for(
+                    srclang, tgtlang, localfile if os.path.isfile(localfile) else ''
+                )
                 return
 
             logging.debug('Saving to %s' % (localfile))
@@ -247,7 +264,9 @@ class TerminologyModel(BaseTerminologyModel):
                 write_file_atomically(localfile, result)
             except OSError as e:
                 logging.warning('Could not save %s: %s', localfile, e)
-                self._init_matcher_for(srclang, tgtlang, localfile if os.path.isfile(localfile) else '')
+                self._init_matcher_for(
+                    srclang, tgtlang, localfile if os.path.isfile(localfile) else ''
+                )
                 return
 
             # Headers are bytes too; only the stored etag value itself
@@ -278,15 +297,14 @@ class TerminologyModel(BaseTerminologyModel):
 
     def _load_cached_file(self, srclang, tgtlang):
         """Load the cached file for the language pair. If it can't be
-            loaded, forget its ETag, so the next download replaces it
-            instead of being told it is unchanged. Return whether it
-            loaded."""
+        loaded, forget its ETag, so the next download replaces it
+        instead of being told it is unchanged. Return whether it
+        loaded."""
         localfile = self._term_path(srclang, tgtlang)
         if self.init_matcher(localfile or ''):
             return True
         self.config.pop(pan_app.config_key(os.path.basename(localfile)), None)
         return False
-
 
     # SIGNAL HANDLERS #
     def _on_lang_changed(self, lang_controller, lang, which):

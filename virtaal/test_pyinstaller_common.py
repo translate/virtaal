@@ -11,15 +11,17 @@ from pathlib import Path
 
 import pytest
 
-PACKAGING_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                             "devsupport", "packaging")
+PACKAGING_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "devsupport", "packaging"
+)
 
 
 @pytest.fixture
 def common(monkeypatch):
     monkeypatch.syspath_prepend(PACKAGING_DIR)
-    spec = importlib.util.spec_from_file_location("pyinstaller_common",
-                                                  os.path.join(PACKAGING_DIR, "pyinstaller_common.py"))
+    spec = importlib.util.spec_from_file_location(
+        "pyinstaller_common", os.path.join(PACKAGING_DIR, "pyinstaller_common.py")
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -35,7 +37,10 @@ def test_mo_files_land_in_share_locale(common, tmp_path):
 
     # fr is a stale catalog po/LINGUAS no longer lists (#4932).
     assert common.mo_files(tmp_path) == [
-        (str(tmp_path / "mo" / "de" / "virtaal.mo"), str(Path("share", "locale", "de", "LC_MESSAGES"))),
+        (
+            str(tmp_path / "mo" / "de" / "virtaal.mo"),
+            str(Path("share", "locale", "de", "LC_MESSAGES")),
+        ),
     ]
 
 
@@ -56,7 +61,9 @@ def test_hiddenimports_skip_tests_and_enchant_dialogs(common):
 
 
 def test_hooksconfig_adds_module_versions_and_gi_options(common):
-    config = common.hooksconfig(["de"], module_versions={"GtkosxApplication": "1.0"}, icons=["hicolor"])
+    config = common.hooksconfig(
+        ["de"], module_versions={"GtkosxApplication": "1.0"}, icons=["hicolor"]
+    )
 
     assert config["gi"]["module-versions"] == {"Gtk": "3.0", "GtkosxApplication": "1.0"}
     assert "de" in config["gi"]["languages"]

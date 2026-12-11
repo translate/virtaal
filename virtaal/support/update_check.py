@@ -32,11 +32,11 @@ _PRE_ORDER = {'alpha': 0, 'beta': 1, 'rc': 2}
 
 def _parse_version(version_string):
     """Parse a plain vMAJOR.MINOR.PATCH[-alpha|beta|rcN] string into a
-        tuple that sorts correctly - a release with no pre-release
-        suffix always sorts after any pre-release of the same core
-        version (pre-rank 99), and alpha < beta < rc for same-numbered
-        pre-releases. Raises ValueError on anything else, rather than
-        guessing - see is_newer()'s own fail-closed handling of that."""
+    tuple that sorts correctly - a release with no pre-release
+    suffix always sorts after any pre-release of the same core
+    version (pre-rank 99), and alpha < beta < rc for same-numbered
+    pre-releases. Raises ValueError on anything else, rather than
+    guessing - see is_newer()'s own fail-closed handling of that."""
     match = _VERSION_RE.match(version_string.strip())
     if not match:
         raise ValueError('unrecognised version string: %r' % (version_string,))
@@ -61,8 +61,8 @@ def is_newer(remote_version, local_version):
 
 def is_ignored(remote_version, ignored_version):
     """Whether remote_version is ignored_version or older: the user
-        closed the update bar for ignored_version (#5061). A blank or
-        unparsable ignored_version ignores nothing."""
+    closed the update bar for ignored_version (#5061). A blank or
+    unparsable ignored_version ignores nothing."""
     if not ignored_version:
         return False
     try:
@@ -74,22 +74,23 @@ def is_ignored(remote_version, ignored_version):
 
 def _asset_name(rest):
     """'Virtaal-<rest>', with or without a version after 'Virtaal-'
-        ('Virtaal-1.1.0-beta1-<rest>'), so a later release can put the
-        version in its file names (#5071) without this build losing its
-        download link."""
+    ('Virtaal-1.1.0-beta1-<rest>'), so a later release can put the
+    version in its file names (#5071) without this build losing its
+    download link."""
     return re.compile(
         r'^virtaal-(?:\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\d*)?-)?' + re.escape(rest) + r'$',
-        re.IGNORECASE)
+        re.IGNORECASE,
+    )
 
 
 def find_asset_url(assets, plat=platform):
     """Pick the release asset's browser_download_url matching this
-        platform, or None if no confident match exists - either an
-        unsupported platform (e.g. a Linux Flatpak, which isn't frozen
-        and so never checks) or a release missing the expected
-        asset. ci.yml's release job names them 'virtaal-<version>-setup.exe',
-        'Virtaal-macos-<arch>.dmg' and 'Virtaal-linux-<arch>.AppImage';
-        the last two may also carry the version (_asset_name())."""
+    platform, or None if no confident match exists - either an
+    unsupported platform (e.g. a Linux Flatpak, which isn't frozen
+    and so never checks) or a release missing the expected
+    asset. ci.yml's release job names them 'virtaal-<version>-setup.exe',
+    'Virtaal-macos-<arch>.dmg' and 'Virtaal-linux-<arch>.AppImage';
+    the last two may also carry the version (_asset_name())."""
     if plat.is_windows:
         suffix = '-setup.exe'
         matches = [a for a in assets if a.get('name', '').endswith(suffix)]
@@ -108,12 +109,12 @@ def find_asset_url(assets, plat=platform):
 
 class UpdateChecker:
     """Checks once, asynchronously, whether a newer release exists than
-        local_version - calling on_update_available(tag_name, html_url,
-        asset_url) if so, where asset_url is find_asset_url()'s result
-        (None if no matching downloadable asset was found), unless
-        that release is ignored_version or older. Silent
-        (just logs) on any failure: network errors must never surface
-        as an application error to the user."""
+    local_version - calling on_update_available(tag_name, html_url,
+    asset_url) if so, where asset_url is find_asset_url()'s result
+    (None if no matching downloadable asset was found), unless
+    that release is ignored_version or older. Silent
+    (just logs) on any failure: network errors must never surface
+    as an application error to the user."""
 
     def __init__(self, local_version, on_update_available, ignored_version=''):
         self.local_version = local_version

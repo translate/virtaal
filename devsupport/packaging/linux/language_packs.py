@@ -16,12 +16,50 @@ import sys
 
 # None: Ubuntu has no pack for the language.
 PACKS = {
-    "af": "af", "ar": "ar", "ast": "ast", "be": "be", "bn_IN": "bn", "ca": "ca", "ca@valencia": "ca",
-    "co": None, "cs": "cs", "da": "da", "de": "de", "el": "el", "en_GB": "en", "en_ZA": None,
-    "es": "es", "eu": "eu", "ff": None, "fi": "fi", "fo": None, "fr": "fr", "gl": "gl", "he": "he",  # codespell:ignore fo
-    "is": "is", "it": "it", "ja": "ja", "ko": "ko", "lt": "lt", "nl": "nl", "nso": None, "oc": "oc",
-    "pl": "pl", "pt": "pt", "pt_BR": "pt", "ru": "ru", "sk": "sk", "son": None, "sr": "sr", "sv": "sv",
-    "tr": "tr", "uk": "uk", "vi": "vi", "zh_CN": "zh-hans", "zh_TW": "zh-hant", "zu": None,
+    "af": "af",
+    "ar": "ar",
+    "ast": "ast",
+    "be": "be",
+    "bn_IN": "bn",
+    "ca": "ca",
+    "ca@valencia": "ca",
+    "co": None,
+    "cs": "cs",
+    "da": "da",
+    "de": "de",
+    "el": "el",
+    "en_GB": "en",
+    "en_ZA": None,
+    "es": "es",
+    "eu": "eu",
+    "ff": None,
+    "fi": "fi",
+    "fo": None,  # codespell:ignore fo
+    "fr": "fr",
+    "gl": "gl",
+    "he": "he",
+    "is": "is",
+    "it": "it",
+    "ja": "ja",
+    "ko": "ko",
+    "lt": "lt",
+    "nl": "nl",
+    "nso": None,
+    "oc": "oc",
+    "pl": "pl",
+    "pt": "pt",
+    "pt_BR": "pt",
+    "ru": "ru",
+    "sk": "sk",
+    "son": None,
+    "sr": "sr",
+    "sv": "sv",
+    "tr": "tr",
+    "uk": "uk",
+    "vi": "vi",
+    "zh_CN": "zh-hans",
+    "zh_TW": "zh-hant",
+    "zu": None,
 }
 
 
@@ -39,12 +77,21 @@ def missing(languages, bundled, domains=("gtk30", "glib20")):
     language and for the one gettext falls back to (bn for bn_IN)."""
     bundled = set(bundled)
     return [
-        (lang, domain) for lang in languages if PACKS.get(lang) for domain in domains
-        if not any("share/locale/%s/LC_MESSAGES/%s.mo" % (code, domain) in bundled
-                   for code in (lang, re.split(r"[_@]", lang)[0]))
+        (lang, domain)
+        for lang in languages
+        if PACKS.get(lang)
+        for domain in domains
+        if not any(
+            "share/locale/%s/LC_MESSAGES/%s.mo" % (code, domain) in bundled
+            for code in (lang, re.split(r"[_@]", lang)[0])
+        )
     ]
 
 
 if __name__ == "__main__":
     with open(sys.argv[1], encoding="utf-8") as f:
-        print("\n".join(packs([line.split("#")[0].strip() for line in f if line.split("#")[0].strip()])))
+        print(
+            "\n".join(
+                packs([line.split("#")[0].strip() for line in f if line.split("#")[0].strip()])
+            )
+        )

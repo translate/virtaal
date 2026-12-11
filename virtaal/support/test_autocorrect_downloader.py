@@ -38,8 +38,9 @@ class _FakeClient:
 def test_full_chain_writes_the_file(tmp_path):
     client = _FakeClient()
     done = []
-    downloader = AutocorrectDownloader('af_ZA', on_done=done.append,
-                                        client=client, target_dir=str(tmp_path))
+    downloader = AutocorrectDownloader(
+        'af_ZA', on_done=done.append, client=client, target_dir=str(tmp_path)
+    )
 
     downloader.start()
     assert client.last_url().endswith('/contents/extras/source/autocorr/lang')
@@ -48,7 +49,8 @@ def test_full_chain_writes_the_file(tmp_path):
     listing_cb(None, LISTING_RESULT)
     assert client.last_url() == (
         'https://raw.githubusercontent.com/LibreOffice/core/master/'
-        'extras/source/autocorr/lang/af-ZA/DocumentList.xml')
+        'extras/source/autocorr/lang/af-ZA/DocumentList.xml'
+    )
 
     _, doc_cb, _ = client.calls[-1]
     doc_cb(None, AF_ZA_DOCUMENT_LIST)
@@ -60,8 +62,9 @@ def test_full_chain_writes_the_file(tmp_path):
 def test_no_folder_guess_gives_up(tmp_path):
     client = _FakeClient()
     done = []
-    downloader = AutocorrectDownloader('xx_YY', on_done=done.append,
-                                        client=client, target_dir=str(tmp_path))
+    downloader = AutocorrectDownloader(
+        'xx_YY', on_done=done.append, client=client, target_dir=str(tmp_path)
+    )
 
     downloader.start()
     _, listing_cb, _ = client.calls[-1]
@@ -74,8 +77,9 @@ def test_no_folder_guess_gives_up(tmp_path):
 def test_listing_request_error_gives_up(tmp_path):
     client = _FakeClient()
     done = []
-    downloader = AutocorrectDownloader('af_ZA', on_done=done.append,
-                                        client=client, target_dir=str(tmp_path))
+    downloader = AutocorrectDownloader(
+        'af_ZA', on_done=done.append, client=client, target_dir=str(tmp_path)
+    )
 
     downloader.start()
     _, _listing_cb, listing_err = client.calls[-1]
@@ -87,8 +91,9 @@ def test_listing_request_error_gives_up(tmp_path):
 def test_document_list_request_error_gives_up(tmp_path):
     client = _FakeClient()
     done = []
-    downloader = AutocorrectDownloader('af_ZA', on_done=done.append,
-                                        client=client, target_dir=str(tmp_path))
+    downloader = AutocorrectDownloader(
+        'af_ZA', on_done=done.append, client=client, target_dir=str(tmp_path)
+    )
 
     downloader.start()
     _, listing_cb, _ = client.calls[-1]
@@ -103,8 +108,9 @@ def test_document_list_request_error_gives_up(tmp_path):
 def test_bad_listing_response_gives_up(tmp_path):
     client = _FakeClient()
     done = []
-    downloader = AutocorrectDownloader('af_ZA', on_done=done.append,
-                                        client=client, target_dir=str(tmp_path))
+    downloader = AutocorrectDownloader(
+        'af_ZA', on_done=done.append, client=client, target_dir=str(tmp_path)
+    )
 
     downloader.start()
     _, listing_cb, _ = client.calls[-1]
@@ -124,13 +130,15 @@ def test_default_on_done_is_a_noop(tmp_path):
 def test_start_with_known_files_skips_discovery(tmp_path):
     client = _FakeClient()
     done = []
-    downloader = AutocorrectDownloader('af_ZA', on_done=done.append,
-                                        client=client, target_dir=str(tmp_path))
+    downloader = AutocorrectDownloader(
+        'af_ZA', on_done=done.append, client=client, target_dir=str(tmp_path)
+    )
 
     downloader.start_with_known_files('af-ZA', ['DocumentList.xml'])
     assert client.last_url() == (
         'https://raw.githubusercontent.com/LibreOffice/core/master/'
-        'extras/source/autocorr/lang/af-ZA/DocumentList.xml')
+        'extras/source/autocorr/lang/af-ZA/DocumentList.xml'
+    )
 
     _, doc_cb, _ = client.calls[-1]
     doc_cb(None, AF_ZA_DOCUMENT_LIST)
@@ -142,8 +150,9 @@ def test_start_with_known_files_skips_discovery(tmp_path):
 def _fetch_known(tmp_path, target_dir=None):
     client = _FakeClient()
     done = []
-    downloader = AutocorrectDownloader('af_ZA', on_done=done.append, client=client,
-                                        target_dir=target_dir or str(tmp_path))
+    downloader = AutocorrectDownloader(
+        'af_ZA', on_done=done.append, client=client, target_dir=target_dir or str(tmp_path)
+    )
     downloader.start_with_known_files('af-ZA', ['DocumentList.xml'])
     _, doc_cb, _ = client.calls[-1]
     doc_cb(None, AF_ZA_DOCUMENT_LIST)  # must not raise
@@ -186,6 +195,7 @@ def test_config_folder_error_gives_up(tmp_path, monkeypatch):
 
     def raises(_locale_code):
         raise PermissionError(errno.EACCES, 'injected')
+
     monkeypatch.setattr(autocorrect_downloader, 'autocorrect_write_dir', raises)
     client = _FakeClient()
     done = []

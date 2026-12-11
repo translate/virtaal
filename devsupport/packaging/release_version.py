@@ -12,7 +12,8 @@ rc and the release itself each get a higher number."""
 import re
 
 _VERSION_RE = re.compile(
-    r"^(\d+)\.(\d+)(?:\.(\d+))?(?:[-.]?(a|alpha|b|beta|rc|dev)(\d*))?(?:\+.*)?$")
+    r"^(\d+)\.(\d+)(?:\.(\d+))?(?:[-.]?(a|alpha|b|beta|rc|dev)(\d*))?(?:\+.*)?$"
+)
 # Stage number per pre-release: a release sorts above its pre-releases.
 _STAGES = {"dev": 0, "a": 0, "alpha": 0, "b": 30, "beta": 30, "rc": 60}
 _FINAL = 99

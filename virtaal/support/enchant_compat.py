@@ -21,7 +21,9 @@ SAMPLES = {
     'en': 'This is a tset',
     'hu': 'Ez a számítógép legeslegmegszentségteleníthetetlenebbek kerékpárjavító-műhelyekben xqzwy',
 }
-_SPELLING_LIBRARY_RE = re.compile(r'enchant|gtkspell|hunspell|aspell|nuspell|winspell', re.IGNORECASE)
+_SPELLING_LIBRARY_RE = re.compile(
+    r'enchant|gtkspell|hunspell|aspell|nuspell|winspell', re.IGNORECASE
+)
 
 
 def import_enchant():
@@ -37,10 +39,10 @@ def import_enchant():
 
 def enchant_tag(code):
     """The tag enchant finds a dictionary by for a Virtaal language code.
-        Enchant matches only "language_PART" (language lowercased, the
-        part uppercased) and ignores file names containing "-" or "@", so
-        ca@valencia is ca_VALENCIA and sr_Latn_RS is sr_LATNRS. A
-        downloaded dictionary is saved under this name (#4665)."""
+    Enchant matches only "language_PART" (language lowercased, the
+    part uppercased) and ignores file names containing "-" or "@", so
+    ca@valencia is ca_VALENCIA and sr_Latn_RS is sr_LATNRS. A
+    downloaded dictionary is saved under this name (#4665)."""
     lang, _, variant = code.replace('-', '_').partition('@')
     language, _, rest = lang.partition('_')
     rest = rest.replace('_', '') + variant
@@ -50,6 +52,7 @@ def enchant_tag(code):
 def loaded_libraries():
     """The paths of the native libraries loaded in this process."""
     import ctypes
+
     if sys.platform == 'darwin':
         libsystem = ctypes.CDLL('/usr/lib/libSystem.B.dylib')
         libsystem._dyld_image_count.restype = ctypes.c_uint32
@@ -59,17 +62,22 @@ def loaded_libraries():
         return [name.decode('utf-8', 'replace') for name in names if name]
     if sys.platform == 'win32':
         from ctypes import wintypes
+
         kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
         psapi = ctypes.WinDLL('psapi', use_last_error=True)
         kernel32.GetCurrentProcess.restype = wintypes.HANDLE
         kernel32.GetModuleFileNameW.argtypes = [wintypes.HMODULE, wintypes.LPWSTR, wintypes.DWORD]
         psapi.EnumProcessModules.argtypes = [
-            wintypes.HANDLE, ctypes.POINTER(wintypes.HMODULE), wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+            wintypes.HANDLE,
+            ctypes.POINTER(wintypes.HMODULE),
+            wintypes.DWORD,
+            ctypes.POINTER(wintypes.DWORD),
         ]
         modules = (wintypes.HMODULE * 4096)()
         needed = wintypes.DWORD()
-        if not psapi.EnumProcessModules(kernel32.GetCurrentProcess(), modules, ctypes.sizeof(modules),
-                                        ctypes.byref(needed)):
+        if not psapi.EnumProcessModules(
+            kernel32.GetCurrentProcess(), modules, ctypes.sizeof(modules), ctypes.byref(needed)
+        ):
             raise ctypes.WinError(ctypes.get_last_error())
         count = min(needed.value // ctypes.sizeof(wintypes.HMODULE), len(modules))
         buf = ctypes.create_unicode_buffer(32768)
@@ -91,7 +99,7 @@ def mapped_libraries(maps):
 
 def bundle_roots():
     """The directories this build's own libraries are in, or None when
-        it isn't a bundle (a run from source)."""
+    it isn't a bundle (a run from source)."""
     if getattr(sys, 'frozen', False):
         bundle = sys._MEIPASS
         # A macOS .app's libraries are in Contents/Frameworks and
@@ -130,10 +138,11 @@ def _within(path, dirs, platform):
 
 def foreign_libraries(paths, roots, system, platform=sys.platform):
     """The libraries in paths loaded from neither the bundle (roots) nor
-        the OS (system): another install's copy, as a build machine has.
-        A spelling library is foreign unless it is the bundle's."""
+    the OS (system): another install's copy, as a build machine has.
+    A spelling library is foreign unless it is the bundle's."""
     return [
-        p for p in paths
+        p
+        for p in paths
         if not _within(p, roots, platform)
         and (not _within(p, system, platform) or _SPELLING_LIBRARY_RE.search(_name(p)))
     ]
@@ -141,7 +150,7 @@ def foreign_libraries(paths, roots, system, platform=sys.platform):
 
 def duplicate_libraries(paths, system, platform=sys.platform):
     """The libraries in paths, the OS's (system) aside, with the same
-        file name as another one: two copies loaded, or one loaded twice."""
+    file name as another one: two copies loaded, or one loaded twice."""
     paths = [p for p in paths if not _within(p, system, platform)]
     names = [_name(p).lower() for p in paths]
     return [p for p, name in zip(paths, names) if names.count(name) > 1]
@@ -174,9 +183,11 @@ def marked_words(buffer, tag_name='gtkspell-misspelled'):
 
 def _gtkspell_lines(lang):
     import gi
+
     gi.require_version('Gtk', '3.0')
     gi.require_version('GtkSpell', '3.0')
     from gi.repository import GLib, Gtk, GtkSpell
+
     lines = ['typelib: %s' % gi.Repository.get_default().get_typelib_path('GtkSpell')]
     view = Gtk.TextView()
     view.get_buffer().set_text(sample_text(lang))
@@ -193,9 +204,9 @@ def _gtkspell_lines(lang):
 
 def find_dictionary(enchant, code, languages):
     """The tag of the enchant dictionary to use for a Virtaal language
-        code, or None if there's none. Tries the tags of lookup_codes()
-        (en: en_US then en, #4675; zh_HK: zh_HK then zh_TW), then any of
-        the code's regions in languages (enchant.list_languages())."""
+    code, or None if there's none. Tries the tags of lookup_codes()
+    (en: en_US then en, #4675; zh_HK: zh_HK then zh_TW), then any of
+    the code's regions in languages (enchant.list_languages())."""
     from virtaal.support.dictionary_source import lookup_codes
 
     for candidate in lookup_codes(code):
@@ -210,9 +221,9 @@ def find_dictionary(enchant, code, languages):
 
 def prime_spelling_check(code):
     """Give translate-toolkit's spelling check the dictionary Virtaal
-        uses for code. On its own it asks enchant for the bare code and
-        logs a traceback when no dictionary has exactly that name, as
-        for the source language en with only en_US installed (#4680)."""
+    uses for code. On its own it asks enchant for the bare code and
+    logs a traceback when no dictionary has exactly that name, as
+    for the source language en with only en_US installed (#4680)."""
     enchant = import_enchant()
     if enchant is None or not code:
         return
@@ -237,14 +248,15 @@ def prime_spelling_check(code):
 
 def self_check(lang):
     """Report which enchant library and providers this build uses, the
-        words GtkSpell marks in lang's sample text, and any native
-        library loaded from outside the bundle - for packaging smoke
-        tests (virtaal --run-module virtaal.support.enchant_compat LANG
-        [OUTPUT])."""
+    words GtkSpell marks in lang's sample text, and any native
+    library loaded from outside the bundle - for packaging smoke
+    tests (virtaal --run-module virtaal.support.enchant_compat LANG
+    [OUTPUT])."""
     enchant = import_enchant()
     if enchant is None:
         return 'enchant: none\n'
     from enchant import _enchant
+
     lines = [
         'enchant: %s' % _enchant.enchant_lib_path,
         'providers: %s' % ' '.join(sorted(p.name for p in enchant.Broker().describe())),

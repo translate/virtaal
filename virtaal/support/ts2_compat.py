@@ -69,7 +69,8 @@ def _set_target(self, target):
     else:
         strings = [target]
     if not any(_has_variants(form) for form in forms) or (
-            not self.hasplural() and len(strings) > 1):
+        not self.hasplural() and len(strings) > 1
+    ):
         _target.fset(self, target)
         return
     self._rich_target = None
@@ -80,9 +81,9 @@ def _set_target(self, target):
         return
     for form, string in zip(forms, strings):
         _set_text(self, form, string)
-    for string in strings[len(forms):]:
+    for string in strings[len(forms) :]:
         safely_set_text(etree.SubElement(node, self.namespaced('numerusform')), string or '')
-    for form in forms[len(strings):]:
+    for form in forms[len(strings) :]:
         node.remove(form)
 
 

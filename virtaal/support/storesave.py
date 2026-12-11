@@ -40,8 +40,9 @@ def save_store(store, filename):
             raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), filename)
         info = os.stat(target)
 
-    if info is not None and (not stat.S_ISREG(info.st_mode) or info.st_nlink > 1
-                             or _owned_by_someone_else(info)):
+    if info is not None and (
+        not stat.S_ISREG(info.st_mode) or info.st_nlink > 1 or _owned_by_someone_else(info)
+    ):
         _write_in_place(target, _serialize(store))
     else:
         _replace(store, target, info)
@@ -104,6 +105,7 @@ def _replace(store, target, info):
             pass
         except OSError:
             import logging
+
             logging.warning("Couldn't remove %r", tmp.name)
 
 

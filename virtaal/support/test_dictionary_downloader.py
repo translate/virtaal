@@ -21,12 +21,14 @@ from virtaal.common.test_utils import fail_binary_writes
 from virtaal.support.dictionary_downloader import DictionaryDownloader
 from virtaal.support.test_dictionary_source import AR_XCU, CA_XCU, DE_XCU, SR_XCU
 
-TREE_RESULT = json.dumps({
-    'tree': [
-        {'path': 'de/dictionaries.xcu'},
-        {'path': 'ar/dictionaries.xcu'},
-    ],
-}).encode('utf-8')
+TREE_RESULT = json.dumps(
+    {
+        'tree': [
+            {'path': 'de/dictionaries.xcu'},
+            {'path': 'ar/dictionaries.xcu'},
+        ],
+    }
+).encode('utf-8')
 
 
 class _FakeClient:
@@ -43,15 +45,22 @@ class _FakeClient:
 def test_full_chain_writes_both_files(tmp_path):
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader('de_DE', on_done=lambda success: done.append(success),
-                                       client=client, target_dir=str(tmp_path))
+    downloader = DictionaryDownloader(
+        'de_DE',
+        on_done=lambda success: done.append(success),
+        client=client,
+        target_dir=str(tmp_path),
+    )
 
     downloader.start()
     assert client.last_url().endswith('/git/trees/master?recursive=1')
 
     _, tree_cb, _ = client.calls[-1]
     tree_cb(None, TREE_RESULT)
-    assert client.last_url() == 'https://raw.githubusercontent.com/LibreOffice/dictionaries/master/de/dictionaries.xcu'
+    assert (
+        client.last_url()
+        == 'https://raw.githubusercontent.com/LibreOffice/dictionaries/master/de/dictionaries.xcu'
+    )
 
     _, xcu_cb, _ = client.calls[-1]
     xcu_cb(None, DE_XCU)
@@ -72,8 +81,12 @@ def test_full_chain_writes_both_files(tmp_path):
 def test_xcu_error_tries_the_next_folder(tmp_path):
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader('ar_EG', on_done=lambda success: done.append(success),
-                                       client=client, target_dir=str(tmp_path))
+    downloader = DictionaryDownloader(
+        'ar_EG',
+        on_done=lambda success: done.append(success),
+        client=client,
+        target_dir=str(tmp_path),
+    )
 
     downloader.start()
     _, tree_cb, _ = client.calls[-1]
@@ -92,8 +105,12 @@ def test_xcu_error_tries_the_next_folder(tmp_path):
 def test_no_matching_locale_gives_up(tmp_path):
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader('xx_YY', on_done=lambda success: done.append(success),
-                                       client=client, target_dir=str(tmp_path))
+    downloader = DictionaryDownloader(
+        'xx_YY',
+        on_done=lambda success: done.append(success),
+        client=client,
+        target_dir=str(tmp_path),
+    )
 
     downloader.start()
     _, tree_cb, _ = client.calls[-1]
@@ -113,7 +130,12 @@ def test_a_script_variant_finds_its_default_regions_dictionary(tmp_path):
 
     downloader.start()
     _, tree_cb, _ = client.calls[-1]
-    tree_cb(None, json.dumps({'tree': [{'path': 'de/dictionaries.xcu'}, {'path': 'sr/dictionaries.xcu'}]}).encode())
+    tree_cb(
+        None,
+        json.dumps(
+            {'tree': [{'path': 'de/dictionaries.xcu'}, {'path': 'sr/dictionaries.xcu'}]}
+        ).encode(),
+    )
     assert client.last_url().endswith('/sr/dictionaries.xcu')
     _, xcu_cb, _ = client.calls[-1]
     xcu_cb(None, SR_XCU)
@@ -124,8 +146,12 @@ def test_a_script_variant_finds_its_default_regions_dictionary(tmp_path):
 def test_file_error_cleans_up_and_gives_up(tmp_path):
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader('de_DE', on_done=lambda success: done.append(success),
-                                       client=client, target_dir=str(tmp_path))
+    downloader = DictionaryDownloader(
+        'de_DE',
+        on_done=lambda success: done.append(success),
+        client=client,
+        target_dir=str(tmp_path),
+    )
 
     downloader.start()
     _, tree_cb, _ = client.calls[-1]
@@ -147,8 +173,12 @@ def test_file_error_cleans_up_and_gives_up(tmp_path):
 def test_bad_tree_response_gives_up(tmp_path):
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader('de_DE', on_done=lambda success: done.append(success),
-                                       client=client, target_dir=str(tmp_path))
+    downloader = DictionaryDownloader(
+        'de_DE',
+        on_done=lambda success: done.append(success),
+        client=client,
+        target_dir=str(tmp_path),
+    )
 
     downloader.start()
     _, tree_cb, _ = client.calls[-1]
@@ -157,12 +187,17 @@ def test_bad_tree_response_gives_up(tmp_path):
     assert done == [False]
 
 
-@pytest.mark.parametrize('result', [b'[]', b'"tree"', b'{"tree": null}', b'{"tree": ["de"]}'],
-                         ids=['list', 'string', 'null-tree', 'entry-not-object'])
+@pytest.mark.parametrize(
+    'result',
+    [b'[]', b'"tree"', b'{"tree": null}', b'{"tree": ["de"]}'],
+    ids=['list', 'string', 'null-tree', 'entry-not-object'],
+)
 def test_tree_reply_of_another_shape_gives_up(tmp_path, result):
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader('de_DE', on_done=done.append, client=client, target_dir=str(tmp_path))
+    downloader = DictionaryDownloader(
+        'de_DE', on_done=done.append, client=client, target_dir=str(tmp_path)
+    )
 
     downloader.start()
     client.calls[-1][1](None, result)
@@ -174,7 +209,7 @@ def test_tree_reply_of_another_shape_gives_up(tmp_path, result):
 # aren't the UTF-8 the file declares (#4872).
 BAD_XCU = [
     b'<html><head><title>Sign in</title></head><body><p>Log in<br></body></html>',
-    DE_XCU[:len(DE_XCU) // 2],
+    DE_XCU[: len(DE_XCU) // 2],
     b'',
     DE_XCU.replace(b'de_DE_frami', b'de_DE_fr\xe4mi'),
 ]
@@ -184,7 +219,9 @@ BAD_XCU = [
 def test_unreadable_xcu_tries_the_next_folder(tmp_path, result):
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader('de_DE', on_done=done.append, client=client, target_dir=str(tmp_path))
+    downloader = DictionaryDownloader(
+        'de_DE', on_done=done.append, client=client, target_dir=str(tmp_path)
+    )
 
     downloader.start()
     client.calls[-1][1](None, TREE_RESULT)
@@ -199,16 +236,22 @@ def test_unreadable_xcu_tries_the_next_folder(tmp_path, result):
 def test_unreadable_last_xcu_gives_up_and_a_retry_still_works(tmp_path, result):
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader('de_DE', on_done=done.append, client=client, target_dir=str(tmp_path))
+    downloader = DictionaryDownloader(
+        'de_DE', on_done=done.append, client=client, target_dir=str(tmp_path)
+    )
 
     downloader.start()
-    client.calls[-1][1](None, json.dumps({'tree': [{'path': 'de/dictionaries.xcu'}]}).encode('utf-8'))
+    client.calls[-1][1](
+        None, json.dumps({'tree': [{'path': 'de/dictionaries.xcu'}]}).encode('utf-8')
+    )
     client.calls[-1][1](None, result)
 
     assert done == [False]
     assert list(tmp_path.iterdir()) == []
 
-    retry = DictionaryDownloader('de_DE', on_done=done.append, client=client, target_dir=str(tmp_path))
+    retry = DictionaryDownloader(
+        'de_DE', on_done=done.append, client=client, target_dir=str(tmp_path)
+    )
     retry.start()
     for reply in (TREE_RESULT, DE_XCU, b'aff content', b'dic content'):
         client.calls[-1][1](None, reply)
@@ -220,8 +263,12 @@ def test_unreadable_last_xcu_gives_up_and_a_retry_still_works(tmp_path, result):
 def test_tree_request_error_gives_up(tmp_path):
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader('de_DE', on_done=lambda success: done.append(success),
-                                       client=client, target_dir=str(tmp_path))
+    downloader = DictionaryDownloader(
+        'de_DE',
+        on_done=lambda success: done.append(success),
+        client=client,
+        target_dir=str(tmp_path),
+    )
 
     downloader.start()
     _, _tree_cb, tree_err = client.calls[-1]
@@ -247,8 +294,9 @@ def test_bare_language_matches_a_regional_only_dictionary(tmp_path):
     # "ca"'s own dictionary never lists bare "ca", only ca_ES/ca_AD/...
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader('ca', on_done=lambda success: done.append(success),
-                                       client=client, target_dir=str(tmp_path))
+    downloader = DictionaryDownloader(
+        'ca', on_done=lambda success: done.append(success), client=client, target_dir=str(tmp_path)
+    )
 
     downloader.start()
     _, tree_cb, _ = client.calls[-1]
@@ -264,13 +312,17 @@ def test_write_failure_cleans_up_and_gives_up_instead_of_crashing(tmp_path, monk
     # exact behaviour depends on whichever build got bundled (a
     # missing symbol was observed live on one packaged build).
     import virtaal.support.dictionary_downloader as dictionary_downloader
+
     def raises():
         raise AttributeError('symbol not found')
+
     monkeypatch.setattr(dictionary_downloader, 'dictionary_write_dir', raises)
 
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader('de_DE', on_done=lambda success: done.append(success), client=client)
+    downloader = DictionaryDownloader(
+        'de_DE', on_done=lambda success: done.append(success), client=client
+    )
 
     downloader.start()
     _, tree_cb, _ = client.calls[-1]
@@ -287,8 +339,12 @@ def test_write_failure_cleans_up_and_gives_up_instead_of_crashing(tmp_path, monk
 def test_start_with_known_files_skips_discovery(tmp_path):
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader('de_DE', on_done=lambda success: done.append(success),
-                                       client=client, target_dir=str(tmp_path))
+    downloader = DictionaryDownloader(
+        'de_DE',
+        on_done=lambda success: done.append(success),
+        client=client,
+        target_dir=str(tmp_path),
+    )
 
     downloader.start_with_known_files('de', ['de_DE_frami.aff', 'de_DE_frami.dic'])
     assert client.last_url().endswith('de/de_DE_frami.aff')
@@ -305,6 +361,7 @@ def test_start_with_known_files_skips_discovery(tmp_path):
 
 def test_default_target_dir_is_dictionary_write_dir(monkeypatch):
     import virtaal.support.dictionary_downloader as dictionary_downloader
+
     monkeypatch.setattr(dictionary_downloader, 'dictionary_write_dir', lambda: '/fake/dir')
     client = _FakeClient()
     downloader = DictionaryDownloader('de_DE', client=client)
@@ -316,8 +373,9 @@ def test_default_target_dir_is_dictionary_write_dir(monkeypatch):
     _, aff_cb, _ = client.calls[-1]
 
     written = []
-    monkeypatch.setattr(dictionary_downloader, 'write_file_atomically',
-                        lambda path, data: written.append(path))
+    monkeypatch.setattr(
+        dictionary_downloader, 'write_file_atomically', lambda path, data: written.append(path)
+    )
     monkeypatch.setattr('os.makedirs', lambda *a, **k: None)
     aff_cb(None, b'aff content')
 
@@ -329,8 +387,12 @@ def test_a_404_tries_the_dictionaries_subfolder(tmp_path):
     # while the manifest lists only the file name (#4656).
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader('ca_ES', on_done=lambda success: done.append(success),
-                                       client=client, target_dir=str(tmp_path))
+    downloader = DictionaryDownloader(
+        'ca_ES',
+        on_done=lambda success: done.append(success),
+        client=client,
+        target_dir=str(tmp_path),
+    )
 
     downloader.start_with_known_files('ca', ['ca.aff', 'ca.dic'])
     assert client.last_url().endswith('/ca/ca.aff')
@@ -354,8 +416,12 @@ def test_a_404_tries_the_dictionaries_subfolder(tmp_path):
 def test_a_404_in_both_places_gives_up(tmp_path):
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader('ca_ES', on_done=lambda success: done.append(success),
-                                       client=client, target_dir=str(tmp_path))
+    downloader = DictionaryDownloader(
+        'ca_ES',
+        on_done=lambda success: done.append(success),
+        client=client,
+        target_dir=str(tmp_path),
+    )
 
     downloader.start_with_known_files('ca', ['ca.aff'])
     client.calls[-1][2](None, 404)
@@ -365,17 +431,26 @@ def test_a_404_in_both_places_gives_up(tmp_path):
     assert len(client.calls) == 2
 
 
-@pytest.mark.parametrize('locale, files, saved', [
-    ('af_NA', ['af_ZA.aff', 'af_ZA.dic'], ['af_NA.aff', 'af_NA.dic']),
-    ('fa_IR', ['fa-IR.aff', 'fa-IR.dic'], ['fa_IR.aff', 'fa_IR.dic']),
-    ('ca@valencia', ['ca-valencia.aff', 'ca-valencia.dic'], ['ca_VALENCIA.aff', 'ca_VALENCIA.dic']),
-])
+@pytest.mark.parametrize(
+    'locale, files, saved',
+    [
+        ('af_NA', ['af_ZA.aff', 'af_ZA.dic'], ['af_NA.aff', 'af_NA.dic']),
+        ('fa_IR', ['fa-IR.aff', 'fa-IR.dic'], ['fa_IR.aff', 'fa_IR.dic']),
+        (
+            'ca@valencia',
+            ['ca-valencia.aff', 'ca-valencia.dic'],
+            ['ca_VALENCIA.aff', 'ca_VALENCIA.dic'],
+        ),
+    ],
+)
 def test_saves_the_dictionary_under_the_locales_tag(tmp_path, locale, files, saved):
     # LibreOffice names files for another locale or with "-"/"@", which
     # enchant never finds for this locale (#4665).
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader(locale, on_done=done.append, client=client, target_dir=str(tmp_path))
+    downloader = DictionaryDownloader(
+        locale, on_done=done.append, client=client, target_dir=str(tmp_path)
+    )
 
     downloader.start_with_known_files('folder', files)
     for content in (b'aff content', b'dic content'):
@@ -388,8 +463,9 @@ def test_saves_the_dictionary_under_the_locales_tag(tmp_path, locale, files, sav
 def test_disk_full_on_the_second_file_leaves_no_files(tmp_path, monkeypatch):
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader('de_DE', on_done=done.append,
-                                       client=client, target_dir=str(tmp_path))
+    downloader = DictionaryDownloader(
+        'de_DE', on_done=done.append, client=client, target_dir=str(tmp_path)
+    )
 
     downloader.start_with_known_files('de', ['de_DE_frami.aff', 'de_DE_frami.dic'])
     _, aff_cb, _ = client.calls[-1]
@@ -405,8 +481,9 @@ def test_disk_full_on_the_second_file_leaves_no_files(tmp_path, monkeypatch):
 def test_file_error_after_a_written_file_vanished_still_gives_up(tmp_path):
     client = _FakeClient()
     done = []
-    downloader = DictionaryDownloader('de_DE', on_done=done.append,
-                                       client=client, target_dir=str(tmp_path))
+    downloader = DictionaryDownloader(
+        'de_DE', on_done=done.append, client=client, target_dir=str(tmp_path)
+    )
 
     downloader.start_with_known_files('de', ['de_DE_frami.aff', 'de_DE_frami.dic'])
     _, aff_cb, _ = client.calls[-1]
@@ -428,8 +505,9 @@ def test_file_error_removes_what_a_symlinked_file_pointed_to(tmp_path):
     target.mkdir()
     (elsewhere / 'de_DE.aff').write_bytes(b'old aff')
     (target / 'de_DE.aff').symlink_to(elsewhere / 'de_DE.aff')
-    downloader = DictionaryDownloader('de_DE', on_done=done.append,
-                                       client=client, target_dir=str(target))
+    downloader = DictionaryDownloader(
+        'de_DE', on_done=done.append, client=client, target_dir=str(target)
+    )
 
     downloader.start_with_known_files('de', ['de_DE_frami.aff', 'de_DE_frami.dic'])
     _, aff_cb, _ = client.calls[-1]

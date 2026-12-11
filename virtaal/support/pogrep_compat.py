@@ -44,7 +44,7 @@ class _Match:
 
 class _FoundSpans:
     """Stands in for the compiled expression in find_matches(), with
-        the matches a child process found."""
+    the matches a child process found."""
 
     def __init__(self, spans):
         self.spans = spans
@@ -103,7 +103,7 @@ class GrepFilter(_UpstreamGrepFilter):
             # Upstream raises ValueError here; stop at the limit instead,
             # keeping the matches found so far (#4395).
             if self.max_matches and len(matches) >= self.max_matches:
-                del matches[self.max_matches:]
+                del matches[self.max_matches :]
                 break
 
         return matches, indexes

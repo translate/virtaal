@@ -20,6 +20,7 @@ from virtaal.common.platform import platform
 def _resolve_startup_path(startupfile):
     if startupfile.startswith('file://'):
         from virtaal.common.utils import path_from_file_uri
+
         return path_from_file_uri(startupfile)
     return startupfile
 
@@ -57,6 +58,7 @@ class Virtaal:
 
     def __init__(self, startupfile):
         from virtaal.support.crash_dialog import install as install_crash_dialog
+
         install_crash_dialog()
 
         # PyGObject-wrapped GTK widgets routinely end up in Python
@@ -74,11 +76,13 @@ class Virtaal:
         # CPython's refcounting for the deterministic case and simply
         # never run the cyclic collector for the rest.
         import gc
+
         gc.disable()
 
         # Before the window exists, so the desktop matches it to the entry.
         if platform.is_appimage:
             from virtaal.support import appimage
+
             appimage.integrate()
 
         # We try to get the welcomescreen loaded as early as possible
@@ -93,6 +97,7 @@ class Virtaal:
         self.main_controller = main_controller
         self._install_signal_handlers()
         import os
+
         self._arm_startup_exit(os.environ.get('VIRTAAL_STARTUP_EXIT', ''))
 
         # WelcomeScreenController is always constructed (its 'store-closed'
@@ -106,6 +111,7 @@ class Virtaal:
             # runs regardless, since it does controller construction
             # later deferred code depends on either way.
             import os
+
             startupfile = _resolve_startup_path(startupfile)
             if os.path.exists(startupfile):
                 main_controller.view.show_loading_notice(startupfile)
@@ -113,7 +119,6 @@ class Virtaal:
         else:
             wc.activate()
             self.defer(self._open_with_welcome)
-
 
     def _arm_startup_exit(self, stage):
         """For timing startup (docs/testing.rst): VIRTAAL_STARTUP_EXIT=shown
@@ -145,12 +150,14 @@ class Virtaal:
                 window.disconnect(handler[0])
                 GLib.idle_add(quit_now, priority=GLib.PRIORITY_HIGH)
                 return False
+
             handler.append(window.connect('draw', on_draw))
         elif stage == 'idle':
             # Below the jobs' own PRIORITY_LOW, so whatever they queued
             # with idle_add runs first.
             self.defer.on_drained = lambda: GLib.idle_add(
-                quit_now, priority=GLib.PRIORITY_LOW + 100)
+                quit_now, priority=GLib.PRIORITY_LOW + 100
+            )
         else:
             logging.warning('Unknown VIRTAAL_STARTUP_EXIT value %r', stage)
 
@@ -165,6 +172,7 @@ class Virtaal:
         if platform.is_windows:
             return
         import signal
+
         def handle_signal(signum):
             main_controller = self.main_controller
             store_controller = main_controller.store_controller
@@ -174,6 +182,7 @@ class Virtaal:
                 return GLib.SOURCE_CONTINUE
             main_controller.quit(force=True)
             return GLib.SOURCE_REMOVE
+
         signals = [signal.SIGTERM, signal.SIGINT]
         # Closing the terminal; but not when started with nohup.
         if signal.getsignal(signal.SIGHUP) != signal.SIG_IGN:
@@ -204,15 +213,18 @@ class Virtaal:
         if opened:
             # Plugins load next, and process the open file.
             import os
+
             main_controller.view.show_progress(_("Loading '%s'…") % os.path.basename(startupfile))
         else:
             main_controller.welcomescreen_controller.activate()
             main_controller.view.show_startup_open_failure_notice(
-                startupfile, main_controller.last_open_error)
+                startupfile, main_controller.last_open_error
+            )
             # Otherwise it just sits there as a stale reminder about a
             # file the user has since moved past.
             main_controller.store_controller.connect(
-                'store-loaded', lambda *a: main_controller.view.hide_startup_open_failure_notice())
+                'store-loaded', lambda *a: main_controller.view.hide_startup_open_failure_notice()
+            )
         self.defer(self._load_extras)
 
     def _open_with_welcome(self):
@@ -224,18 +236,22 @@ class Virtaal:
 
         def unit_controller():
             from virtaal.controllers.unitcontroller import UnitController
+
             UnitController(main_controller.store_controller)
 
         def mode_controller():
             from virtaal.controllers.modecontroller import ModeController
+
             ModeController(main_controller)
 
         def language_controller():
             from virtaal.controllers.langcontroller import LanguageController
+
             LanguageController(main_controller)
 
         def placeables_controller():
             from virtaal.controllers.placeablescontroller import PlaceablesController
+
             PlaceablesController(main_controller)
 
         defer(unit_controller)
@@ -288,7 +304,6 @@ class Virtaal:
 
         ignored = pan_app.settings.general.get('ignored_update_version', '')
         UpdateChecker(ver, self.main_controller.view.show_update_notice, ignored).check()
-
 
     # METHODS #
     def run(self):

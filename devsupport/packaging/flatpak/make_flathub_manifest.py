@@ -24,7 +24,10 @@ EXTRA_FILES = ('virtaal-python-deps.yaml', 'intltool-perl5.26-regex-fixes.patch'
 URL = 'https://github.com/translate/virtaal.git'
 # Virtaal's own source: this checkout, with whatever follows its path
 # (comments, a skip list) up to the end of the file.
-LOCAL_SOURCE = re.compile(r'^    sources:\n      - type: dir\n        path: \.\./\.\./\.\.\n(?:        .*\n|\s*\n)*\Z', re.M)
+LOCAL_SOURCE = re.compile(
+    r'^    sources:\n      - type: dir\n        path: \.\./\.\./\.\.\n(?:        .*\n|\s*\n)*\Z',
+    re.M,
+)
 # Virtaal's install command with the comments above it; the commit file
 # goes in just before them.
 PIP_INSTALL = re.compile(r'^(?:      #.*\n)*      - pip3 install ', re.M)
@@ -47,9 +50,11 @@ def flathub_manifest(text, commit, tag=None):
         raise ValueError("the manifest's pip3 install command wasn't found")
     # The About dialog's commit (#4991): a git source has no .git to read it from.
     return PIP_INSTALL.sub(
-        lambda match: '      - echo \'commit = "%s"\' > virtaal/_build_info.py\n%s' % (
-            commit, match.group(0)),
-        text)
+        lambda match: (
+            '      - echo \'commit = "%s"\' > virtaal/_build_info.py\n%s' % (commit, match.group(0))
+        ),
+        text,
+    )
 
 
 def main(argv=None):
@@ -61,7 +66,9 @@ def main(argv=None):
 
     args.outdir.mkdir(parents=True, exist_ok=True)
     text = (HERE / MANIFEST).read_text(encoding='utf-8')
-    (args.outdir / MANIFEST).write_text(flathub_manifest(text, args.commit, args.tag), encoding='utf-8')
+    (args.outdir / MANIFEST).write_text(
+        flathub_manifest(text, args.commit, args.tag), encoding='utf-8'
+    )
     for name in EXTRA_FILES:
         shutil.copyfile(HERE / name, args.outdir / name)
 

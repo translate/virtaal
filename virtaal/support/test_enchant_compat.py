@@ -36,6 +36,7 @@ needs_enchant = pytest.mark.skipif(import_enchant() is None, reason="pyenchant i
 def _gtkspell_available():
     try:
         import gi
+
         gi.require_version('GtkSpell', '3.0')
         from gi.repository import GtkSpell  # noqa: F401
     except (ImportError, ValueError):
@@ -77,6 +78,7 @@ def test_self_check_without_enchant(monkeypatch):
 
 # What the packaged builds' smoke tests run, here against the real libraries.
 
+
 @needs_enchant
 def test_self_check_reports_the_enchant_library_and_providers():
     import enchant
@@ -92,6 +94,7 @@ def test_self_check_reports_the_enchant_library_and_providers():
 @needs_enchant
 def test_self_check_spell_checks_with_an_installed_dictionary():
     import enchant
+
     if not (enchant.dict_exists('en_US') and _gtkspell_available()):
         pytest.skip("needs GtkSpell and an en_US dictionary")
 
@@ -119,16 +122,19 @@ def test_run_module_prints_the_report(monkeypatch, capsys):
     assert capsys.readouterr().out == 'enchant: none\n'
 
 
-@pytest.mark.parametrize('code, tag', [
-    ('af', 'af'),
-    ('nl_BE', 'nl_BE'),
-    ('en-GB', 'en_GB'),
-    ('ca@valencia', 'ca_VALENCIA'),
-    ('sr@latin', 'sr_LATIN'),
-    ('sr_Latn', 'sr_LATN'),
-    ('sr_Latn_RS', 'sr_LATNRS'),
-    ('ca_ES_valencia', 'ca_ESVALENCIA'),
-])
+@pytest.mark.parametrize(
+    'code, tag',
+    [
+        ('af', 'af'),
+        ('nl_BE', 'nl_BE'),
+        ('en-GB', 'en_GB'),
+        ('ca@valencia', 'ca_VALENCIA'),
+        ('sr@latin', 'sr_LATIN'),
+        ('sr_Latn', 'sr_LATN'),
+        ('sr_Latn_RS', 'sr_LATNRS'),
+        ('ca_ES_valencia', 'ca_ESVALENCIA'),
+    ],
+)
 def test_enchant_tag(code, tag):
     # Enchant finds only "language_PART" names (#4665).
     assert enchant_tag(code) == tag
@@ -137,6 +143,7 @@ def test_enchant_tag(code, tag):
 @needs_enchant
 def test_self_check_marks_the_misspelt_word():
     import enchant
+
     if not (enchant.dict_exists('en_US') and _gtkspell_available()):
         pytest.skip("needs GtkSpell and an en_US dictionary")
 
@@ -160,6 +167,7 @@ def test_run_module_writes_the_report_to_a_file(monkeypatch, tmp_path, capsys):
 
 def test_marked_words():
     import gi
+
     gi.require_version('Gtk', '3.0')
     from gi.repository import Gtk
 
@@ -179,22 +187,49 @@ def test_sample_text_by_language():
     assert sample_text('xx') == SAMPLES['en']
 
 
-@pytest.mark.parametrize('platform, roots, system, paths, foreign', [
-    # A build machine's Homebrew copy, next to the bundle's and the OS's.
-    ('darwin', ['/A/Virtaal.app/Contents'], ['/usr/lib', '/System'],
-     ['/A/Virtaal.app/Contents/Frameworks/libenchant-2.2.dylib', '/usr/lib/libSystem.B.dylib',
-      '/System/Library/Frameworks/AppKit.framework/AppKit', '/opt/homebrew/lib/libgtkspell3-3.0.dylib',
-      '/A/Virtaal.app/Contentsx/libfoo.dylib'],
-     ['/opt/homebrew/lib/libgtkspell3-3.0.dylib', '/A/Virtaal.app/Contentsx/libfoo.dylib']),
-    ('win32', [r'C:\Program Files\Virtaal'], [r'C:\Windows'],
-     [r'C:\Program Files\Virtaal\libgtkspell3-3-0.dll', r'c:\windows\System32\KERNEL32.DLL', r'C:\gtk\bin\gtk-3-vs17.dll'],
-     [r'C:\gtk\bin\gtk-3-vs17.dll']),
-    # The AppImage uses the host's libc, but never the host's enchant.
-    ('linux', ['/tmp/.mount_x'], ['/lib', '/usr/lib'],
-     ['/tmp/.mount_x/libenchant-2.so.2', '/usr/lib/x86_64-linux-gnu/libc.so.6',
-      '/usr/lib/x86_64-linux-gnu/libenchant-2.so.2', '/opt/other/libfoo.so'],
-     ['/usr/lib/x86_64-linux-gnu/libenchant-2.so.2', '/opt/other/libfoo.so']),
-])
+@pytest.mark.parametrize(
+    'platform, roots, system, paths, foreign',
+    [
+        # A build machine's Homebrew copy, next to the bundle's and the OS's.
+        (
+            'darwin',
+            ['/A/Virtaal.app/Contents'],
+            ['/usr/lib', '/System'],
+            [
+                '/A/Virtaal.app/Contents/Frameworks/libenchant-2.2.dylib',
+                '/usr/lib/libSystem.B.dylib',
+                '/System/Library/Frameworks/AppKit.framework/AppKit',
+                '/opt/homebrew/lib/libgtkspell3-3.0.dylib',
+                '/A/Virtaal.app/Contentsx/libfoo.dylib',
+            ],
+            ['/opt/homebrew/lib/libgtkspell3-3.0.dylib', '/A/Virtaal.app/Contentsx/libfoo.dylib'],
+        ),
+        (
+            'win32',
+            [r'C:\Program Files\Virtaal'],
+            [r'C:\Windows'],
+            [
+                r'C:\Program Files\Virtaal\libgtkspell3-3-0.dll',
+                r'c:\windows\System32\KERNEL32.DLL',
+                r'C:\gtk\bin\gtk-3-vs17.dll',
+            ],
+            [r'C:\gtk\bin\gtk-3-vs17.dll'],
+        ),
+        # The AppImage uses the host's libc, but never the host's enchant.
+        (
+            'linux',
+            ['/tmp/.mount_x'],
+            ['/lib', '/usr/lib'],
+            [
+                '/tmp/.mount_x/libenchant-2.so.2',
+                '/usr/lib/x86_64-linux-gnu/libc.so.6',
+                '/usr/lib/x86_64-linux-gnu/libenchant-2.so.2',
+                '/opt/other/libfoo.so',
+            ],
+            ['/usr/lib/x86_64-linux-gnu/libenchant-2.so.2', '/opt/other/libfoo.so'],
+        ),
+    ],
+)
 def test_foreign_libraries(platform, roots, system, paths, foreign):
     assert foreign_libraries(paths, roots, system, platform) == foreign
 
@@ -216,7 +251,12 @@ def test_windows_defenders_scanner_is_not_foreign():
 
 
 def test_spelling_libraries():
-    paths = ['/b/libenchant-2.so.2', '/b/enchant_hunspell.so', '/b/libgtkspell3-3.so.0', '/b/libgtk-3.so.0']
+    paths = [
+        '/b/libenchant-2.so.2',
+        '/b/enchant_hunspell.so',
+        '/b/libgtkspell3-3.so.0',
+        '/b/libgtk-3.so.0',
+    ]
     assert spelling_libraries(paths) == paths[:3]
 
 
@@ -235,8 +275,13 @@ def test_bundle_roots_from_source(monkeypatch):
 
 
 def test_duplicate_libraries():
-    paths = ['/a/libglib-2.0.0.dylib', '/b/libgtk-3.0.dylib', '/c/libglib-2.0.0.dylib',
-             '/usr/lib/liblzma.5.dylib', '/a/liblzma.5.dylib']
+    paths = [
+        '/a/libglib-2.0.0.dylib',
+        '/b/libgtk-3.0.dylib',
+        '/c/libglib-2.0.0.dylib',
+        '/usr/lib/liblzma.5.dylib',
+        '/a/liblzma.5.dylib',
+    ]
     assert duplicate_libraries(paths, ['/usr/lib'], 'darwin') == [paths[0], paths[2]]
     assert duplicate_libraries(paths[:2], ['/usr/lib'], 'darwin') == []
     windows = [r'C:\x\FOO.dll', r'C:\y\foo.dll', r'C:\Windows\foo.dll']
@@ -253,9 +298,11 @@ def test_mapped_libraries():
         '7f50-7f60 r--p 00000000 08:01 5 /usr/share/locale/de/LC_MESSAGES/gtk30.mo\n',
     ]
     assert mapped_libraries(maps) == [
-        '/app/lib/libgtkspell3-3.so.0.2.0', '/usr/lib/enchant-2/enchant_hunspell.so',
+        '/app/lib/libgtkspell3-3.so.0.2.0',
+        '/usr/lib/enchant-2/enchant_hunspell.so',
         '/usr/lib/x86_64-linux-gnu/libc.so.6',
     ]
+
 
 class _Enchant:
     def __init__(self, tags):
@@ -265,19 +312,22 @@ class _Enchant:
         return tag in self.tags
 
 
-@pytest.mark.parametrize('code, tags, languages, found', [
-    # A bare code tries its default region first (#4675)
-    ('en', {'en', 'en_US'}, [], 'en_US'),
-    ('en', {'en'}, [], 'en'),
-    # then any region enchant lists
-    ('es', set(), ['es_MX'], 'es_MX'),
-    ('ca@valencia', {'ca_VALENCIA'}, [], 'ca_VALENCIA'),
-    # A code with a region or variant tries its own tag, then DEFAULT_REGIONS
-    ('zh_HK', {'zh_HK', 'zh_TW'}, [], 'zh_HK'),
-    ('zh_HK', {'zh_TW'}, [], 'zh_TW'),
-    ('ca@valencia', {'ca_ES'}, [], 'ca_ES'),
-    ('sr@latin', {'sr_LATNRS'}, [], 'sr_LATNRS'),
-    ('zz', set(), ['zza'], None),
-])
+@pytest.mark.parametrize(
+    'code, tags, languages, found',
+    [
+        # A bare code tries its default region first (#4675)
+        ('en', {'en', 'en_US'}, [], 'en_US'),
+        ('en', {'en'}, [], 'en'),
+        # then any region enchant lists
+        ('es', set(), ['es_MX'], 'es_MX'),
+        ('ca@valencia', {'ca_VALENCIA'}, [], 'ca_VALENCIA'),
+        # A code with a region or variant tries its own tag, then DEFAULT_REGIONS
+        ('zh_HK', {'zh_HK', 'zh_TW'}, [], 'zh_HK'),
+        ('zh_HK', {'zh_TW'}, [], 'zh_TW'),
+        ('ca@valencia', {'ca_ES'}, [], 'ca_ES'),
+        ('sr@latin', {'sr_LATNRS'}, [], 'sr_LATNRS'),
+        ('zz', set(), ['zza'], None),
+    ],
+)
 def test_find_dictionary(code, tags, languages, found):
     assert find_dictionary(_Enchant(tags), code, languages) == found

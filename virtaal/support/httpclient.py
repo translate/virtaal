@@ -22,7 +22,7 @@ _SECRET_PARAMS = {'key', 'api_key', 'apikey', 'auth_key', 'token', 'access_token
 
 def loggable_url(url):
     """url with its user:password@ and the values of secret query
-        parameters (API keys) masked, or only *** if it can't be parsed."""
+    parameters (API keys) masked, or only *** if it can't be parsed."""
     try:
         parts = parse.urlsplit(url)
     except ValueError:
@@ -33,7 +33,9 @@ def loggable_url(url):
         changed = True
     pairs = parse.parse_qsl(parts.query, keep_blank_values=True)
     if any(name.lower() in _SECRET_PARAMS for name, _value in pairs):
-        masked = [(name, '***' if name.lower() in _SECRET_PARAMS else value) for name, value in pairs]
+        masked = [
+            (name, '***' if name.lower() in _SECRET_PARAMS else value) for name, value in pairs
+        ]
         parts = parts._replace(query=parse.urlencode(masked, safe='*'))
         changed = True
     return parse.urlunsplit(parts) if changed else url
@@ -53,9 +55,17 @@ class HTTPRequest(GObjectWrapper):
         "http-server-error": (GObject.SignalFlags.RUN_LAST, None, (object,)),
     }
 
-    def __init__(self, url, method='GET', data=None, headers=None,
-            user_agent=None, follow_location=False,
-            force_quiet=True, download=False):
+    def __init__(
+        self,
+        url,
+        method='GET',
+        data=None,
+        headers=None,
+        user_agent=None,
+        follow_location=False,
+        force_quiet=True,
+        download=False,
+    ):
         GObjectWrapper.__init__(self)
         self.result = BytesIO()
         self.result_headers = BytesIO()
@@ -68,13 +78,13 @@ class HTTPRequest(GObjectWrapper):
 
         # the actual curl request object
         self.curl = pycurl.Curl()
-        if (logging.root.level == logging.DEBUG and not force_quiet):
+        if logging.root.level == logging.DEBUG and not force_quiet:
             self.curl.setopt(pycurl.VERBOSE, 1)
 
         self.curl.setopt(pycurl.WRITEFUNCTION, self.result.write)
         self.curl.setopt(pycurl.HEADERFUNCTION, self.result_headers.write)
         # We want to use gzip and deflate if possible:
-        self.curl.setopt(pycurl.ENCODING, "") # use all available encodings
+        self.curl.setopt(pycurl.ENCODING, "")  # use all available encodings
         self.curl.setopt(pycurl.URL, self.url)
         self._configure_timeouts(download)
         self._configure_ca_bundle()
@@ -143,14 +153,17 @@ class HTTPRequest(GObjectWrapper):
         # environment variables, and ask the local TM server for full URLs.
         if proxy_settings.is_loopback(parse.urlsplit(self.url).hostname):
             self.curl.setopt(pycurl.PROXY, '')
-        elif proxy_settings.uses_desktop_proxy() and (proxy := proxy_settings.desktop_proxy(self.url)) is not None:
+        elif (
+            proxy_settings.uses_desktop_proxy()
+            and (proxy := proxy_settings.desktop_proxy(self.url)) is not None
+        ):
             self.curl.setopt(pycurl.PROXY, proxy)
         else:
             # Proxy: let's be careful to isolate the protocol to ensure that we
             # support the case where http and https might use different proxies
             split_url = self.url.split('://', 1)
             if len(split_url) > 1:
-                #We were able to get a protocol
+                # We were able to get a protocol
                 protocol, address = split_url
                 split_result = parse.urlsplit('//' + address)
                 host = split_result.hostname
@@ -183,7 +196,7 @@ class HTTPRequest(GObjectWrapper):
 
     def handle_failure(self):
         """called when the request got no response (DNS, connection,
-            timeout or TLS failure, or it was never queued)"""
+        timeout or TLS failure, or it was never queued)"""
         self.status = 0
         self.emit("http-server-error", self.status)
 
@@ -191,7 +204,9 @@ class HTTPRequest(GObjectWrapper):
 class RESTRequest(HTTPRequest):
     """Single HTTP REST request, blocking if used standalone."""
 
-    def __init__(self, url, id, method='GET', data=None, headers=None, user_agent=None, params=None):
+    def __init__(
+        self, url, id, method='GET', data=None, headers=None, user_agent=None, params=None
+    ):
         super().__init__(url, method, data, headers, user_agent=user_agent, follow_location=True)
 
         url = self.url
@@ -219,7 +234,7 @@ class HTTPClient:
         self.curl = pycurl.CurlMulti()
         self.user_agent = None
 
-    def add(self,request):
+    def add(self, request):
         """add a request to the queue"""
         # First ensure that we're not piling up on unanswered requests:
         if len(self.requests) > 15:
@@ -232,7 +247,8 @@ class HTTPClient:
 
     def run(self):
         """client should not be running when request queue is empty"""
-        if self.running: return
+        if self.running:
+            return
         GLib.timeout_add(100, self.perform)
         self.running = True
 
@@ -272,8 +288,13 @@ class HTTPClient:
         if etag:
             # See http://en.wikipedia.org/wiki/HTTP_ETag for more details about ETags
             headers = ['If-None-Match: "%s"' % (etag)]
-        request = HTTPRequest(url, headers=headers, user_agent=self.user_agent,
-                follow_location=True, download=download)
+        request = HTTPRequest(
+            url,
+            headers=headers,
+            user_agent=self.user_agent,
+            follow_location=True,
+            download=download,
+        )
         self.add(request)
 
         if callback:
@@ -285,14 +306,15 @@ class HTTPClient:
 
     def set_virtaal_useragent(self):
         """Set a nice user agent indicating Virtaal, its version, how it
-            was built, any CI service running it and whether it is a
-            hand-testing instance, e.g.
-            "Virtaal/1.0.0 (Ubuntu 24.04) Build/source CI/github-actions"."""
+        was built, any CI service running it and whether it is a
+        hand-testing instance, e.g.
+        "Virtaal/1.0.0 (Ubuntu 24.04) Build/source CI/github-actions"."""
         if self.user_agent and self.user_agent.startswith('Virtaal'):
             return
         import sys
 
         from virtaal.__version__ import ver as version
+
         os_name = sys.platform
         if os_name.startswith('linux'):
             os_name = self._linux_platform_string(os_name)
@@ -308,6 +330,7 @@ class HTTPClient:
 
     def _linux_platform_string(self, platform):
         import os
+
         # All systems supporting systemd:
         if os.path.isfile('/etc/os-release'):
             try:
@@ -349,16 +372,17 @@ class HTTPClient:
 
     def _windows_platform_string(self, platform):
         import sys
+
         major, minor = sys.getwindowsversion()[:2]
         # from http://msdn.microsoft.com/en-us/library/ms724833%28v=vs.85%29.aspx
         name_dict = {
-                (5, 0): "Windows 2000",
-                (5, 1): "Windows XP",
-                (6, 0): "Windows Vista", # Also Windows Server 2008
-                (6, 1): "Windows 7",     # Also Windows Server 2008 R2
-                (6, 2): "Windows 8",     # Also Windows Server 2012
-                (6, 3): "Windows 8.1",   # Also Windows Server 2012 R2
-               (10, 0): "Windows 10",
+            (5, 0): "Windows 2000",
+            (5, 1): "Windows XP",
+            (6, 0): "Windows Vista",  # Also Windows Server 2008
+            (6, 1): "Windows 7",  # Also Windows Server 2008 R2
+            (6, 2): "Windows 8",  # Also Windows Server 2012
+            (6, 3): "Windows 8.1",  # Also Windows Server 2012 R2
+            (10, 0): "Windows 10",
         }
         # (5, 2) includes XP Professional x64 Edition, Server 2003, Home Server, Server 2003 R2
         name = name_dict.get((major, minor), None)
@@ -368,5 +392,6 @@ class HTTPClient:
 
     def _macos_platform_string(self, platform):
         import platform as plat
+
         release, versioninfo, machine = plat.mac_ver()
         return "%s; %s %s" % (platform, release, machine)

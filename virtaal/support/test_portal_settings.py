@@ -22,9 +22,19 @@ from virtaal.support.portal_settings import (
 )
 
 
-@pytest.mark.parametrize('value, expected', [
-    (1, True), (0, False), (2, False), (3, False), (-1, False), ('1', None), (True, None), (None, None),
-])
+@pytest.mark.parametrize(
+    'value, expected',
+    [
+        (1, True),
+        (0, False),
+        (2, False),
+        (3, False),
+        (-1, False),
+        ('1', None),
+        (True, None),
+        (None, None),
+    ],
+)
 def test_prefers_dark(value, expected):
     assert prefers_dark(value) is expected
 
@@ -40,8 +50,33 @@ class _FakeConnection:
         self.subscriptions.append(args)
         return 1
 
-    def call(self, name, path, interface, method, parameters, reply_type, flags, timeout, cancellable, callback, user_data):
-        self.calls.append((name, path, interface, method, parameters.unpack(), reply_type.dup_string(), timeout, callback, user_data))
+    def call(
+        self,
+        name,
+        path,
+        interface,
+        method,
+        parameters,
+        reply_type,
+        flags,
+        timeout,
+        cancellable,
+        callback,
+        user_data,
+    ):
+        self.calls.append(
+            (
+                name,
+                path,
+                interface,
+                method,
+                parameters.unpack(),
+                reply_type.dup_string(),
+                timeout,
+                callback,
+                user_data,
+            )
+        )
 
     def call_finish(self, result):
         if isinstance(result, GLib.Error):
@@ -54,8 +89,14 @@ class _FakeConnection:
 
     def emit(self, namespace, key, value):
         handler = self.subscriptions[-1][-1]
-        handler(self, ':1.1', portal_settings.PORTAL_PATH, portal_settings.SETTINGS_INTERFACE, 'SettingChanged',
-                GLib.Variant('(ssv)', (namespace, key, value)))
+        handler(
+            self,
+            ':1.1',
+            portal_settings.PORTAL_PATH,
+            portal_settings.SETTINGS_INTERFACE,
+            'SettingChanged',
+            GLib.Variant('(ssv)', (namespace, key, value)),
+        )
 
 
 def _started():
@@ -74,12 +115,23 @@ def test_start_subscribes_to_appearance_changes_then_reads_with_read_one():
 
     [subscription] = connection.subscriptions
     assert subscription[:6] == (
-        'org.freedesktop.portal.Desktop', 'org.freedesktop.portal.Settings', 'SettingChanged',
-        '/org/freedesktop/portal/desktop', 'org.freedesktop.appearance', Gio.DBusSignalFlags.NONE)
+        'org.freedesktop.portal.Desktop',
+        'org.freedesktop.portal.Settings',
+        'SettingChanged',
+        '/org/freedesktop/portal/desktop',
+        'org.freedesktop.appearance',
+        Gio.DBusSignalFlags.NONE,
+    )
     [call] = connection.calls
     assert call[:7] == (
-        'org.freedesktop.portal.Desktop', '/org/freedesktop/portal/desktop', 'org.freedesktop.portal.Settings',
-        'ReadOne', ('org.freedesktop.appearance', 'color-scheme'), '(v)', portal_settings.TIMEOUT_MS)
+        'org.freedesktop.portal.Desktop',
+        '/org/freedesktop/portal/desktop',
+        'org.freedesktop.portal.Settings',
+        'ReadOne',
+        ('org.freedesktop.appearance', 'color-scheme'),
+        '(v)',
+        portal_settings.TIMEOUT_MS,
+    )
     assert reported == []
 
 
@@ -111,7 +163,9 @@ def test_read_failing_too_reports_nothing():
     assert reported == []
 
 
-@pytest.mark.parametrize('code', [Gio.DBusError.SERVICE_UNKNOWN, Gio.DBusError.NO_REPLY, Gio.DBusError.FAILED])
+@pytest.mark.parametrize(
+    'code', [Gio.DBusError.SERVICE_UNKNOWN, Gio.DBusError.NO_REPLY, Gio.DBusError.FAILED]
+)
 def test_no_portal_or_missing_key_reports_nothing(code):
     connection, reported = _started()
 
@@ -130,10 +184,13 @@ def test_setting_changed_reports_the_new_value():
     assert reported == [1, 0]
 
 
-@pytest.mark.parametrize('namespace, key', [
-    ('org.gnome.desktop.interface', 'color-scheme'),
-    ('org.freedesktop.appearance', 'accent-color'),
-])
+@pytest.mark.parametrize(
+    'namespace, key',
+    [
+        ('org.gnome.desktop.interface', 'color-scheme'),
+        ('org.freedesktop.appearance', 'accent-color'),
+    ],
+)
 def test_setting_changed_ignores_other_settings(namespace, key):
     connection, reported = _started()
 
@@ -146,8 +203,14 @@ def test_setting_changed_ignores_a_malformed_signal():
     connection, reported = _started()
     handler = connection.subscriptions[-1][-1]
 
-    handler(connection, ':1.1', portal_settings.PORTAL_PATH, portal_settings.SETTINGS_INTERFACE, 'SettingChanged',
-            GLib.Variant('(ss)', ('org.freedesktop.appearance', 'color-scheme')))
+    handler(
+        connection,
+        ':1.1',
+        portal_settings.PORTAL_PATH,
+        portal_settings.SETTINGS_INTERFACE,
+        'SettingChanged',
+        GLib.Variant('(ss)', ('org.freedesktop.appearance', 'color-scheme')),
+    )
 
     assert reported == []
 
@@ -165,10 +228,13 @@ def test_start_without_a_connection_gets_the_session_bus_asynchronously(monkeypa
 def test_no_session_bus_reports_nothing(monkeypatch):
     def _raise(result):
         raise _dbus_error(Gio.DBusError.FILE_NOT_FOUND)
+
     monkeypatch.setattr(portal_settings.Gio, 'bus_get_finish', _raise)
     reported = []
 
-    PortalSetting('org.freedesktop.appearance', 'color-scheme', reported.append)._on_bus(None, object())
+    PortalSetting('org.freedesktop.appearance', 'color-scheme', reported.append)._on_bus(
+        None, object()
+    )
 
     assert reported == []
 
@@ -216,7 +282,9 @@ def session_bus(tmp_path):
     config.write_text(_BUS_CONFIG.format(dir=tmp_path), encoding='utf-8')
     daemon = subprocess.Popen(
         ['dbus-daemon', '--nofork', '--print-address=1', f'--config-file={config}'],
-        stdout=subprocess.PIPE, text=True)
+        stdout=subprocess.PIPE,
+        text=True,
+    )
     try:
         address = daemon.stdout.readline().strip()
         yield address
@@ -229,27 +297,44 @@ def session_bus(tmp_path):
 def _connect(address):
     return Gio.DBusConnection.new_for_address_sync(
         address,
-        Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION,
-        None, None)
+        Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT
+        | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION,
+        None,
+        None,
+    )
 
 
 class _FakePortal:
     """The settings portal on a private bus; C{settings} maps
-        (namespace, key) to a GLib.Variant."""
+    (namespace, key) to a GLib.Variant."""
 
     def __init__(self, address, settings, read_one=True):
         self.settings = settings
         self.connection = _connect(address)
-        node = Gio.DBusNodeInfo.new_for_xml(_SETTINGS_XML.format(read_one=_READ_ONE if read_one else ''))
-        self.connection.register_object(portal_settings.PORTAL_PATH, node.interfaces[0], self._on_call, None, None)
+        node = Gio.DBusNodeInfo.new_for_xml(
+            _SETTINGS_XML.format(read_one=_READ_ONE if read_one else '')
+        )
+        self.connection.register_object(
+            portal_settings.PORTAL_PATH, node.interfaces[0], self._on_call, None, None
+        )
         self.connection.call_sync(
-            'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'RequestName',
-            GLib.Variant('(su)', (portal_settings.PORTAL_NAME, 0)), None, Gio.DBusCallFlags.NONE, -1, None)
+            'org.freedesktop.DBus',
+            '/org/freedesktop/DBus',
+            'org.freedesktop.DBus',
+            'RequestName',
+            GLib.Variant('(su)', (portal_settings.PORTAL_NAME, 0)),
+            None,
+            Gio.DBusCallFlags.NONE,
+            -1,
+            None,
+        )
 
     def _on_call(self, _connection, _sender, _path, _interface, method, parameters, invocation):
         variant = self.settings.get(parameters.unpack())
         if variant is None:
-            invocation.return_dbus_error('org.freedesktop.portal.Error.NotFound', 'Requested setting not found')
+            invocation.return_dbus_error(
+                'org.freedesktop.portal.Error.NotFound', 'Requested setting not found'
+            )
             return
         if method == 'Read':
             variant = GLib.Variant('v', variant)
@@ -258,8 +343,12 @@ class _FakePortal:
     def change(self, namespace, key, variant):
         self.settings[(namespace, key)] = variant
         self.connection.emit_signal(
-            None, portal_settings.PORTAL_PATH, portal_settings.SETTINGS_INTERFACE, 'SettingChanged',
-            GLib.Variant('(ssv)', (namespace, key, variant)))
+            None,
+            portal_settings.PORTAL_PATH,
+            portal_settings.SETTINGS_INTERFACE,
+            'SettingChanged',
+            GLib.Variant('(ssv)', (namespace, key, variant)),
+        )
         self.connection.flush_sync(None)
 
 
@@ -335,6 +424,7 @@ def test_real_bus_without_a_portal_reports_nothing(session_bus):
 
 # theme_exists() / sandbox_theme()
 
+
 @pytest.mark.parametrize('name', ['Adwaita', 'HighContrast'])
 def test_gtk_built_in_themes_exist(name):
     assert theme_exists(name)
@@ -353,7 +443,9 @@ def theme_roots(monkeypatch, tmp_path):
     roots = {name: tmp_path / name for name in ('data', 'home', 'system', 'prefix')}
     monkeypatch.setattr(portal_settings.GLib, 'get_user_data_dir', lambda: str(roots['data']))
     monkeypatch.setattr(portal_settings.GLib, 'get_home_dir', lambda: str(roots['home']))
-    monkeypatch.setattr(portal_settings.GLib, 'get_system_data_dirs', lambda: [str(roots['system'])])
+    monkeypatch.setattr(
+        portal_settings.GLib, 'get_system_data_dirs', lambda: [str(roots['system'])]
+    )
     monkeypatch.setenv('GTK_DATA_PREFIX', str(roots['prefix']))
     return roots
 
@@ -364,9 +456,15 @@ def _add_theme(base, name, version):
     css.write_text('', encoding='utf-8')
 
 
-@pytest.mark.parametrize('root, subdir', [
-    ('data', 'themes'), ('home', '.themes'), ('system', 'themes'), ('prefix', 'share/themes'),
-])
+@pytest.mark.parametrize(
+    'root, subdir',
+    [
+        ('data', 'themes'),
+        ('home', '.themes'),
+        ('system', 'themes'),
+        ('prefix', 'share/themes'),
+    ],
+)
 def test_a_theme_in_any_gtk_theme_dir_exists(theme_roots, root, subdir):
     _add_theme(theme_roots[root] / subdir, 'Test-theme-dark', 'gtk-3.0')
 

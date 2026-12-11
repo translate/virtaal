@@ -17,6 +17,7 @@ from virtaal.test.test_scaffolding import TestScaffolding
 
 def _source_exists(source_id):
     from gi.repository import GLib
+
     return GLib.MainContext.default().find_source_by_id(source_id) is not None
 
 
@@ -45,6 +46,7 @@ class TestStoreView(TestScaffolding):
 
     def _start_move_burst(self):
         from gi.repository import GLib
+
         treeview = self.store_controller.view._treeview
         # Key repeats waiting for the next throttle tick.
         treeview._pending_move_offset = 1
@@ -89,7 +91,11 @@ class TestStoreView(TestScaffolding):
     def test_get_unit_celleditor_delegates_to_the_controller(self, monkeypatch):
         view = self.store_controller.view
         calls = []
-        monkeypatch.setattr(self.store_controller, 'get_unit_celleditor', lambda unit: calls.append(unit) or 'editor')
+        monkeypatch.setattr(
+            self.store_controller,
+            'get_unit_celleditor',
+            lambda unit: calls.append(unit) or 'editor',
+        )
 
         result = view.get_unit_celleditor('some-unit')
 
@@ -173,7 +179,7 @@ def _settle(frames=200):
 
 def _wait_until(condition, what, timeout=10):
     """Run the main loop until condition() holds: a fixed number of
-        iterations can end before GTK's next layout (#5145)."""
+    iterations can end before GTK's next layout (#5145)."""
     deadline = time.monotonic() + timeout
     while not condition() and time.monotonic() < deadline:
         Gtk.main_iteration_do(False)
@@ -182,8 +188,8 @@ def _wait_until(condition, what, timeout=10):
 
 def _settle_editing(treeview, timeout=10):
     """Settle until the tree view has restarted editing: Enter is ignored
-        while that is pending, and on Windows 200 frames weren't always
-        enough to get there (#5049)."""
+    while that is pending, and on Windows 200 frames weren't always
+    enough to get there (#5049)."""
     deadline = time.monotonic() + timeout
     while treeview._waiting_for_row_change and time.monotonic() < deadline:
         Gtk.main_iteration_do(False)
@@ -302,8 +308,8 @@ class _StateKeysScaffolding(TestScaffolding):
 
 class TestStateKeys(_StateKeysScaffolding):
     """Ctrl+Enter and Ctrl+Shift+Enter, pressed as real keys in the
-        main window, change the state of the unit they're pressed in only
-        (#5089)."""
+    main window, change the state of the unit they're pressed in only
+    (#5089)."""
 
     PO = STATE_KEYS_PO
 
@@ -402,26 +408,31 @@ msgid_plural "%%d cats"
 def _plural_po(nplurals, plural):
     forms = range(nplurals)
     return PLURAL_STATE_KEYS_PO % {
-        'nplurals': nplurals, 'plural': plural,
+        'nplurals': nplurals,
+        'plural': plural,
         'fuzzy': ''.join('msgstr[%d] "Leer %d"\n' % (n, n) for n in forms),
         'translated': ''.join('msgstr[%d] "Hond %d"\n' % (n, n) for n in forms),
-        'partial': ''.join('msgstr[%d] "%s"\n' % (n, 'Kat' if n < nplurals - 1 else '') for n in forms),
+        'partial': ''.join(
+            'msgstr[%d] "%s"\n' % (n, 'Kat' if n < nplurals - 1 else '') for n in forms
+        ),
     }
 
 
 class _PluralStateKeys(_StateKeysScaffolding):
     """Ctrl+Enter and Ctrl+Shift+Enter in a plural unit change its state
-        once, on the first press, and move through the forms to the next
-        unit (#5093)."""
+    once, on the first press, and move through the forms to the next
+    unit (#5093)."""
 
     def setup_method(self):
         super().setup_method()
         self.view = self.unit_controller.view
         self.changes = []
         change = self.view.advance_workflow_state
+
         def counted(offset):
             self.changes.append(offset)
             return change(offset)
+
         self.view.advance_workflow_state = counted
 
     def teardown_method(self):
@@ -556,7 +567,9 @@ class TestTwoFormStateKeys(_PluralStateKeys):
 
 
 class TestThreeFormStateKeys(_PluralStateKeys):
-    PO = _plural_po(3, '(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2)')
+    PO = _plural_po(
+        3, '(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2)'
+    )
 
     def test_the_unit_has_three_forms(self):
         self._go_to(0)
@@ -590,7 +603,7 @@ def _event_window(widget):
 
 class TestStateButtons(_PluralStateKeys):
     """After a click on a state button, Enter, Ctrl+Enter and
-        Ctrl+Shift+Enter work as in the target (#5103)."""
+    Ctrl+Shift+Enter work as in the target (#5103)."""
 
     PO = _plural_po(2, '(n != 1)')
 
@@ -599,8 +612,10 @@ class TestStateButtons(_PluralStateKeys):
         # "clicked" doesn't move the focus.
         # Until it is laid out, the button's input window is a 1x1 one
         # at -1,-1, off the click.
-        _wait_until(lambda: button.get_mapped() and button.get_allocated_width() > 2,
-                    '%r to be laid out' % button)
+        _wait_until(
+            lambda: button.get_mapped() and button.get_allocated_width() > 2,
+            '%r to be laid out' % button,
+        )
         window = _event_window(button)
         pointer = Gdk.Display.get_default().get_default_seat().get_pointer()
         for event_type in (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.BUTTON_RELEASE):
@@ -719,7 +734,8 @@ class TestStateButtons(_PluralStateKeys):
 
 FAR_JUMP_PO = 'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n' + ''.join(
     '\nmsgid "Unit %d: a line of source text"\nmsgstr "Eenheid %d: \'n reël teks"\n' % (n, n)
-    for n in range(800))
+    for n in range(800)
+)
 
 
 class TestFarJump(TestScaffolding):

@@ -64,7 +64,7 @@ def binds_loopback(bind) -> bool:
 
 def _host_name(host_header):
     """The host name in a Host header, without the port; None if it
-        can't be parsed."""
+    can't be parsed."""
     try:
         return urlsplit("//" + host_header).hostname
     except ValueError:
@@ -85,7 +85,7 @@ def _decode_path_from_request_uri() -> None:
     path = unquote_to_bytes(raw).decode("utf-8", "ignore")
     script_name = environ.get("SCRIPT_NAME", "")
     if script_name and path.startswith(script_name):
-        path = path[len(script_name):]
+        path = path[len(script_name) :]
     environ["PATH_INFO"] = path
 
 
@@ -106,16 +106,14 @@ class TMServer:
         allowed_hosts=None,
     ) -> None:
         """C{token}: when set, every request must send it in
-            L{TOKEN_HEADER}. C{allowed_hosts}: when set, a request's Host
-            must be a loopback address or one of these names."""
+        L{TOKEN_HEADER}. C{allowed_hosts}: when set, a request's Host
+        must be a loopback address or one of these names."""
         if not isinstance(tmdbfile, str):
             tmdbfile = tmdbfile.decode(sys.getfilesystemencoding())
 
         self.tmdb = tmdb.TMDB(tmdbfile, max_candidates, min_similarity, max_length)
         self.token = token
-        self.allowed_hosts = (
-            None if allowed_hosts is None else {h.lower() for h in allowed_hosts}
-        )
+        self.allowed_hosts = None if allowed_hosts is None else {h.lower() for h in allowed_hosts}
 
         if tmfiles:
             self._load_files(tmfiles, source_lang, target_lang)
@@ -138,7 +136,7 @@ class TMServer:
 
     def _check_request(self) -> None:
         """Only requests from Virtaal's own client: no Origin header, a
-            Host from C{allowed_hosts}, and the token."""
+        Host from C{allowed_hosts}, and the token."""
         # The WSGI environ: Bottle's request.headers raises on a value
         # that isn't UTF-8.
         environ = request.environ
@@ -331,9 +329,7 @@ def main() -> None:
     )
     logger.info("Starting server, listening on port %s", args.port)
     try:
-        application.rest.run(
-            host=args.bind, port=args.port, server="cheroot", quiet=not args.debug
-        )
+        application.rest.run(host=args.bind, port=args.port, server="cheroot", quiet=not args.debug)
     except KeyboardInterrupt:
         pass
 

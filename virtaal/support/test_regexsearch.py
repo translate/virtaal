@@ -16,37 +16,43 @@ import pytest
 from virtaal.support import regexsearch
 
 
-@pytest.mark.parametrize('pattern', [
-    r'(a+)+b',
-    r'(a+)+$',
-    r'(\w+\s?)+$',
-    r'(a*)*',
-    r'(?:a|aa)+$',
-    r'(x+x+)+y',
-    r'((ab)*c)+',
-    r'(?=(a+)+)b',
-    r'(a?){30}a{30}',
-    r'(a{1,2})+$',
-    r'((a+)+b)++',
-])
+@pytest.mark.parametrize(
+    'pattern',
+    [
+        r'(a+)+b',
+        r'(a+)+$',
+        r'(\w+\s?)+$',
+        r'(a*)*',
+        r'(?:a|aa)+$',
+        r'(x+x+)+y',
+        r'((ab)*c)+',
+        r'(?=(a+)+)b',
+        r'(a?){30}a{30}',
+        r'(a{1,2})+$',
+        r'((a+)+b)++',
+    ],
+)
 def test_nested_repetition_is_risky(pattern):
     assert regexsearch.is_risky(pattern)
 
 
-@pytest.mark.parametrize('pattern', [
-    'file',
-    r'fi(le)',
-    r'\w+\s?',
-    r'a+b+c*',
-    r'(ab)+',
-    r'[ab]+',
-    r'(a|b)+',  # a character set, not an alternation, once parsed
-    r'cat|dog',
-    r'(a+)?b',
-    r'a++b',
-    re.escape('(a+)+b'),
-    '(',  # invalid: re.compile() reports it
-])
+@pytest.mark.parametrize(
+    'pattern',
+    [
+        'file',
+        r'fi(le)',
+        r'\w+\s?',
+        r'a+b+c*',
+        r'(ab)+',
+        r'[ab]+',
+        r'(a|b)+',  # a character set, not an alternation, once parsed
+        r'cat|dog',
+        r'(a+)?b',
+        r'a++b',
+        re.escape('(a+)+b'),
+        '(',  # invalid: re.compile() reports it
+    ],
+)
 def test_a_plain_expression_is_not_risky(pattern):
     assert not regexsearch.is_risky(pattern)
 
@@ -74,8 +80,10 @@ def _slow_start(monkeypatch, delay):
     unpacking itself."""
     from virtaal.support import helperprocess
 
-    code = ('import runpy, time; time.sleep(%s); '
-            'runpy.run_module("virtaal.support.regexsearch", run_name="__main__")' % delay)
+    code = (
+        'import runpy, time; time.sleep(%s); '
+        'runpy.run_module("virtaal.support.regexsearch", run_name="__main__")' % delay
+    )
     monkeypatch.setattr(helperprocess, 'command', lambda module: [sys.executable, '-c', code])
 
 

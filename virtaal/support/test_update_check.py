@@ -18,32 +18,35 @@ from virtaal.support import update_check
 from virtaal.support.update_check import UpdateChecker, find_asset_url, is_newer
 
 
-@pytest.mark.parametrize("remote,local,expected", [
-    # Same core version, different beta numbers - the main case that
-    # matters while every published release is still a prerelease.
-    ("v1.0.0-beta2", "1.0.0-beta1", True),
-    ("v1.0.0-beta1", "1.0.0-beta2", False),
-    ("v1.0.0-beta1", "1.0.0-beta1", False),
-    # A stable release outranks any prerelease of the same core version.
-    ("v1.0.0", "1.0.0-beta5", True),
-    ("v1.0.0-rc1", "1.0.0", False),
-    # alpha < beta < rc for the same core version.
-    ("v1.0.0-rc1", "1.0.0-beta9", True),
-    ("v1.0.0-beta1", "1.0.0-alpha9", True),
-    # Plain core-version ordering.
-    ("v1.1.0", "1.0.0", True),
-    ("v2.0.0", "1.9.9", True),
-    ("v1.0.0", "1.0.1", False),
-    # A leading "v" on either side shouldn't matter.
-    ("1.0.1", "v1.0.0", True),
-])
+@pytest.mark.parametrize(
+    "remote,local,expected",
+    [
+        # Same core version, different beta numbers - the main case that
+        # matters while every published release is still a prerelease.
+        ("v1.0.0-beta2", "1.0.0-beta1", True),
+        ("v1.0.0-beta1", "1.0.0-beta2", False),
+        ("v1.0.0-beta1", "1.0.0-beta1", False),
+        # A stable release outranks any prerelease of the same core version.
+        ("v1.0.0", "1.0.0-beta5", True),
+        ("v1.0.0-rc1", "1.0.0", False),
+        # alpha < beta < rc for the same core version.
+        ("v1.0.0-rc1", "1.0.0-beta9", True),
+        ("v1.0.0-beta1", "1.0.0-alpha9", True),
+        # Plain core-version ordering.
+        ("v1.1.0", "1.0.0", True),
+        ("v2.0.0", "1.9.9", True),
+        ("v1.0.0", "1.0.1", False),
+        # A leading "v" on either side shouldn't matter.
+        ("1.0.1", "v1.0.0", True),
+    ],
+)
 def test_is_newer(remote, local, expected):
     assert is_newer(remote, local) is expected
 
 
 def test_is_newer_unparseable_fails_closed():
     """Malformed input never claims an update exists - fail closed,
-        not guess."""
+    not guess."""
     assert is_newer("not-a-version", "1.0.0") is False
     assert is_newer("v1.0.0", "not-a-version") is False
     assert is_newer("", "1.0.0") is False
@@ -54,56 +57,90 @@ def test_is_newer_unparseable_fails_closed():
 # v1.0.0-beta3 release).
 
 _REAL_ASSETS = [
-    {'name': 'virtaal-1.0.0-beta3-setup.exe',
-     'browser_download_url': 'https://github.com/translate/virtaal/releases/download/v1.0.0-beta3/virtaal-1.0.0-beta3-setup.exe'},
-    {'name': 'Virtaal-macos-arm64.dmg',
-     'browser_download_url': 'https://github.com/translate/virtaal/releases/download/v1.0.0-beta3/Virtaal-macos-arm64.dmg'},
-    {'name': 'Virtaal-macos-x86_64.dmg',
-     'browser_download_url': 'https://github.com/translate/virtaal/releases/download/v1.0.0-beta3/Virtaal-macos-x86_64.dmg'},
-    {'name': 'Virtaal-linux-x86_64.flatpak',
-     'browser_download_url': 'https://github.com/translate/virtaal/releases/download/v1.0.0-rc2/Virtaal-linux-x86_64.flatpak'},
-    {'name': 'Virtaal-linux-x86_64.AppImage',
-     'browser_download_url': 'https://github.com/translate/virtaal/releases/download/v1.0.0-rc2/Virtaal-linux-x86_64.AppImage'},
-    {'name': 'Virtaal-linux-aarch64.AppImage',
-     'browser_download_url': 'https://github.com/translate/virtaal/releases/download/v1.0.0-rc2/Virtaal-linux-aarch64.AppImage'},
+    {
+        'name': 'virtaal-1.0.0-beta3-setup.exe',
+        'browser_download_url': 'https://github.com/translate/virtaal/releases/download/v1.0.0-beta3/virtaal-1.0.0-beta3-setup.exe',
+    },
+    {
+        'name': 'Virtaal-macos-arm64.dmg',
+        'browser_download_url': 'https://github.com/translate/virtaal/releases/download/v1.0.0-beta3/Virtaal-macos-arm64.dmg',
+    },
+    {
+        'name': 'Virtaal-macos-x86_64.dmg',
+        'browser_download_url': 'https://github.com/translate/virtaal/releases/download/v1.0.0-beta3/Virtaal-macos-x86_64.dmg',
+    },
+    {
+        'name': 'Virtaal-linux-x86_64.flatpak',
+        'browser_download_url': 'https://github.com/translate/virtaal/releases/download/v1.0.0-rc2/Virtaal-linux-x86_64.flatpak',
+    },
+    {
+        'name': 'Virtaal-linux-x86_64.AppImage',
+        'browser_download_url': 'https://github.com/translate/virtaal/releases/download/v1.0.0-rc2/Virtaal-linux-x86_64.AppImage',
+    },
+    {
+        'name': 'Virtaal-linux-aarch64.AppImage',
+        'browser_download_url': 'https://github.com/translate/virtaal/releases/download/v1.0.0-rc2/Virtaal-linux-aarch64.AppImage',
+    },
 ]
 
 
 def test_find_asset_url_windows():
     plat = Platform(os_name='nt', sys_platform='win32')
-    assert find_asset_url(_REAL_ASSETS, plat) == \
-        'https://github.com/translate/virtaal/releases/download/v1.0.0-beta3/virtaal-1.0.0-beta3-setup.exe'
+    assert (
+        find_asset_url(_REAL_ASSETS, plat)
+        == 'https://github.com/translate/virtaal/releases/download/v1.0.0-beta3/virtaal-1.0.0-beta3-setup.exe'
+    )
 
 
 def test_find_asset_url_mac_arm64():
     plat = Platform(os_name='posix', sys_platform='darwin', machine='arm64')
-    assert find_asset_url(_REAL_ASSETS, plat) == \
-        'https://github.com/translate/virtaal/releases/download/v1.0.0-beta3/Virtaal-macos-arm64.dmg'
+    assert (
+        find_asset_url(_REAL_ASSETS, plat)
+        == 'https://github.com/translate/virtaal/releases/download/v1.0.0-beta3/Virtaal-macos-arm64.dmg'
+    )
 
 
 def test_find_asset_url_mac_x86_64():
     plat = Platform(os_name='posix', sys_platform='darwin', machine='x86_64')
-    assert find_asset_url(_REAL_ASSETS, plat) == \
-        'https://github.com/translate/virtaal/releases/download/v1.0.0-beta3/Virtaal-macos-x86_64.dmg'
+    assert (
+        find_asset_url(_REAL_ASSETS, plat)
+        == 'https://github.com/translate/virtaal/releases/download/v1.0.0-beta3/Virtaal-macos-x86_64.dmg'
+    )
 
 
 def test_find_asset_url_linux_has_no_asset_to_pick():
-    plat = Platform(os_name='posix', sys_platform='linux', machine='x86_64', frozen=False, environ={})
+    plat = Platform(
+        os_name='posix', sys_platform='linux', machine='x86_64', frozen=False, environ={}
+    )
     assert find_asset_url(_REAL_ASSETS, plat) is None
 
 
 def test_find_asset_url_appimage_x86_64():
-    plat = Platform(os_name='posix', sys_platform='linux', machine='x86_64', frozen=True,
-                    environ={'APPIMAGE': '/home/u/Virtaal-linux-x86_64.AppImage'})
-    assert find_asset_url(_REAL_ASSETS, plat) == \
-        'https://github.com/translate/virtaal/releases/download/v1.0.0-rc2/Virtaal-linux-x86_64.AppImage'
+    plat = Platform(
+        os_name='posix',
+        sys_platform='linux',
+        machine='x86_64',
+        frozen=True,
+        environ={'APPIMAGE': '/home/u/Virtaal-linux-x86_64.AppImage'},
+    )
+    assert (
+        find_asset_url(_REAL_ASSETS, plat)
+        == 'https://github.com/translate/virtaal/releases/download/v1.0.0-rc2/Virtaal-linux-x86_64.AppImage'
+    )
 
 
 def test_find_asset_url_appimage_aarch64():
-    plat = Platform(os_name='posix', sys_platform='linux', machine='aarch64', frozen=True,
-                    environ={'APPIMAGE': '/home/u/Virtaal-linux-aarch64.AppImage'})
-    assert find_asset_url(_REAL_ASSETS, plat) == \
-        'https://github.com/translate/virtaal/releases/download/v1.0.0-rc2/Virtaal-linux-aarch64.AppImage'
+    plat = Platform(
+        os_name='posix',
+        sys_platform='linux',
+        machine='aarch64',
+        frozen=True,
+        environ={'APPIMAGE': '/home/u/Virtaal-linux-aarch64.AppImage'},
+    )
+    assert (
+        find_asset_url(_REAL_ASSETS, plat)
+        == 'https://github.com/translate/virtaal/releases/download/v1.0.0-rc2/Virtaal-linux-aarch64.AppImage'
+    )
 
 
 def test_find_asset_url_mac_unrecognised_arch_has_no_match():
@@ -121,28 +158,39 @@ def test_find_asset_url_missing_expected_asset_returns_none():
 
 _MAC_ARM = Platform(os_name='posix', sys_platform='darwin', machine='arm64')
 _MAC_INTEL = Platform(os_name='posix', sys_platform='darwin', machine='x86_64')
-_APPIMAGE = Platform(os_name='posix', sys_platform='linux', machine='x86_64', frozen=True,
-                     environ={'APPIMAGE': '/home/u/Virtaal.AppImage'})
+_APPIMAGE = Platform(
+    os_name='posix',
+    sys_platform='linux',
+    machine='x86_64',
+    frozen=True,
+    environ={'APPIMAGE': '/home/u/Virtaal.AppImage'},
+)
 
 
-@pytest.mark.parametrize("plat,name", [
-    (_MAC_ARM, 'Virtaal-1.1.0-macos-arm64.dmg'),
-    (_MAC_ARM, 'virtaal-1.1.0-beta1-macos-arm64.dmg'),
-    (_MAC_INTEL, 'Virtaal-1.1.0-rc2-macos-x86_64.dmg'),
-    (_APPIMAGE, 'Virtaal-1.1.0-linux-x86_64.AppImage'),
-])
+@pytest.mark.parametrize(
+    "plat,name",
+    [
+        (_MAC_ARM, 'Virtaal-1.1.0-macos-arm64.dmg'),
+        (_MAC_ARM, 'virtaal-1.1.0-beta1-macos-arm64.dmg'),
+        (_MAC_INTEL, 'Virtaal-1.1.0-rc2-macos-x86_64.dmg'),
+        (_APPIMAGE, 'Virtaal-1.1.0-linux-x86_64.AppImage'),
+    ],
+)
 def test_find_asset_url_accepts_a_versioned_name(plat, name):
     assets = [{'name': name, 'browser_download_url': 'https://example.invalid/' + name}]
     assert find_asset_url(assets, plat) == 'https://example.invalid/' + name
 
 
-@pytest.mark.parametrize("plat,name", [
-    (_MAC_ARM, 'Virtaal-macos-x86_64.dmg'),
-    (_MAC_ARM, 'Virtaal-1.1.0-macos-arm64.dmg.sha256'),
-    (_MAC_ARM, 'Virtaal-1.1-macos-arm64.dmg'),
-    (_MAC_ARM, 'Other-1.1.0-macos-arm64.dmg'),
-    (_APPIMAGE, 'Virtaal-1.1.0-linux-aarch64.AppImage'),
-])
+@pytest.mark.parametrize(
+    "plat,name",
+    [
+        (_MAC_ARM, 'Virtaal-macos-x86_64.dmg'),
+        (_MAC_ARM, 'Virtaal-1.1.0-macos-arm64.dmg.sha256'),
+        (_MAC_ARM, 'Virtaal-1.1-macos-arm64.dmg'),
+        (_MAC_ARM, 'Other-1.1.0-macos-arm64.dmg'),
+        (_APPIMAGE, 'Virtaal-1.1.0-linux-aarch64.AppImage'),
+    ],
+)
 def test_find_asset_url_rejects_other_names(plat, name):
     assets = [{'name': name, 'browser_download_url': 'https://example.invalid/' + name}]
     assert find_asset_url(assets, plat) is None
@@ -151,12 +199,17 @@ def test_find_asset_url_rejects_other_names(plat, name):
 # UpdateChecker._on_success() - parsing an already-fetched response,
 # no real network call involved.
 
+
 def _releases_payload(tag_name='v1.0.0-beta3', assets=_REAL_ASSETS):
-    return json.dumps([{
-        'tag_name': tag_name,
-        'html_url': 'https://github.com/translate/virtaal/releases/tag/' + tag_name,
-        'assets': assets,
-    }]).encode('utf-8')
+    return json.dumps(
+        [
+            {
+                'tag_name': tag_name,
+                'html_url': 'https://github.com/translate/virtaal/releases/tag/' + tag_name,
+                'assets': assets,
+            }
+        ]
+    ).encode('utf-8')
 
 
 def test_on_success_calls_back_with_the_matching_asset_url(monkeypatch):
@@ -167,11 +220,13 @@ def test_on_success_calls_back_with_the_matching_asset_url(monkeypatch):
 
     checker._on_success(None, _releases_payload())
 
-    assert calls == [(
-        'v1.0.0-beta3',
-        'https://github.com/translate/virtaal/releases/tag/v1.0.0-beta3',
-        'https://github.com/translate/virtaal/releases/download/v1.0.0-beta3/virtaal-1.0.0-beta3-setup.exe',
-    )]
+    assert calls == [
+        (
+            'v1.0.0-beta3',
+            'https://github.com/translate/virtaal/releases/tag/v1.0.0-beta3',
+            'https://github.com/translate/virtaal/releases/download/v1.0.0-beta3/virtaal-1.0.0-beta3-setup.exe',
+        )
+    ]
 
 
 def test_on_success_does_nothing_when_not_newer():
@@ -185,18 +240,32 @@ def test_on_success_does_nothing_when_not_newer():
 
 # The version the update bar was closed for (#5061).
 
-@pytest.mark.parametrize('tag_name, ignored, offered', [
-    ('v1.1.0-beta1', '1.1.0-beta1', False),
-    ('v1.1.0-beta1', '1.1.0-beta2', False),
-    ('v1.1.0-beta1', '1.1.0', False),
-    ('v1.1.0-beta2', '1.1.0-beta1', True),
-    ('v1.1.0-rc1', '1.1.0-beta1', True),
-    ('v1.1.0', '1.1.0-rc1', True),
-    ('v1.1.0-beta1', '', True),
-    ('v1.1.0-beta1', 'junk', True),
-    ('v1.1.0-beta1', 'v1.1.0-beta1', False),
-], ids=['same', 'older', 'older-than-final', 'next-beta', 'next-rc', 'final',
-        'nothing-ignored', 'garbled', 'with-v'])
+
+@pytest.mark.parametrize(
+    'tag_name, ignored, offered',
+    [
+        ('v1.1.0-beta1', '1.1.0-beta1', False),
+        ('v1.1.0-beta1', '1.1.0-beta2', False),
+        ('v1.1.0-beta1', '1.1.0', False),
+        ('v1.1.0-beta2', '1.1.0-beta1', True),
+        ('v1.1.0-rc1', '1.1.0-beta1', True),
+        ('v1.1.0', '1.1.0-rc1', True),
+        ('v1.1.0-beta1', '', True),
+        ('v1.1.0-beta1', 'junk', True),
+        ('v1.1.0-beta1', 'v1.1.0-beta1', False),
+    ],
+    ids=[
+        'same',
+        'older',
+        'older-than-final',
+        'next-beta',
+        'next-rc',
+        'final',
+        'nothing-ignored',
+        'garbled',
+        'with-v',
+    ],
+)
 def test_on_success_skips_the_ignored_version_and_older(tag_name, ignored, offered):
     calls = []
     checker = UpdateChecker('1.0.1', lambda *args: calls.append(args), ignored)

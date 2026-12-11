@@ -43,8 +43,7 @@ def load_jobs(text):
 
 
 def legs(jobs, name):
-    return [job for job in jobs
-            if job['name'] == name or job['name'].startswith(name + ' (')]
+    return [job for job in jobs if job['name'] == name or job['name'].startswith(name + ' (')]
 
 
 def problems(jobs, names):

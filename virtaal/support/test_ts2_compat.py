@@ -60,7 +60,8 @@ def test_setting_the_target_keeps_the_other_variants():
     _unit(store, 'Save the current document').target = 'Stoor hierdie lêer'
     expected = original.replace(
         '<lengthvariant>Stoor die huidige lêer</lengthvariant>'.encode(),
-        '<lengthvariant>Stoor hierdie lêer</lengthvariant>'.encode())
+        '<lengthvariant>Stoor hierdie lêer</lengthvariant>'.encode(),
+    )
     assert bytes(store) == expected
 
 
@@ -73,8 +74,8 @@ def test_setting_the_target_keeps_the_type():
     expected = original.replace(
         b'<translation type="unfinished" variants="yes">\n'
         b'            <lengthvariant>Maak oop nou</lengthvariant>',
-        b'<translation variants="yes">\n'
-        b'            <lengthvariant>Maak dit oop</lengthvariant>')
+        b'<translation variants="yes">\n            <lengthvariant>Maak dit oop</lengthvariant>',
+    )
     assert expected != original
     assert bytes(store) == expected
 
@@ -85,7 +86,8 @@ def test_setting_an_obsolete_target_keeps_it_obsolete():
     unit.target = 'Ou'
     assert unit.isobsolete()
     assert bytes(store) == original.replace(
-        b'<lengthvariant>Oud</lengthvariant>', b'<lengthvariant>Ou</lengthvariant>')
+        b'<lengthvariant>Oud</lengthvariant>', b'<lengthvariant>Ou</lengthvariant>'
+    )
 
 
 def test_setting_a_plural_target_keeps_each_forms_variants():
@@ -93,9 +95,11 @@ def test_setting_a_plural_target_keeps_each_forms_variants():
     _unit(store, '%n files deleted').target = multistring(['%n lêer weg', '%n lêers weg'])
     expected = original.replace(
         b'<lengthvariant>%n l\xc3\xaaer geskrap</lengthvariant>',
-        b'<lengthvariant>%n l\xc3\xaaer weg</lengthvariant>').replace(
+        b'<lengthvariant>%n l\xc3\xaaer weg</lengthvariant>',
+    ).replace(
         b'<numerusform>%n l\xc3\xaaers geskrap</numerusform>',
-        b'<numerusform>%n l\xc3\xaaers weg</numerusform>')
+        b'<numerusform>%n l\xc3\xaaers weg</numerusform>',
+    )
     assert bytes(store) == expected
 
 
@@ -119,7 +123,8 @@ def test_a_plain_message_is_written_as_before():
     original, store = _load()
     _unit(store, 'Close').target = 'Sluit'
     assert bytes(store) == original.replace(
-        b'<translation>Maak toe</translation>', b'<translation>Sluit</translation>')
+        b'<translation>Maak toe</translation>', b'<translation>Sluit</translation>'
+    )
 
 
 def test_reapplying_the_patch_keeps_one_layer():

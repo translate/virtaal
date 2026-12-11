@@ -37,7 +37,7 @@ _REPEATS = ('MAX_REPEAT', 'MIN_REPEAT')
 
 class SearchTimeout(Exception):
     """The search took longer than TIME_LIMIT, or its child process
-        failed, and was stopped."""
+    failed, and was stopped."""
 
 
 class SearchTooSlow(SearchTimeout):
@@ -46,7 +46,7 @@ class SearchTooSlow(SearchTimeout):
 
 def is_risky(pattern, flags=0):
     """Whether pattern repeats a repetition or an alternation, the shapes
-        that make re backtrack exponentially."""
+    that make re backtrack exponentially."""
     try:
         parsed = _sre_parse.parse(pattern, flags)
     except Exception:
@@ -90,9 +90,9 @@ def _nested(subpattern, in_repeat):
 
 def find_spans(pattern, flags, strings, timeout=None):
     """The (start, end) of every match of pattern in each of strings,
-        found in a child process. Raises SearchTimeout if matching takes
-        longer than timeout (default TIME_LIMIT) seconds, or the child
-        takes longer than STARTUP_LIMIT to start or fails."""
+    found in a child process. Raises SearchTimeout if matching takes
+    longer than timeout (default TIME_LIMIT) seconds, or the child
+    takes longer than STARTUP_LIMIT to start or fails."""
     from virtaal.support import helperprocess
 
     if timeout is None:
@@ -108,7 +108,10 @@ def find_spans(pattern, flags, strings, timeout=None):
             proc = subprocess.Popen(
                 helperprocess.command(__name__) + [request, result, ready],
                 env=helperprocess.env(),
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
         except OSError as e:
             logging.warning('Search for %r stopped: %s', pattern, e)
             raise SearchTimeout(pattern) from None
@@ -119,8 +122,11 @@ def find_spans(pattern, flags, strings, timeout=None):
                 proc.kill()
             proc.wait()
         if stage == 'startup':
-            logging.warning('Search for %r stopped: the search process took over %s seconds to start',
-                            pattern, STARTUP_LIMIT)
+            logging.warning(
+                'Search for %r stopped: the search process took over %s seconds to start',
+                pattern,
+                STARTUP_LIMIT,
+            )
             raise SearchTooSlow(pattern)
         if stage == 'search':
             logging.warning('Search for %r stopped after %s seconds', pattern, timeout)
@@ -134,8 +140,8 @@ def find_spans(pattern, flags, strings, timeout=None):
 
 def _wait(proc, ready, timeout):
     """Wait for proc to finish: up to STARTUP_LIMIT seconds for it to
-        create ready, then timeout seconds more. The stage it ran out of
-        time in, or None once it has exited."""
+    create ready, then timeout seconds more. The stage it ran out of
+    time in, or None once it has exited."""
     deadline = time.monotonic() + STARTUP_LIMIT
     while not os.path.exists(ready):
         if proc.poll() is not None:

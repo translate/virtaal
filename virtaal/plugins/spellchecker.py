@@ -25,7 +25,7 @@ from virtaal.views.theme import current_theme, str_to_rgba
 # checked at all.
 LARGE_INSERT = 1000
 LONGEST_CHECKED_LINE = 2000
-CHECK_COST_LIMIT = LONGEST_CHECKED_LINE ** 2
+CHECK_COST_LIMIT = LONGEST_CHECKED_LINE**2
 # GtkTextBuffer's line ends.
 _LINE_END_RE = re.compile('\r\n|[\r\n\u2029]')
 # GtkSpell reads iso-codes for its Languages submenu, which Virtaal removes,
@@ -35,10 +35,12 @@ _ISO_CODES_WARNING_RE = re.compile(r'iso_(639|3166)\.xml: ')
 
 class _NoIsoCodesWarnings:
     """Drops GtkSpell's iso-codes warnings while in use; GLib's default
-        handler gets the rest."""
+    handler gets the rest."""
 
     def __enter__(self):
-        self._handler_id = GLib.log_set_handler('', GLib.LogLevelFlags.LEVEL_WARNING, self._log, None)
+        self._handler_id = GLib.log_set_handler(
+            '', GLib.LogLevelFlags.LEVEL_WARNING, self._log, None
+        )
         return self
 
     def __exit__(self, *exc_info):
@@ -72,7 +74,7 @@ def _is_dictionary_entry(label):
 
 def _check_cost(buffer):
     """How long checking buffer's text takes, relatively: the sum of its
-        lines' squared lengths."""
+    lines' squared lengths."""
     text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), True)
     return sum(len(line) ** 2 for line in _LINE_END_RE.split(text))
 
@@ -87,7 +89,7 @@ def _line_length(iter):
 
 def _in_placeable(textbox, start, end):
     """Whether the text from C{start} to C{end} is in a placeable that
-        isn't translated, such as a variable."""
+    isn't translated, such as a variable."""
     gui_info = getattr(getattr(textbox, 'elem', None), 'gui_info', None)
     if gui_info is None:
         return False
@@ -123,6 +125,7 @@ class Plugin(BasePlugin):
         # all), so both need catching here, not just ImportError.
         try:
             import gi
+
             gi.require_version('GtkSpell', '3.0')
             from gi.repository import GtkSpell as gtkspell
         except (ImportError, ValueError) as e:
@@ -134,9 +137,13 @@ class Plugin(BasePlugin):
             # hunspell can't open a dictionary in a folder with a non-ASCII
             # name there, and enchant then marks every word: the user's
             # downloaded ones, or this build's own.
-            folders = [enchant.get_user_config_dir()] + ([platform.bundle_dir] if platform.is_frozen else [])
+            folders = [enchant.get_user_config_dir()] + (
+                [platform.bundle_dir] if platform.is_frozen else []
+            )
             if not all(folder.isascii() for folder in folders):
-                raise PluginUnsupported("Spell checking is not supported with a non-ASCII folder name")
+                raise PluginUnsupported(
+                    "Spell checking is not supported with a non-ASCII folder name"
+                )
         self.gtkspell = gtkspell
         self.enchant = enchant
         # languages that we've handled before:
@@ -147,12 +154,18 @@ class Plugin(BasePlugin):
         unit_view = main_controller.unit_controller.view
         self.unit_view = unit_view
         self._signal_tracker = SignalTracker()
-        self._signal_tracker.connect(self.unit_view, 'textview-language-changed', self._on_unit_lang_changed)
+        self._signal_tracker.connect(
+            self.unit_view, 'textview-language-changed', self._on_unit_lang_changed
+        )
         self.lang_controller = main_controller.lang_controller
-        self._signal_tracker.connect(self.lang_controller, 'dictionary-installed', self._on_dictionary_installed)
+        self._signal_tracker.connect(
+            self.lang_controller, 'dictionary-installed', self._on_dictionary_installed
+        )
         # Connected after MainView's handlers, which pick the theme.
         for signal in ('style-set', 'style-updated'):
-            self._signal_tracker.connect(main_controller.view.main_window, signal, self._on_style_updated)
+            self._signal_tracker.connect(
+                main_controller.view.main_window, signal, self._on_style_updated
+            )
 
         # For some reason the i18n of gtkspell doesn't work on Windows, so we
         # intervene. We also don't want the Languages submenu, so we remove it.
@@ -186,11 +199,18 @@ class Plugin(BasePlugin):
             # removed before the menu is ever shown, instead of shrinking
             # an already-visible popup (which GTK doesn't support cleanly).
             self._signal_tracker.connect(textbox, 'populate-popup', self._on_populate_popup_start)
-            self._signal_tracker.connect(textbox, 'populate-popup', self._on_populate_popup, after=True)
-            self._signal_tracker.connect(textbox.get_buffer(), 'apply-tag', self._on_apply_tag, textbox)
-            self._signal_tracker.connect(textbox.get_buffer(), 'insert-text', self._on_insert_text, textbox)
-            self._signal_tracker.connect(textbox.get_buffer(), 'delete-range', self._on_delete_range, textbox)
-
+            self._signal_tracker.connect(
+                textbox, 'populate-popup', self._on_populate_popup, after=True
+            )
+            self._signal_tracker.connect(
+                textbox.get_buffer(), 'apply-tag', self._on_apply_tag, textbox
+            )
+            self._signal_tracker.connect(
+                textbox.get_buffer(), 'insert-text', self._on_insert_text, textbox
+            )
+            self._signal_tracker.connect(
+                textbox.get_buffer(), 'delete-range', self._on_delete_range, textbox
+            )
 
     # METHODS #
 
@@ -222,7 +242,6 @@ class Plugin(BasePlugin):
             spell.detach()
         text_view.spell_lang = None
 
-
     # SIGNAL HANDLERS #
     def _on_unit_lang_changed(self, unit_view, text_view, language):
         if not self.gtkspell:
@@ -233,7 +252,9 @@ class Plugin(BasePlugin):
 
         tag = enchant_tag(language)
         if tag not in self._seen_languages:
-            self._seen_languages[tag] = find_dictionary(self.enchant, language, self._enchant_languages)
+            self._seen_languages[tag] = find_dictionary(
+                self.enchant, language, self._enchant_languages
+            )
         language = self._seen_languages[tag]
         if language is None:
             # DictionaryDownloadWatcher (wired to LanguageController,
@@ -283,6 +304,7 @@ class Plugin(BasePlugin):
             widget.spell_map_handler = None
             if self.gtkspell is not None:
                 self._queue_activation(widget)
+
         text_view.spell_map_handler = text_view.connect('map', on_map)
 
     def _activate_checker(self, text_view, language):
@@ -324,9 +346,12 @@ class Plugin(BasePlugin):
 
     def _on_insert_text(self, buffer, iter, text, length, text_view):
         """Check a large insert after it, not word by word as it goes in,
-            and one that makes its line too long to check."""
-        if (len(text) >= LARGE_INSERT or getattr(text_view, 'spell_too_long', False)
-                or _line_length(iter) + len(text) > LONGEST_CHECKED_LINE):
+        and one that makes its line too long to check."""
+        if (
+            len(text) >= LARGE_INSERT
+            or getattr(text_view, 'spell_too_long', False)
+            or _line_length(iter) + len(text) > LONGEST_CHECKED_LINE
+        ):
             self._check_again(text_view)
 
     def _on_delete_range(self, buffer, start, end, text_view):

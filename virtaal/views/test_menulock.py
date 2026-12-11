@@ -45,8 +45,15 @@ def test_lock_greys_out_menu_items_but_the_kept_ones_and_the_top_level_menus():
     lock.lock()
 
     # Recent Files is greyed with its items; File and Edit still open.
-    assert _sensitive(items) == {'File': True, 'Open': False, 'Save': False, 'Recent': False,
-                                 'a.po': False, 'Edit': True, 'Paste': True}
+    assert _sensitive(items) == {
+        'File': True,
+        'Open': False,
+        'Save': False,
+        'Recent': False,
+        'a.po': False,
+        'Edit': True,
+        'Paste': True,
+    }
     assert lock.locked
 
 
@@ -67,7 +74,7 @@ def test_a_change_while_locked_is_kept_for_unlock():
     lock = MenuLock(lambda: bar)
     lock.lock()
 
-    items['Save'].set_sensitive(True)   # e.g. the file was modified
+    items['Save'].set_sensitive(True)  # e.g. the file was modified
     items['Open'].set_sensitive(False)
 
     assert not items['Save'].get_sensitive()

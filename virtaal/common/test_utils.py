@@ -26,7 +26,7 @@ def fail_binary_writes(monkeypatch, err=errno.ENOSPC):
             self._f = f
 
         def write(self, data):
-            self._f.write(data[:len(data) // 2])
+            self._f.write(data[: len(data) // 2])
             self._f.flush()
             raise OSError(err, 'injected write failure')
 
@@ -63,14 +63,17 @@ windows_only = pytest.mark.skipif(sys.platform != 'win32', reason='Windows file 
 
 
 @posix_only
-@pytest.mark.parametrize('uri, path', [
-    ('file:///home/user/af.po', '/home/user/af.po'),
-    ('file:///tmp/50%25%20done.po', '/tmp/50% done.po'),
-    ('file:///tmp/%2541.po', '/tmp/%41.po'),
-    ('file:///tmp/a%23b.po', '/tmp/a#b.po'),
-    ('file:///tmp/%E6%96%87%E4%BB%B6.po', '/tmp/文件.po'),
-    ('file://localhost/tmp/af.po', '/tmp/af.po'),
-])
+@pytest.mark.parametrize(
+    'uri, path',
+    [
+        ('file:///home/user/af.po', '/home/user/af.po'),
+        ('file:///tmp/50%25%20done.po', '/tmp/50% done.po'),
+        ('file:///tmp/%2541.po', '/tmp/%41.po'),
+        ('file:///tmp/a%23b.po', '/tmp/a#b.po'),
+        ('file:///tmp/%E6%96%87%E4%BB%B6.po', '/tmp/文件.po'),
+        ('file://localhost/tmp/af.po', '/tmp/af.po'),
+    ],
+)
 def test_path_from_file_uri_decodes_escapes(uri, path):
     assert path_from_file_uri(uri) == path
 
@@ -82,10 +85,13 @@ def test_path_from_file_uri_keeps_an_unescaped_percent(uri):
 
 
 @windows_only
-@pytest.mark.parametrize('uri, path', [
-    ('file:///C:/translations/af.po', r'C:\translations\af.po'),
-    ('file:///C:/tmp/50%25%20done.po', r'C:\tmp\50% done.po'),
-])
+@pytest.mark.parametrize(
+    'uri, path',
+    [
+        ('file:///C:/translations/af.po', r'C:\translations\af.po'),
+        ('file:///C:/tmp/50%25%20done.po', r'C:\tmp\50% done.po'),
+    ],
+)
 def test_path_from_file_uri_gives_a_windows_path(uri, path):
     assert path_from_file_uri(uri) == path
 
@@ -109,7 +115,9 @@ def test_write_file_atomically_replaces_an_existing_file(tmp_path):
 
 
 @pytest.mark.parametrize('err', [errno.ENOSPC, errno.EIO])
-def test_write_file_atomically_failure_keeps_the_old_file_and_no_partial_one(tmp_path, monkeypatch, err):
+def test_write_file_atomically_failure_keeps_the_old_file_and_no_partial_one(
+    tmp_path, monkeypatch, err
+):
     path = tmp_path / 'list.xml'
     path.write_bytes(b'old')
     fail_binary_writes(monkeypatch, err)

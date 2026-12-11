@@ -27,7 +27,9 @@ def _real_storetreeview():
     builder = Gtk.Builder()
     builder.add_from_file('share/virtaal/virtaal.ui')
     mainview = SimpleNamespace(gui=builder)
-    fake_view = SimpleNamespace(controller=SimpleNamespace(main_controller=SimpleNamespace(view=mainview)))
+    fake_view = SimpleNamespace(
+        controller=SimpleNamespace(main_controller=SimpleNamespace(view=mainview))
+    )
     return StoreTreeView(fake_view)
 
 
@@ -49,7 +51,9 @@ def _make_view(column_width, cursor, is_resizing=False):
         get_columns=lambda: [column],
         get_cursor=lambda: cursor,
         set_cursor=lambda *args, **kwargs: calls.append((args, kwargs)),
-        _restart_editing=lambda path, column: calls.append(((path, column), {'start_editing': True})),
+        _restart_editing=lambda path, column: calls.append(
+            ((path, column), {'start_editing': True})
+        ),
         is_resizing=is_resizing,
         _restart_after_allocate=False,
         _restart_idle_id=None,
@@ -101,7 +105,6 @@ def test_on_size_allocate_is_a_noop_when_the_width_is_unchanged():
     assert calls == []
 
 
-
 def test_on_size_allocate_after_a_resize_settles_restarts_editing_once(monkeypatch):
     # Only now are the rows laid out at the new width (#5076).
     monkeypatch.setattr(GLib, 'idle_add', lambda func: func() or 'idle-id')
@@ -125,6 +128,7 @@ def test_on_size_allocate_mid_resize_keeps_the_restart_for_later():
 
     assert calls == []
     assert view._restart_after_allocate is True
+
 
 def test_on_size_allocate_does_nothing_extra_without_a_current_row():
     view, column, calls = _make_view(column_width=1, cursor=(None, None))
@@ -209,6 +213,7 @@ def test_refresh_current_row_does_nothing_without_a_valid_model():
 
 # select_index() #
 
+
 def test_select_index_does_nothing_without_a_valid_model():
     view = SimpleNamespace(get_model=lambda: None)
 
@@ -216,6 +221,7 @@ def test_select_index_does_nothing_without_a_valid_model():
 
 
 # _start_editing_cycle()'s deferred change_cursor() #
+
 
 def test_start_editing_cycle_reruns_set_cursor_on_idle_for_the_same_model(monkeypatch):
     model = StoreTreeModel(['unit0'])
@@ -264,6 +270,7 @@ def test_start_editing_cycle_skips_the_deferred_set_cursor_for_a_stale_model(mon
 
 # set_model() #
 
+
 def test_set_model_wraps_a_real_storemodel():
     view = _real_storetreeview()
 
@@ -305,6 +312,7 @@ def test_set_model_clears_the_cached_visible_range():
 # mark_row_estimated() / mark_row_measured_exactly() / _revalidate_visible_estimated_rows() #
 # - the estimate/exact split's other half, StoreCellRenderer._row_needs_exact_height(),
 # lives in test_storecellrenderer.py.
+
 
 def test_mark_row_estimated_and_measured_exactly_track_by_unit_identity():
     view = _real_storetreeview()
@@ -415,6 +423,7 @@ def test_schedule_revalidate_visible_estimated_rows_coalesces_repeat_calls():
 
 # _keyboard_move() / _move_*() #
 
+
 def test_keyboard_move_does_nothing_without_a_store():
     view = SimpleNamespace(view=SimpleNamespace(controller=SimpleNamespace(get_store=lambda: None)))
 
@@ -432,12 +441,15 @@ def test_keyboard_move_defers_while_a_row_change_is_pending():
 
 def _make_move_view(cursor_move, monkeypatch, timeout_calls=None):
     if timeout_calls is not None:
-        monkeypatch.setattr(GLib, 'timeout_add', lambda ms, func: timeout_calls.append((ms, func)) or 'throttle-id')
+        monkeypatch.setattr(
+            GLib, 'timeout_add', lambda ms, func: timeout_calls.append((ms, func)) or 'throttle-id'
+        )
     cursor = SimpleNamespace(index=0)
 
     def move(offset):
         cursor_move(offset)
         cursor.index += offset
+
     cursor.move = move
     view = SimpleNamespace(
         view=SimpleNamespace(
@@ -469,7 +481,8 @@ def _make_stuck_move_view(monkeypatch):
     view.view.cursor.move = lambda offset: None
     finished = []
     view.view.controller.main_controller = SimpleNamespace(
-        unit_controller=SimpleNamespace(finish_current_unit=lambda: finished.append('finish')))
+        unit_controller=SimpleNamespace(finish_current_unit=lambda: finished.append('finish'))
+    )
     view.refresh_current_row = lambda: finished.append('refresh')
     return view, finished
 
@@ -540,7 +553,10 @@ def test_on_move_throttle_applies_and_keeps_ticking_while_offset_is_pending():
         _pending_move_offset=3,
         _move_throttle_id='throttle-id',
     )
-    view._apply_pending_move = lambda: (calls.append(view._pending_move_offset), setattr(view, '_pending_move_offset', 0))
+    view._apply_pending_move = lambda: (
+        calls.append(view._pending_move_offset),
+        setattr(view, '_pending_move_offset', 0),
+    )
 
     assert StoreTreeView._on_move_throttle(view) is True
     assert calls == [3]
@@ -567,8 +583,10 @@ def test_move_methods_delegate_to_keyboard_move_with_the_right_offset():
 
 # _keyboard_jump() / _move_first() / _move_last() #
 
+
 def _make_jump_view(indices, index):
     from virtaal.controllers.cursor import Cursor
+
     cursor = Cursor(None, indices, circular=False)
     cursor.index = index
     finished = []
@@ -577,7 +595,10 @@ def _make_jump_view(indices, index):
             controller=SimpleNamespace(
                 get_store=lambda: object(),
                 main_controller=SimpleNamespace(
-                    unit_controller=SimpleNamespace(finish_current_unit=lambda: finished.append('finish'))),
+                    unit_controller=SimpleNamespace(
+                        finish_current_unit=lambda: finished.append('finish')
+                    )
+                ),
             ),
             cursor=cursor,
         ),
@@ -661,6 +682,7 @@ def test_move_first_and_last_delegate_to_keyboard_jump():
 
 # _on_button_press() #
 
+
 def test_on_button_press_ignores_clicks_outside_the_treeviews_own_window():
     view = _real_storetreeview()
     event = SimpleNamespace(window=object())  # never equals the real bin window
@@ -709,9 +731,12 @@ def test_on_button_press_does_nothing_extra_when_the_row_is_unchanged():
 
 # _on_cell_edited() #
 
+
 def test_on_cell_edited_advances_when_told_to():
     calls = []
-    view = SimpleNamespace(_keyboard_move=lambda offset, advance: calls.append((offset, advance)) or True)
+    view = SimpleNamespace(
+        _keyboard_move=lambda offset, advance: calls.append((offset, advance)) or True
+    )
 
     result = StoreTreeView._on_cell_edited(view, None, None, True, None, None)
 
@@ -720,17 +745,24 @@ def test_on_cell_edited_advances_when_told_to():
 
 
 def test_on_cell_edited_stays_put_without_advancing():
-    view = SimpleNamespace(_keyboard_move=lambda offset, advance: (_ for _ in ()).throw(AssertionError()))
+    view = SimpleNamespace(
+        _keyboard_move=lambda offset, advance: (_ for _ in ()).throw(AssertionError())
+    )
 
     assert StoreTreeView._on_cell_edited(view, None, None, False, None, None) is True
 
 
 # on_configure_event() / _on_configure_settled() / _on_destroy() #
 
+
 def test_on_configure_event_starts_a_debounce_timer(monkeypatch):
     timeout_calls = []
-    monkeypatch.setattr(GLib, 'timeout_add', lambda ms, func: timeout_calls.append((ms, func)) or 'timer-id')
-    view = SimpleNamespace(_configure_timeout_id=None, is_resizing=False, _on_configure_settled=lambda: None)
+    monkeypatch.setattr(
+        GLib, 'timeout_add', lambda ms, func: timeout_calls.append((ms, func)) or 'timer-id'
+    )
+    view = SimpleNamespace(
+        _configure_timeout_id=None, is_resizing=False, _on_configure_settled=lambda: None
+    )
 
     result = StoreTreeView.on_configure_event(view, None, SimpleNamespace(width=100, height=100))
 
@@ -744,7 +776,9 @@ def test_on_configure_event_cancels_a_previous_pending_timer(monkeypatch):
     removed = []
     monkeypatch.setattr(GLib, 'source_remove', removed.append)
     monkeypatch.setattr(GLib, 'timeout_add', lambda ms, func: 'new-timer-id')
-    view = SimpleNamespace(_configure_timeout_id='old-timer-id', is_resizing=False, _on_configure_settled=lambda: None)
+    view = SimpleNamespace(
+        _configure_timeout_id='old-timer-id', is_resizing=False, _on_configure_settled=lambda: None
+    )
 
     StoreTreeView.on_configure_event(view, None, SimpleNamespace(width=100, height=100))
 
@@ -784,8 +818,11 @@ def test_on_configure_settled_without_a_cursor_restarts_nothing():
     column = _FakeColumn(798)
     column.queue_resize = lambda: None
     view = SimpleNamespace(
-        _configure_timeout_id='timer-id', is_resizing=True, _restart_after_allocate=False,
-        get_columns=lambda: [column], get_cursor=lambda: (None, None),
+        _configure_timeout_id='timer-id',
+        is_resizing=True,
+        _restart_after_allocate=False,
+        get_columns=lambda: [column],
+        get_cursor=lambda: (None, None),
         _window_size=lambda: None,
     )
 
@@ -826,11 +863,11 @@ def test_restart_editing_centred_restarts_and_centres_the_current_row():
     assert calls == [('restart', path, editcol), ('scroll', path, editcol, True, 0.5, 0.0)]
 
 
-
 def test_restart_editing_centred_waits_for_a_resize_started_since():
     calls = []
     view = SimpleNamespace(
-        is_resizing=True, _restart_after_allocate=False,
+        is_resizing=True,
+        _restart_after_allocate=False,
         get_cursor=lambda: (object(), None),
         _restart_editing=lambda *args: calls.append('restart'),
     )
@@ -838,6 +875,7 @@ def test_restart_editing_centred_waits_for_a_resize_started_since():
     assert StoreTreeView._restart_editing_centred(view) is GLib.SOURCE_REMOVE
     assert calls == []
     assert view._restart_after_allocate is True
+
 
 def test_restart_editing_centred_does_nothing_once_the_cursor_is_gone():
     # E.g. the file was closed before the idle ran.
@@ -864,7 +902,8 @@ def test_rows_fit_their_text_after_a_resize_settles():
     language = SimpleNamespace(code='en')
     treeview.view.controller.get_store = lambda: units
     treeview.view.controller.main_controller.lang_controller = SimpleNamespace(
-        source_lang=language, target_lang=language)
+        source_lang=language, target_lang=language
+    )
     treeview.view._treeview = treeview
     treeview.set_model(units)
     # No unit editor here: the row it would be in is left out below.
@@ -897,7 +936,9 @@ def test_rows_fit_their_text_after_a_resize_settles():
 def test_on_destroy_cancels_a_pending_timer(monkeypatch):
     removed = []
     monkeypatch.setattr(GLib, 'source_remove', removed.append)
-    view = SimpleNamespace(_configure_timeout_id='timer-id', _move_throttle_id=None, _restart_idle_id=None)
+    view = SimpleNamespace(
+        _configure_timeout_id='timer-id', _move_throttle_id=None, _restart_idle_id=None
+    )
     view.cancel_pending_move = lambda: StoreTreeView.cancel_pending_move(view)
 
     StoreTreeView._on_destroy(view, None)
@@ -909,7 +950,9 @@ def test_on_destroy_cancels_a_pending_timer(monkeypatch):
 def test_on_destroy_cancels_a_pending_move_throttle_timer(monkeypatch):
     removed = []
     monkeypatch.setattr(GLib, 'source_remove', removed.append)
-    view = SimpleNamespace(_configure_timeout_id=None, _move_throttle_id='timer-id', _restart_idle_id=None)
+    view = SimpleNamespace(
+        _configure_timeout_id=None, _move_throttle_id='timer-id', _restart_idle_id=None
+    )
     view.cancel_pending_move = lambda: StoreTreeView.cancel_pending_move(view)
 
     StoreTreeView._on_destroy(view, None)
@@ -918,11 +961,12 @@ def test_on_destroy_cancels_a_pending_move_throttle_timer(monkeypatch):
     assert view._move_throttle_id is None
 
 
-
 def test_on_destroy_cancels_a_pending_editing_restart(monkeypatch):
     removed = []
     monkeypatch.setattr(GLib, 'source_remove', removed.append)
-    view = SimpleNamespace(_configure_timeout_id=None, _move_throttle_id=None, _restart_idle_id='idle-id')
+    view = SimpleNamespace(
+        _configure_timeout_id=None, _move_throttle_id=None, _restart_idle_id='idle-id'
+    )
     view.cancel_pending_move = lambda: StoreTreeView.cancel_pending_move(view)
 
     StoreTreeView._on_destroy(view, None)
@@ -930,14 +974,18 @@ def test_on_destroy_cancels_a_pending_editing_restart(monkeypatch):
     assert removed == ['idle-id']
     assert view._restart_idle_id is None
 
+
 def test_on_destroy_does_nothing_without_a_pending_timer():
-    view = SimpleNamespace(_configure_timeout_id=None, _move_throttle_id=None, _restart_idle_id=None)
+    view = SimpleNamespace(
+        _configure_timeout_id=None, _move_throttle_id=None, _restart_idle_id=None
+    )
     view.cancel_pending_move = lambda: StoreTreeView.cancel_pending_move(view)
 
     StoreTreeView._on_destroy(view, None)  # must not raise
 
 
 # _window_size() #
+
 
 def test_window_size_returns_none_without_a_toplevel():
     view = SimpleNamespace(get_toplevel=lambda: None)
@@ -963,6 +1011,7 @@ def test_window_size_returns_the_real_size_for_a_realized_window():
 
 
 # _on_cursor_changed() #
+
 
 def test_on_cursor_changed_returns_true_without_a_model():
     treeview = SimpleNamespace(get_model=lambda: None)
@@ -1034,6 +1083,7 @@ def test_on_cursor_changed_do_scroll_gives_up_if_the_cursor_became_invalid(monke
 
 # _on_key_press() / _on_modified() #
 
+
 def test_on_key_press_always_swallows_the_event():
     assert StoreTreeView._on_key_press(SimpleNamespace(), None, None) is True
 
@@ -1049,6 +1099,7 @@ def test_on_modified_emits_the_modified_signal():
 
 
 # set_visible_rows() #
+
 
 def test_set_visible_rows_updates_a_small_change_in_place():
     view = _real_storetreeview()
@@ -1123,8 +1174,8 @@ def test_select_index_with_force_restarts_editing_an_already_selected_row():
     assert started == ['1']
 
 
-
 # _restart_editing() #
+
 
 def _window_with_search_box():
     view = _real_storetreeview()

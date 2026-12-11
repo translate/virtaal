@@ -44,6 +44,7 @@ from release_version import file_version  # noqa: E402
 # path is enough - see module_collection_mode below.
 try:
     import enchant
+
     ENCHANT_DATA = Path(enchant.__file__).parent / "data"
 except ImportError:
     ENCHANT_DATA = None
@@ -59,24 +60,29 @@ version_info = VSVersionInfo(
         prodvers=_ver_tuple,
         mask=0x3F,
         flags=0x0,
-        OS=0x4,       # VOS_NT_WINDOWS32
+        OS=0x4,  # VOS_NT_WINDOWS32
         fileType=0x1,  # VFT_APP
         subtype=0x0,
         date=(0, 0),
     ),
     kids=[
-        StringFileInfo([
-            StringTable('040904B0', [
-                StringStruct('CompanyName', 'Translate'),
-                StringStruct('FileDescription', 'Virtaal'),
-                StringStruct('FileVersion', virtaal_version),
-                StringStruct('InternalName', 'virtaal'),
-                StringStruct('LegalCopyright', common.COPYRIGHT),
-                StringStruct('OriginalFilename', 'virtaal.exe'),
-                StringStruct('ProductName', 'Virtaal'),
-                StringStruct('ProductVersion', virtaal_version),
-            ]),
-        ]),
+        StringFileInfo(
+            [
+                StringTable(
+                    '040904B0',
+                    [
+                        StringStruct('CompanyName', 'Translate'),
+                        StringStruct('FileDescription', 'Virtaal'),
+                        StringStruct('FileVersion', virtaal_version),
+                        StringStruct('InternalName', 'virtaal'),
+                        StringStruct('LegalCopyright', common.COPYRIGHT),
+                        StringStruct('OriginalFilename', 'virtaal.exe'),
+                        StringStruct('ProductName', 'Virtaal'),
+                        StringStruct('ProductVersion', virtaal_version),
+                    ],
+                ),
+            ]
+        ),
         # 1033 = LANG_ENGLISH/SUBLANG_ENGLISH_US, 1200 = Unicode codepage -
         # must match the StringTable's own '040904B0' (same two values,
         # hex-encoded) or Explorer's Properties dialog won't show the
@@ -154,8 +160,13 @@ if not any(Path(entry[0]) == Path("enchant", "checker", "__init__.py") for entry
 _names = {Path(entry[0]).name.lower(): Path(entry[0]) for entry in a.datas + a.binaries}
 if "gtkspell-3.0.typelib" not in _names or "libgtkspell3-3-0.dll" not in _names:
     raise SystemExit("GtkSpell isn't bundled")
-_enchants = sorted({str(Path(entry[0])) for entry in a.datas + a.binaries
-                    if Path(entry[0]).name.lower() == "libenchant-2.dll"})
+_enchants = sorted(
+    {
+        str(Path(entry[0]))
+        for entry in a.datas + a.binaries
+        if Path(entry[0]).name.lower() == "libenchant-2.dll"
+    }
+)
 if _enchants != [str(Path("enchant", "data", "mingw64", "bin", "libenchant-2.dll"))]:
     raise SystemExit("Bundled the wrong enchant: %r" % _enchants)
 

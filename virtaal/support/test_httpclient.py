@@ -26,6 +26,7 @@ from virtaal.support.httpclient import HTTPClient, HTTPRequest, RESTRequest
 # finds. A plain dict-recording stand-in for pycurl.Curl(), since
 # real Curl objects don't support reading back a setopt value.
 
+
 class _RecordingCurl:
     def __init__(self):
         self.opts = {}
@@ -48,6 +49,7 @@ def test_configures_the_ca_bundle_via_certifi(monkeypatch):
 # RESTRequest: URL-building around an optional id and query params.
 # get_effective_url() reflects the built URL directly from the real
 # curl handle, even before any transfer is ever performed.
+
 
 def test_restrequest_leaves_the_url_unchanged_without_an_id_or_params():
     req = RESTRequest('http://example.com/unit', '')
@@ -74,6 +76,7 @@ def test_restrequest_appends_both_an_id_and_params():
 # (only adding genuinely new attributes, as the real code itself does
 # with `self.curl.request = self`), so swap the whole curl attribute
 # for a stub instead.
+
 
 def _signal_after_status(status):
     req = HTTPRequest('http://example.com')
@@ -131,6 +134,7 @@ def test_get_effective_url_reads_it_from_curl():
 # HTTPClient.add()/run(): the request queue and its GLib idle-driven
 # pump - real requests are pure-Python pycurl handles, so a fake
 # CurlMulti isolates this state machine from any actual network I/O.
+
 
 class _FakeCurlMulti:
     def __init__(self):
@@ -193,7 +197,9 @@ def test_add_declines_once_the_queue_is_full(monkeypatch):
 
 def test_add_queues_the_request_and_starts_the_pump(monkeypatch):
     scheduled = []
-    monkeypatch.setattr(GLib, 'timeout_add', lambda interval, func: scheduled.append((interval, func)))
+    monkeypatch.setattr(
+        GLib, 'timeout_add', lambda interval, func: scheduled.append((interval, func))
+    )
     client = _client()
     request = _FakeRequest(curl='handle')
 
@@ -218,6 +224,7 @@ def test_run_does_not_schedule_a_second_timeout_while_already_running(monkeypatc
 
 # HTTPClient.perform(): drains completed/failed handles and reports
 # whether GLib should keep calling it back.
+
 
 def test_perform_stops_the_pump_once_all_handles_are_done():
     client = _client()
@@ -256,8 +263,11 @@ def test_perform_closes_a_completed_request():
 def test_perform_closes_a_failed_request_without_calling_handle_result():
     client = _client()
     client.running = True
-    request = _FakeRequest(handle_result=lambda: (_ for _ in ()).throw(
-        AssertionError('a failed request should not be treated as completed')))
+    request = _FakeRequest(
+        handle_result=lambda: (_ for _ in ()).throw(
+            AssertionError('a failed request should not be treated as completed')
+        )
+    )
     handle = SimpleNamespace(request=request)
     client.requests = {request}
     client.curl.info_read_result = (0, [], [(handle, 42, 'timed out')])
@@ -275,11 +285,18 @@ def test_a_connection_failure_reaches_the_error_callback_once():
     client.add = lambda request: client.requests.add(request)
     successes = []
     errors = []
-    client.get('http://example.com', callback=lambda r, v: successes.append(v),
-               error_callback=lambda r, status: errors.append(status))
+    client.get(
+        'http://example.com',
+        callback=lambda r, v: successes.append(v),
+        error_callback=lambda r, status: errors.append(status),
+    )
     (request,) = client.requests
     handle = SimpleNamespace(request=request)
-    client.curl.info_read_result = (0, [], [(handle, pycurl.E_COULDNT_RESOLVE_HOST, 'Could not resolve host')])
+    client.curl.info_read_result = (
+        0,
+        [],
+        [(handle, pycurl.E_COULDNT_RESOLVE_HOST, 'Could not resolve host')],
+    )
 
     client.perform()
 
@@ -298,8 +315,11 @@ def test_a_refused_connection_reaches_the_error_callback(monkeypatch):
     client = HTTPClient()
     loop = GLib.MainLoop()
     errors = []
-    client.get('http://127.0.0.1:%d/' % port, callback=lambda r, v: loop.quit(),
-               error_callback=lambda r, status: (errors.append(status), loop.quit()))
+    client.get(
+        'http://127.0.0.1:%d/' % port,
+        callback=lambda r, v: loop.quit(),
+        error_callback=lambda r, status: (errors.append(status), loop.quit()),
+    )
     GLib.timeout_add(5000, loop.quit)
 
     loop.run()
@@ -328,8 +348,9 @@ def test_an_error_callback_can_retry_straight_away(monkeypatch):
     assert client.perform() is True
 
     assert retried == [0]
-    assert any(isinstance(r, HTTPRequest) and r.url == 'http://example.com/again'
-               for r in client.requests)
+    assert any(
+        isinstance(r, HTTPRequest) and r.url == 'http://example.com/again' for r in client.requests
+    )
 
 
 def test_a_request_added_from_a_callback_keeps_the_current_pump(monkeypatch):
@@ -337,16 +358,27 @@ def test_a_request_added_from_a_callback_keeps_the_current_pump(monkeypatch):
     monkeypatch.setattr(GLib, 'timeout_add', lambda interval, func: scheduled.append(func))
     client = _client()
     client.running = True
-    client.get('http://example.com', callback=None,
-               error_callback=lambda r, status: client.get('http://example.com/again', callback=None))
+    client.get(
+        'http://example.com',
+        callback=None,
+        error_callback=lambda r, status: client.get('http://example.com/again', callback=None),
+    )
     (request,) = client.requests
-    client.curl.info_read_result = (0, [], [(SimpleNamespace(request=request), pycurl.E_COULDNT_CONNECT, 'refused')])
+    client.curl.info_read_result = (
+        0,
+        [],
+        [(SimpleNamespace(request=request), pycurl.E_COULDNT_CONNECT, 'refused')],
+    )
 
     assert client.perform() is True
     assert scheduled == []
 
     (retry,) = client.requests
-    client.curl.info_read_result = (0, [], [(SimpleNamespace(request=retry), pycurl.E_COULDNT_CONNECT, 'refused')])
+    client.curl.info_read_result = (
+        0,
+        [],
+        [(SimpleNamespace(request=retry), pycurl.E_COULDNT_CONNECT, 'refused')],
+    )
     assert client.perform() is False
     assert client.running is False
 
@@ -365,6 +397,7 @@ def test_close_failed_request_logs_the_url_alongside_the_error(caplog):
 
 
 # HTTPClient.get()
+
 
 def test_get_queues_a_request_and_wires_only_the_given_callbacks():
     client = _client()
@@ -409,6 +442,7 @@ def test_get_sends_an_if_none_match_header_when_an_etag_is_given():
 
 # set_virtaal_useragent()
 
+
 def test_set_virtaal_useragent_is_idempotent_once_already_set():
     client = HTTPClient()
     client.user_agent = 'Virtaal/1.0 (custom)'
@@ -420,6 +454,7 @@ def test_set_virtaal_useragent_is_idempotent_once_already_set():
 
 def test_set_virtaal_useragent_ends_with_the_build_type_and_ci_service(monkeypatch):
     from virtaal.support import httpclient
+
     monkeypatch.setattr(httpclient.platform, 'build_type', lambda: 'frozen')
     monkeypatch.setattr(httpclient.platform, 'ci_name', lambda: 'github-actions')
     monkeypatch.setattr(httpclient.platform, 'is_test_instance', lambda: False)
@@ -433,6 +468,7 @@ def test_set_virtaal_useragent_ends_with_the_build_type_and_ci_service(monkeypat
 
 def test_set_virtaal_useragent_leaves_out_ci_outside_ci(monkeypatch):
     from virtaal.support import httpclient
+
     monkeypatch.setattr(httpclient.platform, 'build_type', lambda: 'source')
     monkeypatch.setattr(httpclient.platform, 'ci_name', lambda: None)
     monkeypatch.setattr(httpclient.platform, 'is_test_instance', lambda: False)
@@ -445,6 +481,7 @@ def test_set_virtaal_useragent_leaves_out_ci_outside_ci(monkeypatch):
 
 def test_set_virtaal_useragent_marks_a_test_instance(monkeypatch):
     from virtaal.support import httpclient
+
     monkeypatch.setattr(httpclient.platform, 'build_type', lambda: 'source')
     monkeypatch.setattr(httpclient.platform, 'ci_name', lambda: None)
     monkeypatch.setattr(httpclient.platform, 'is_test_instance', lambda: True)
@@ -474,7 +511,9 @@ def test_set_virtaal_useragent_reads_the_distro_from_os_release(monkeypatch, tmp
 def test_set_virtaal_useragent_survives_a_malformed_release_file(monkeypatch):
     monkeypatch.setattr(sys, 'platform', 'linux')
     monkeypatch.setattr(os.path, 'isfile', lambda path: path == '/etc/os-release')
-    monkeypatch.setattr(builtins, 'open', lambda path, *a, **k: (_ for _ in ()).throw(OSError('boom')))
+    monkeypatch.setattr(
+        builtins, 'open', lambda path, *a, **k: (_ for _ in ()).throw(OSError('boom'))
+    )
     client = HTTPClient()
 
     client.set_virtaal_useragent()  # must not raise
@@ -527,12 +566,15 @@ def test_loggable_url_leaves_a_url_without_secrets_alone():
     assert httpclient.loggable_url(url) == url
 
 
-@pytest.mark.parametrize('url, logged', [
-    ('https://ann:SECRET123@example.com:8080/tm?q=hi', 'https://***@example.com:8080/tm?q=hi'),
-    ('https://SECRET123@example.com/v2?key=SECRET123', 'https://***@example.com/v2?key=***'),
-    # urlsplit refuses an unclosed IPv6 bracket
-    ('https://[example.com/v2?key=SECRET123', '***'),
-])
+@pytest.mark.parametrize(
+    'url, logged',
+    [
+        ('https://ann:SECRET123@example.com:8080/tm?q=hi', 'https://***@example.com:8080/tm?q=hi'),
+        ('https://SECRET123@example.com/v2?key=SECRET123', 'https://***@example.com/v2?key=***'),
+        # urlsplit refuses an unclosed IPv6 bracket
+        ('https://[example.com/v2?key=SECRET123', '***'),
+    ],
+)
 def test_loggable_url_masks_credentials(url, logged):
     assert httpclient.loggable_url(url) == logged
 

@@ -17,29 +17,40 @@ from codecs import BOM_UTF16_BE, BOM_UTF16_LE
 
 import pytest
 
-PACKAGE_IN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                          "share", "mime", "packages", "virtaal-mimetype.xml.in")
+PACKAGE_IN = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "share",
+    "mime",
+    "packages",
+    "virtaal-mimetype.xml.in",
+)
 
 FREEDESKTOP_XML = "/usr/share/mime/packages/freedesktop.org.xml"
 
 pytestmark = pytest.mark.skipif(
-    not sys.platform.startswith("linux") or not shutil.which("update-mime-database")
+    not sys.platform.startswith("linux")
+    or not shutil.which("update-mime-database")
     or not os.path.exists(FREEDESKTOP_XML),
-    reason="needs GIO's xdgmime backend (Linux) and shared-mime-info")
+    reason="needs GIO's xdgmime backend (Linux) and shared-mime-info",
+)
 
 # The header's user list names everyone who has worked on the TM, so
 # "%Wordfast TM" can sit a few hundred bytes in.
 USER_LISTS = {
     "one user": "%User ID,TT,TT Translate-Toolkit",
-    "team": ("%User ID,AB,AB Anna Botha,CD,CD Carel du Plessis,EF,EF Elsa Fourie,"
-             "GH,GH Gert Human,MT! Machine translation (15),AL! Alignment (10)"),
+    "team": (
+        "%User ID,AB,AB Anna Botha,CD,CD Carel du Plessis,EF,EF Elsa Fourie,"
+        "GH,GH Gert Human,MT! Machine translation (15),AL! Alignment (10)"
+    ),
 }
 
 
 def _wordfast_tm(user_list):
-    return (f"%20261123~020706\t{user_list}\t%TU=00000001\t"
-            "%EN-US\t%Wordfast TM v.5.51w9/00\t%AF-ZA\t%---00000001\t\t\t\t\r\n"
-            "20261123~020706\tAB\t0\tEN-US\tHello\tAF-ZA\tHallo\t\t\t\t\r\n")
+    return (
+        f"%20261123~020706\t{user_list}\t%TU=00000001\t"
+        "%EN-US\t%Wordfast TM v.5.51w9/00\t%AF-ZA\t%---00000001\t\t\t\t\r\n"
+        "20261123~020706\tAB\t0\tEN-US\tHello\tAF-ZA\tHallo\t\t\t\t\r\n"
+    )
 
 
 GUESS = """
@@ -68,8 +79,13 @@ def _guess(tmp_path, samples):
         path.write_bytes(content)
         paths[name] = str(path)
     env = dict(os.environ, XDG_DATA_DIRS=str(data_dir), XDG_DATA_HOME=str(tmp_path / "home"))
-    out = subprocess.run([sys.executable, "-c", GUESS, json.dumps(paths)], env=env,
-                         check=True, capture_output=True, text=True).stdout
+    out = subprocess.run(
+        [sys.executable, "-c", GUESS, json.dumps(paths)],
+        env=env,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
     return json.loads(out)
 
 

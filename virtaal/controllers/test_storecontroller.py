@@ -72,6 +72,7 @@ def _controller():
 
 # destroy() #
 
+
 def test_destroy_with_nothing_open_is_a_noop():
     controller = _controller()
     controller.destroy()  # must not raise
@@ -93,6 +94,7 @@ def test_destroy_deletes_the_project():
 
 
 # get_nplurals() #
+
 
 def test_get_nplurals_uses_own_store_by_default():
     controller = _controller()
@@ -116,6 +118,7 @@ def test_get_nplurals_is_zero_without_a_store():
 
 # get_bundle_filename() #
 
+
 def test_get_bundle_filename_for_a_real_bundle():
     controller = _controller()
     controller.project = SimpleNamespace(store=_fake_bundle("bundle.zip"))
@@ -130,6 +133,7 @@ def test_get_bundle_filename_without_a_project():
 
 
 # get_store_filename() #
+
 
 def test_get_store_filename_empty_without_a_store():
     controller = _controller()
@@ -156,6 +160,7 @@ def test_get_store_filename_for_a_bundle():
 
 
 # get_store_checker()/get_store_stats()/get_store_checks() #
+
 
 def test_get_store_checker_raises_without_a_store():
     controller = _controller()
@@ -198,6 +203,7 @@ def test_get_store_checks_returns_the_store_checks():
 
 # get_unit_celleditor() #
 
+
 def test_get_unit_celleditor_delegates_to_the_unit_controller():
     controller = _controller()
     unit = object()
@@ -207,6 +213,7 @@ def test_get_unit_celleditor_delegates_to_the_unit_controller():
 
 
 # is_modified()/set_modified() #
+
 
 def test_is_modified_reflects_the_flag():
     controller = _controller()
@@ -228,16 +235,22 @@ def test_set_modified_updates_flag_and_saveable():
 
 # unit_controller property #
 
+
 def test_unit_controller_setter_connects_without_a_previous_one():
     controller = _controller()
     controller._unit_controller = None
     connected = []
-    new_unitcontroller = SimpleNamespace(connect=lambda sig, cb: connected.append((sig, cb)) or 'handler-1')
+    new_unitcontroller = SimpleNamespace(
+        connect=lambda sig, cb: connected.append((sig, cb)) or 'handler-1'
+    )
 
     controller.unit_controller = new_unitcontroller
 
     assert controller._unit_controller is new_unitcontroller
-    assert connected == [('unit-modified', controller._unit_modified), ('unit-done', controller._unit_done)]
+    assert connected == [
+        ('unit-modified', controller._unit_modified),
+        ('unit-done', controller._unit_done),
+    ]
     assert controller.handler_ids['unitview.unit-modified'] == 'handler-1'
 
 
@@ -259,8 +272,10 @@ def test_unit_controller_setter_disconnects_the_previous_one():
 
 # save_unsaved_copies() #
 
+
 def _unsaved_copy_controller(monkeypatch, tmp_path, filename, target_lang='af', source_lang='en'):
     from virtaal.common import pan_app
+
     monkeypatch.setattr(pan_app, 'get_config_dir', lambda: str(tmp_path / 'config'))
     controller = _controller()
     controller._modified = True
@@ -272,7 +287,8 @@ def _unsaved_copy_controller(monkeypatch, tmp_path, filename, target_lang='af', 
         get_source_language=lambda: source_lang,
         get_target_language=lambda: target_lang,
         get_store_type=lambda: 'Gettext PO file',
-        write_copy=lambda fileobj: fileobj.write(b'msgid "a"\nmsgstr "b"\n'))
+        write_copy=lambda fileobj: fileobj.write(b'msgid "a"\nmsgstr "b"\n'),
+    )
     return controller, prepared
 
 
@@ -281,12 +297,17 @@ def _unsaved_folder(tmp_path):
 
 
 def _copies(tmp_path):
-    return sorted(p.name for p in _unsaved_folder(tmp_path).iterdir() if not p.name.endswith('.json'))
+    return sorted(
+        p.name for p in _unsaved_folder(tmp_path).iterdir() if not p.name.endswith('.json')
+    )
 
 
 def test_save_unsaved_copies_writes_a_copy_and_a_note_in_the_config_dir(monkeypatch, tmp_path):
     import json
-    controller, prepared = _unsaved_copy_controller(monkeypatch, tmp_path, '/work/af/messages.po.gz')
+
+    controller, prepared = _unsaved_copy_controller(
+        monkeypatch, tmp_path, '/work/af/messages.po.gz'
+    )
 
     assert controller.save_unsaved_copies()
 
@@ -305,34 +326,56 @@ def test_save_unsaved_copies_writes_a_copy_and_a_note_in_the_config_dir(monkeypa
         assert os.stat(_unsaved_folder(tmp_path)).st_mode & 0o777 == 0o700
 
 
-def test_save_unsaved_copies_keeps_same_named_files_of_different_languages_apart(monkeypatch, tmp_path):
+def test_save_unsaved_copies_keeps_same_named_files_of_different_languages_apart(
+    monkeypatch, tmp_path
+):
     # e.g. af/messages.po and de/messages.po from the same project.
     import json
+
     for lang in ('af', 'de'):
         controller, _prepared = _unsaved_copy_controller(
-            monkeypatch, tmp_path, '/work/%s/messages.po' % lang, target_lang=lang)
+            monkeypatch, tmp_path, '/work/%s/messages.po' % lang, target_lang=lang
+        )
         assert controller.save_unsaved_copies()
 
     names = _copies(tmp_path)
     assert [n.split('-')[2] for n in names] == ['af', 'de']
-    notes = [json.loads((_unsaved_folder(tmp_path) / (n + '.json')).read_text(encoding='utf-8')) for n in names]
-    assert [n['file'] for n in notes] == [os.path.abspath('/work/af/messages.po'), os.path.abspath('/work/de/messages.po')]
+    notes = [
+        json.loads((_unsaved_folder(tmp_path) / (n + '.json')).read_text(encoding='utf-8'))
+        for n in names
+    ]
+    assert [n['file'] for n in notes] == [
+        os.path.abspath('/work/af/messages.po'),
+        os.path.abspath('/work/de/messages.po'),
+    ]
 
 
 def test_save_unsaved_copies_numbers_a_name_already_taken(monkeypatch, tmp_path):
     import time
-    monkeypatch.setattr(time, 'strftime', lambda fmt, *a: '20261123-101500' if '%H%M%S' in fmt else 'T')
+
+    monkeypatch.setattr(
+        time, 'strftime', lambda fmt, *a: '20261123-101500' if '%H%M%S' in fmt else 'T'
+    )
     for _ in range(3):
-        controller, _prepared = _unsaved_copy_controller(monkeypatch, tmp_path, '/work/af/messages.po')
+        controller, _prepared = _unsaved_copy_controller(
+            monkeypatch, tmp_path, '/work/af/messages.po'
+        )
         assert controller.save_unsaved_copies()
 
     assert _copies(tmp_path) == [
-        '20261123-101500-af-messages-2.po', '20261123-101500-af-messages-3.po', '20261123-101500-af-messages.po']
+        '20261123-101500-af-messages-2.po',
+        '20261123-101500-af-messages-3.po',
+        '20261123-101500-af-messages.po',
+    ]
 
 
 @pytest.mark.parametrize('lang', ['../../escaped', '/tmp/escaped', '..', 'a\\..\\b'])
-def test_save_unsaved_copies_keeps_a_hostile_language_code_in_the_folder(monkeypatch, tmp_path, lang):
-    controller, _prepared = _unsaved_copy_controller(monkeypatch, tmp_path, '/work/messages.po', target_lang=lang)
+def test_save_unsaved_copies_keeps_a_hostile_language_code_in_the_folder(
+    monkeypatch, tmp_path, lang
+):
+    controller, _prepared = _unsaved_copy_controller(
+        monkeypatch, tmp_path, '/work/messages.po', target_lang=lang
+    )
 
     assert controller.save_unsaved_copies()
 
@@ -341,11 +384,17 @@ def test_save_unsaved_copies_keeps_a_hostile_language_code_in_the_folder(monkeyp
     assert list((tmp_path / 'config').iterdir()) == [_unsaved_folder(tmp_path)]
 
 
-def test_save_unsaved_copies_falls_back_to_the_languages_chosen_in_the_window(monkeypatch, tmp_path):
+def test_save_unsaved_copies_falls_back_to_the_languages_chosen_in_the_window(
+    monkeypatch, tmp_path
+):
     controller, _prepared = _unsaved_copy_controller(
-        monkeypatch, tmp_path, '/work/messages.po', target_lang=None, source_lang=None)
-    controller.main_controller = SimpleNamespace(lang_controller=SimpleNamespace(
-        source_lang=SimpleNamespace(code='en'), target_lang=SimpleNamespace(code='zu')))
+        monkeypatch, tmp_path, '/work/messages.po', target_lang=None, source_lang=None
+    )
+    controller.main_controller = SimpleNamespace(
+        lang_controller=SimpleNamespace(
+            source_lang=SimpleNamespace(code='en'), target_lang=SimpleNamespace(code='zu')
+        )
+    )
 
     assert controller.save_unsaved_copies()
 
@@ -354,16 +403,21 @@ def test_save_unsaved_copies_falls_back_to_the_languages_chosen_in_the_window(mo
 
 def test_save_unsaved_copies_names_a_bundle_copy_after_its_member(monkeypatch, tmp_path):
     import json
+
     controller, _prepared = _unsaved_copy_controller(monkeypatch, tmp_path, '/tmp/tmpXYZ.po')
     controller.project = SimpleNamespace(
-        store=_fake_bundle('/work/project.zip'), get_proj_filename=lambda name: 'trans/af.xlf')
+        store=_fake_bundle('/work/project.zip'), get_proj_filename=lambda name: 'trans/af.xlf'
+    )
 
     assert controller.save_unsaved_copies()
 
     [name] = _copies(tmp_path)
     assert name.endswith('-af-af.xlf')
     note = json.loads((_unsaved_folder(tmp_path) / (name + '.json')).read_text(encoding='utf-8'))
-    assert (note['file'], note['bundle_member']) == (os.path.abspath('/work/project.zip'), 'trans/af.xlf')
+    assert (note['file'], note['bundle_member']) == (
+        os.path.abspath('/work/project.zip'),
+        'trans/af.xlf',
+    )
 
 
 def test_save_unsaved_copies_does_nothing_without_unsaved_changes(monkeypatch, tmp_path):
@@ -378,18 +432,24 @@ def test_save_unsaved_copies_does_nothing_without_unsaved_changes(monkeypatch, t
 
 def test_save_unsaved_copies_fails_and_leaves_nothing_when_it_cannot_write(monkeypatch, tmp_path):
     controller, _prepared = _unsaved_copy_controller(monkeypatch, tmp_path, '/work/af.po')
+
     def fail(fileobj):
         raise OSError('disk full')
+
     controller.store.write_copy = fail
 
     assert not controller.save_unsaved_copies()
     assert os.listdir(_unsaved_folder(tmp_path)) == []
 
 
-def test_save_unsaved_copies_fails_and_leaves_nothing_when_it_cannot_write_the_note(monkeypatch, tmp_path):
+def test_save_unsaved_copies_fails_and_leaves_nothing_when_it_cannot_write_the_note(
+    monkeypatch, tmp_path
+):
     controller, _prepared = _unsaved_copy_controller(monkeypatch, tmp_path, '/work/af.po')
+
     def fail():
         raise OSError('disk full')
+
     controller.store.get_store_type = fail
 
     assert not controller.save_unsaved_copies()
@@ -397,6 +457,7 @@ def test_save_unsaved_copies_fails_and_leaves_nothing_when_it_cannot_write_the_n
 
 
 # select_unit() #
+
 
 def test_select_unit_is_a_noop_when_already_selected():
     controller = _controller()
@@ -446,6 +507,7 @@ def test_select_unit_defaults_to_index_zero_when_not_found():
 
 # close_file() #
 
+
 def test_close_file_resets_state_and_emits_store_closed():
     controller = _controller()
     controller.project = object()
@@ -478,6 +540,7 @@ def test_close_file_resets_state_and_emits_store_closed():
 # open_file() - plain (non-bundle, non-converter-format) path #
 # The .zip/converter-format branches aren't covered here: translate-toolkit
 # dropped the modules the .zip branch needs entirely (translate/virtaal#3632).
+
 
 def _open_file_controller(monkeypatch, units):
     monkeypatch.setattr(
@@ -546,7 +609,9 @@ def test_open_file_forces_saveas_and_renames_a_pot_template(monkeypatch):
     assert controller.read_only_notice_calls == ['hidden']
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="os.chmod doesn't model POSIX write permission on Windows")
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="os.chmod doesn't model POSIX write permission on Windows"
+)
 def test_open_file_forces_saveas_and_shows_notice_for_a_readonly_file(monkeypatch, tmp_path):
     unit = object()
     controller = _open_file_controller(monkeypatch, units=[unit])
@@ -573,6 +638,7 @@ def test_open_file_strips_the_directory_when_forced_saveas_and_forget_dir(monkey
 
 # open_file() - bundle (.zip) path #
 
+
 class _FakeProject:
     """A stand-in for virtaal.support.project.Project - constructed the
     same way _open_bundle() builds the real one."""
@@ -590,6 +656,7 @@ class _FakeProject:
 def _patch_project(monkeypatch, store):
     import virtaal.support.bundleprojstore as bundleprojstore
     import virtaal.support.project as project
+
     monkeypatch.setattr(bundleprojstore, 'BundleProjectStore', lambda filename: store)
     monkeypatch.setattr(project, 'Project', _FakeProject)
     return bundleprojstore
@@ -636,6 +703,7 @@ def test_revert_file_reopens_the_current_store_filename():
 
 
 # save_file() - plain (non-project) path #
+
 
 def test_save_file_plain_saves_and_marks_clean():
     controller = _controller()
@@ -699,10 +767,14 @@ def _broken():
     raise RuntimeError('not ready')
 
 
-@pytest.mark.parametrize('view', [
-    SimpleNamespace(hide_read_only_notice=_broken),
-    SimpleNamespace(),
-], ids=['raises', 'missing'])
+@pytest.mark.parametrize(
+    'view',
+    [
+        SimpleNamespace(hide_read_only_notice=_broken),
+        SimpleNamespace(),
+    ],
+    ids=['raises', 'missing'],
+)
 def test_save_file_logs_a_failure_after_the_write_instead_of_raising(caplog, view):
     controller, saved = _plain_save_controller(view)
     emitted = []
@@ -826,10 +898,12 @@ def test_save_file_project_save_as_leaves_the_opened_bundle_alone(tmp_path):
 
 def test_save_file_project_opens_the_real_file_in_binary_mode(tmp_path):
     real_file = tmp_path / 'source.po'
-    real_file.write_bytes((
-        'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n'
-        '\nmsgid "coffee"\nmsgstr "café ☕"\n'
-    ).encode())
+    real_file.write_bytes(
+        (
+            'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n'
+            '\nmsgid "coffee"\nmsgstr "café ☕"\n'
+        ).encode()
+    )
 
     controller = _controller()
     controller.project = SimpleNamespace(
@@ -859,6 +933,7 @@ def test_save_file_project_opens_the_real_file_in_binary_mode(tmp_path):
 
 # binary_export() #
 
+
 def test_binary_export_writes_the_compiled_store(monkeypatch, tmp_path):
     calls = []
 
@@ -880,6 +955,7 @@ def test_binary_export_writes_the_compiled_store(monkeypatch, tmp_path):
 
 
 # update_file() #
+
 
 def test_update_file_opens_a_new_file_when_none_is_open():
     controller = _controller()
@@ -934,7 +1010,9 @@ def test_update_file_refuses_a_template_with_nothing_to_translate(tmp_path):
     template = tmp_path / "empty.pot"
     template.write_text('msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n')
     controller = _controller()
-    store = controller.store = SimpleNamespace(update_file=lambda filename: pytest.fail("store updated"))
+    store = controller.store = SimpleNamespace(
+        update_file=lambda filename: pytest.fail("store updated")
+    )
     controller._view = SimpleNamespace(load_store=lambda store: pytest.fail("view cleared"))
 
     with pytest.raises(ValueError, match='nothing to translate'):
@@ -943,13 +1021,13 @@ def test_update_file_refuses_a_template_with_nothing_to_translate(tmp_path):
     assert controller.store is store
 
 
-
 def test_update_file_shows_the_open_file_again_when_the_update_fails(tmp_path):
     # #4840: the view was cleared before the update and never reloaded.
     controller = _controller()
 
     def fail(filename):
         raise ValueError('cannot update')
+
     store = controller.store = SimpleNamespace(update_file=fail)
     indices = []
     cursor = controller.cursor = SimpleNamespace(index=3, force_index=indices.append)
@@ -972,6 +1050,7 @@ def test_update_file_shows_the_open_file_again_when_the_update_fails(tmp_path):
 
 # update_store_checks() #
 
+
 def test_update_store_checks_raises_without_a_store():
     controller = _controller()
     with pytest.raises(ValueError):
@@ -991,25 +1070,32 @@ def test_update_store_checks_delegates_to_the_store():
 
 # compare_stats() #
 
+
 def test_compare_stats_shows_before_and_after_counts():
     # A dismissable notice, not a blocking modal (#3808).
     controller = _controller()
     shown = []
     controller.main_controller = SimpleNamespace(
-        show_template_update_notice=lambda title, before, after: shown.append((title, before, after)))
+        show_template_update_notice=lambda title, before, after: shown.append(
+            (title, before, after)
+        )
+    )
     oldstats = {'translated': [1], 'fuzzy': [1, 2], 'untranslated': []}
     newstats = {'translated': [1, 2, 3], 'fuzzy': [], 'untranslated': [1]}
 
     controller.compare_stats(oldstats, newstats)
 
-    assert shown == [(
-        "File Updated",
-        {'translated': 1, 'fuzzy': 2, 'untranslated': 0, 'total': 3},
-        {'translated': 3, 'fuzzy': 0, 'untranslated': 1, 'total': 4},
-    )]
+    assert shown == [
+        (
+            "File Updated",
+            {'translated': 1, 'fuzzy': 2, 'untranslated': 0, 'total': 3},
+            {'translated': 3, 'fuzzy': 0, 'untranslated': 1, 'total': 4},
+        )
+    ]
 
 
 # event handlers #
+
 
 def test_on_controller_registered_wires_up_lang_signals():
     controller = _controller()
@@ -1027,7 +1113,9 @@ def test_on_controller_registered_wires_up_lang_signals():
             pass
 
     main_controller = _MainController()
-    main_controller.lang_controller.connect = lambda sig, cb: main_controller.lang_controller.connections.append((sig, cb))
+    main_controller.lang_controller.connect = lambda sig, cb: (
+        main_controller.lang_controller.connections.append((sig, cb))
+    )
     controller._controller_register_id = 'reg-id'
 
     controller._on_controller_registered(main_controller, main_controller.lang_controller)
@@ -1053,7 +1141,9 @@ def test_on_controller_registered_stays_connected_until_the_checks_controller():
     controller._on_controller_registered(main_controller, main_controller.lang_controller)
     assert disconnected == []
 
-    main_controller.checks_controller = SimpleNamespace(connect=lambda sig, cb: connections.append((sig, cb)))
+    main_controller.checks_controller = SimpleNamespace(
+        connect=lambda sig, cb: connections.append((sig, cb))
+    )
     controller._on_controller_registered(main_controller, main_controller.checks_controller)
 
     assert connections == [('unit-checked', controller._on_unit_checked)]
@@ -1097,8 +1187,9 @@ def _lang_controller(changed):
     controller = _controller()
     modified = []
     controller.set_modified = modified.append
-    controller.store = SimpleNamespace(set_source_language=lambda code: changed,
-                                       set_target_language=lambda code: changed)
+    controller.store = SimpleNamespace(
+        set_source_language=lambda code: changed, set_target_language=lambda code: changed
+    )
     return controller, modified
 
 
@@ -1133,6 +1224,7 @@ def test_filling_in_a_files_languages_on_open_does_not_mark_it_modified(handler)
 
 
 # _unit_modified() #
+
 
 def test_unit_modified_ignores_a_signal_with_no_store_open():
     controller = _controller()
@@ -1243,6 +1335,7 @@ def test_unit_modified_ignores_an_equal_unit_from_a_replaced_store():
 
 # _unit_done() #
 
+
 class _StatsStore(_UnitsStore):
     def __init__(self, units, changed, checks_changed=False):
         super().__init__(units)
@@ -1293,7 +1386,9 @@ def test_unit_done_finds_a_unit_the_cursor_already_left():
 
 def test_unit_done_rechecks_the_unit_and_emits_checks_changed():
     units = [object(), object()]
-    controller, emitted = _unit_done_controller(units, changed=False, cursor_unit=units[1], checks_changed=True)
+    controller, emitted = _unit_done_controller(
+        units, changed=False, cursor_unit=units[1], checks_changed=True
+    )
     controller.cursor.index = 1
 
     controller._unit_done(None, units[1], True)
@@ -1304,7 +1399,9 @@ def test_unit_done_rechecks_the_unit_and_emits_checks_changed():
 
 def test_unit_done_does_not_recheck_an_unmodified_unit():
     units = [object()]
-    controller, emitted = _unit_done_controller(units, changed=False, cursor_unit=units[0], checks_changed=True)
+    controller, emitted = _unit_done_controller(
+        units, changed=False, cursor_unit=units[0], checks_changed=True
+    )
 
     controller._unit_done(None, units[0], False)
 

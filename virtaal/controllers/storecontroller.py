@@ -36,7 +36,7 @@ class StoreController(BaseController):
 
         self.main_controller = main_controller
         self.main_controller.store_controller = self
-        self._unit_controller = None # This is set by UnitController itself when it is created
+        self._unit_controller = None  # This is set by UnitController itself when it is created
 
         self.cursor = None
         self.handler_ids = {}
@@ -46,20 +46,23 @@ class StoreController(BaseController):
         self.store = None
         self._view = None
 
-        self._controller_register_id = self.main_controller.connect('controller-registered', self._on_controller_registered)
+        self._controller_register_id = self.main_controller.connect(
+            'controller-registered', self._on_controller_registered
+        )
 
     def destroy(self):
         if self.project:
             del self.project
-
 
     # ACCESSORS #
 
     def _getview(self):
         if not self._view:
             from virtaal.views.storeview import StoreView
+
             self._view = StoreView(self)
         return self._view
+
     view = property(_getview)
 
     def get_nplurals(self, store=None):
@@ -71,6 +74,7 @@ class StoreController(BaseController):
         """Returns the file name of the bundle archive, if we are working with one."""
         if self.project:
             from virtaal.support.bundleprojstore import BundleProjectStore
+
             if isinstance(self.project.store, BundleProjectStore):
                 return self.project.store.zip.filename
         return None
@@ -80,14 +84,15 @@ class StoreController(BaseController):
 
     def get_store_filename(self):
         """Returns a display-friendly string representing the current open
-            store's file name. If a bundle is currently open, this method will
-            return a file name in the format "bundle.zip:some_file.xlf"."""
+        store's file name. If a bundle is currently open, this method will
+        return a file name in the format "bundle.zip:some_file.xlf"."""
         store = self.get_store()
         if not store:
             return ''
         filename = ''
         if self.project:
             from virtaal.support.bundleprojstore import BundleProjectStore
+
             if isinstance(self.project.store, BundleProjectStore):
                 # This should always be the case
                 filename = self.project.store.zip.filename + ':'
@@ -118,7 +123,7 @@ class StoreController(BaseController):
 
     def get_unit_celleditor(self, unit):
         """Load the given unit in via the C{UnitController} and return
-            the C{Gtk.CellEditable} it creates."""
+        the C{Gtk.CellEditable} it creates."""
         return self.unit_controller.load_unit(unit)
 
     def is_modified(self):
@@ -139,17 +144,21 @@ class StoreController(BaseController):
                 if key in self.handler_ids:
                     self.unit_controller.disconnect(self.handler_ids.pop(key))
         self._unit_controller = unitcont
-        self.handler_ids['unitview.unit-modified'] = self.unit_controller.connect('unit-modified', self._unit_modified)
+        self.handler_ids['unitview.unit-modified'] = self.unit_controller.connect(
+            'unit-modified', self._unit_modified
+        )
         # A unit's workflow state is only written to it once it is done.
-        self.handler_ids['unitview.unit-done'] = self.unit_controller.connect('unit-done', self._unit_done)
-    unit_controller = property(_get_unitcontroller, _set_unitcontroller)
+        self.handler_ids['unitview.unit-done'] = self.unit_controller.connect(
+            'unit-done', self._unit_done
+        )
 
+    unit_controller = property(_get_unitcontroller, _set_unitcontroller)
 
     # METHODS #
     def select_unit(self, unit, force=False):
         """Select the specified unit and scroll to it.
-            Note that, because we change units via the cursor, the unit to
-            select must be valid according to the cursor."""
+        Note that, because we change units via the cursor, the unit to
+        select must be valid according to the cursor."""
         if self.cursor.deref() is unit:
             # Unit is already selected; no need to do more work
             return
@@ -157,6 +166,7 @@ class StoreController(BaseController):
         i = self.store.index_of(unit)
         if i is None:
             import logging
+
             logging.debug('Unit not found: %r' % (unit,))
             i = 0
 
@@ -171,29 +181,33 @@ class StoreController(BaseController):
         from virtaal.models.storemodel import StoreModel
         from virtaal.support import bundleprojstore
         from virtaal.support.project import Project
+
         self.project = Project(bundleprojstore.BundleProjectStore(filename))
 
         if not len(self.project.store.transfiles):
             # FIXME: Ask the user to select a source file to convert?
             if not len(self.project.store.sourcefiles):
-                raise bundleprojstore.InvalidBundleError('No source or translatable files in bundle')
+                raise bundleprojstore.InvalidBundleError(
+                    'No source or translatable files in bundle'
+                )
             self.project.convert_forward(self.project.store.sourcefiles[0])
 
         # FIXME: Ask the user which translatable file to open?
         transfile = self.project.get_file(self.project.store.transfiles[0])
         self.real_filename = transfile.name
         logging.info(
-            'Editing translation file %s:%s' %
-            (filename, self.project.store.transfiles[0])
+            'Editing translation file %s:%s' % (filename, self.project.store.transfiles[0])
         )
         self.store = StoreModel(transfile, self)
 
     def _open_plain(self, filename):
         from virtaal.models.storemodel import StoreModel
+
         self.store = StoreModel(filename, self)
 
     def _rename_pot_template(self, filename, force_saveas):
         import re
+
         pot_re = re.compile(r"\.pot(\.gz|\.bz2)?$")
         if pot_re.search(filename):
             force_saveas = True
@@ -203,7 +217,7 @@ class StoreController(BaseController):
 
     def _is_readonly(self, filename):
         """Whether the file actually opened (the bundle itself for a
-            .zip, not its extracted temp copy) can't be written to."""
+        .zip, not its extracted temp copy) can't be written to."""
         return os.path.isfile(filename) and not os.access(filename, os.W_OK)
 
     def open_file(self, filename, uri='', forget_dir=False):
@@ -244,6 +258,7 @@ class StoreController(BaseController):
             self.main_controller.view.hide_read_only_notice()
 
         from .cursor import Cursor
+
         self.cursor = Cursor(self.store, self.store.stats['total'], circular=False)
 
         self.view.load_store(self.store)
@@ -271,14 +286,20 @@ class StoreController(BaseController):
             filename = bundle
             member = self.project.get_proj_filename(self.store.get_filename())
         lang_controller = getattr(self.main_controller, 'lang_controller', None)
+
         def language(get_language, chosen):
             # The file's own, else the pair chosen in the window.
             try:
                 return get_language() or getattr(chosen, 'code', None)
             except Exception:
                 return getattr(chosen, 'code', None)
-        source_lang = language(self.store.get_source_language, getattr(lang_controller, 'source_lang', None))
-        target_lang = language(self.store.get_target_language, getattr(lang_controller, 'target_lang', None))
+
+        source_lang = language(
+            self.store.get_source_language, getattr(lang_controller, 'source_lang', None)
+        )
+        target_lang = language(
+            self.store.get_target_language, getattr(lang_controller, 'target_lang', None)
+        )
         return [(self.store, filename, member, source_lang, target_lang)]
 
     def save_unsaved_copies(self):
@@ -303,14 +324,21 @@ class StoreController(BaseController):
                 logging.exception("Couldn't keep a copy of the unsaved changes to %s", filename)
                 kept = False
                 continue
-            logging.warning("Quitting on a signal: unsaved changes to %s kept in %s (details in %s), "
-                            "the file itself is unchanged", filename, copy, note)
+            logging.warning(
+                "Quitting on a signal: unsaved changes to %s kept in %s (details in %s), "
+                "the file itself is unchanged",
+                filename,
+                copy,
+                note,
+            )
         return kept
 
     def save_file(self, filename=None):
         self.unit_controller.prepare_for_save()
         if self.project is None:
-            self.store.save_file(filename) # store.save_file() will raise an appropriate exception if necessary
+            self.store.save_file(
+                filename
+            )  # store.save_file() will raise an appropriate exception if necessary
         else:
             # self.store is a temporary copy; filename names the bundle.
             self.store.save_file()
@@ -341,6 +369,7 @@ class StoreController(BaseController):
                 step()
             except Exception:
                 import logging
+
                 logging.exception('StoreController.save_file(): after the write')
 
     def _mark_undo_clean(self):
@@ -352,9 +381,10 @@ class StoreController(BaseController):
             undo_controller.model.mark_clean()
 
     def binary_export(self, filename):
-        #TODO: confirm file extension is correct
-        #TODO: confirm that there is something translated in the store
+        # TODO: confirm file extension is correct
+        # TODO: confirm that there is something translated in the store
         from translate.tools.pocompile import POCompile
+
         compiler = POCompile()
         binary_output = open(filename, 'wb')
         binary_output.write(compiler.convertstore(self.store._trans_store))
@@ -366,10 +396,13 @@ class StoreController(BaseController):
         self.store = None
         self.set_modified(False)
         self.main_controller.view.hide_read_only_notice()
-        self.view.hide() # This MUST be called BEFORE `self.cursor = None`
-        self.emit('store-closed') # This should be emitted BEFORE `self.cursor = None` to allow any other modules to disconnect from the cursor
+        self.view.hide()  # This MUST be called BEFORE `self.cursor = None`
+        self.emit(
+            'store-closed'
+        )  # This should be emitted BEFORE `self.cursor = None` to allow any other modules to disconnect from the cursor
         self.cursor = None
         import gc
+
         gc.collect()
 
     def revert_file(self):
@@ -377,11 +410,12 @@ class StoreController(BaseController):
 
     def update_file(self, filename, uri=''):
         if not self.store:
-            #FIXME: we should never allow updates if no file is already open
+            # FIXME: we should never allow updates if no file is already open
             self.open_file(filename, uri=uri)
             return
 
         from translate.storage import factory
+
         template = factory.getobject(filename)
         if not any(unit.istranslatable() for unit in template.units):
             raise ValueError('The file contains nothing to translate.')
@@ -404,6 +438,7 @@ class StoreController(BaseController):
         # Don't force Save As (#3808) - the file already has a real path.
 
         from .cursor import Cursor
+
         self.cursor = Cursor(self.store, self.store.stats['total'], circular=False)
 
         self.view.load_store(self.store)
@@ -424,8 +459,12 @@ class StoreController(BaseController):
             result['total'] = sum(result.values())
             return result
 
-        #l10n: this refers to updating a file to a new template (POT file)
-        self.main_controller.show_template_update_notice(_("File Updated"), counts(oldstats), counts(newstats))
+        self.main_controller.show_template_update_notice(
+            # l10n: this refers to updating a file to a new template (POT file)
+            _("File Updated"),
+            counts(oldstats),
+            counts(newstats),
+        )
 
     # EVENT HANDLERS #
     def _on_controller_registered(self, main_controller, controller):
@@ -452,7 +491,7 @@ class StoreController(BaseController):
 
     def update_unit_stats(self, unit, modified=True):
         """Move C{unit} to the stats lists for its current state and, if
-            C{modified}, recheck it."""
+        C{modified}, recheck it."""
         if self.store is None or not self.store.stats:
             return
         index = self.store.index_of(unit)
@@ -487,6 +526,7 @@ class StoreController(BaseController):
 def _filename_part(text, default):
     """text as a safe part of a file name: no path separators or dots."""
     import re
+
     return re.sub(r'[^\w@+-]+', '_', text or '').strip('_') or default
 
 
@@ -506,7 +546,11 @@ def _write_unsaved_copy(store, filename, member, source_lang, target_lang):
     folder = os.path.join(pan_app.get_config_dir(), 'unsaved')
     os.makedirs(folder, mode=0o700, exist_ok=True)
     stamp = time.strftime('%Y%m%d-%H%M%S')
-    prefix = '%s-%s-%s' % (stamp, _filename_part(target_lang, 'und'), _filename_part(stem, 'untitled'))
+    prefix = '%s-%s-%s' % (
+        stamp,
+        _filename_part(target_lang, 'und'),
+        _filename_part(stem, 'untitled'),
+    )
     ext = '.' + _filename_part(ext[1:], 'txt') if ext else ''
     for n in range(1, 1000):
         path = os.path.join(folder, prefix + ('-%d' % n if n > 1 else '') + ext)
@@ -525,15 +569,18 @@ def _write_unsaved_copy(store, filename, member, source_lang, target_lang):
         raise
     note = path + '.json'
     try:
-        _write_note(note, {
-            'file': os.path.abspath(filename) if filename else None,
-            'bundle_member': member,
-            'source_language': source_lang,
-            'target_language': target_lang,
-            'format': store.get_store_type(),
-            'extension': os.path.splitext(name)[1],
-            'time': time.strftime('%Y-%m-%dT%H:%M:%S%z'),
-        })
+        _write_note(
+            note,
+            {
+                'file': os.path.abspath(filename) if filename else None,
+                'bundle_member': member,
+                'source_language': source_lang,
+                'target_language': target_lang,
+                'format': store.get_store_type(),
+                'extension': os.path.splitext(name)[1],
+                'time': time.strftime('%Y-%m-%dT%H:%M:%S%z'),
+            },
+        )
     except Exception:
         os.remove(path)
         raise
@@ -542,6 +589,7 @@ def _write_unsaved_copy(store, filename, member, source_lang, target_lang):
 
 def _write_note(note, details):
     import json
+
     with open(note, 'x', encoding='utf-8') as f:
         try:
             json.dump(details, f, ensure_ascii=False, indent=1)

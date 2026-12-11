@@ -40,15 +40,30 @@ def unix_signal_add():
     try:
         gi.require_version('GLibUnix', '2.0')
         from gi.repository import GLibUnix
+
         return GLibUnix.signal_add
     except (ValueError, ImportError, AttributeError):
         return GLib.unix_signal_add
 
 
-EVENTS = ('object:children-changed', 'object:state-changed', 'object:property-change', 'object:text-changed',
-          'object:text-caret-moved', 'object:active-descendant-changed', 'object:selection-changed',
-          'focus:', 'window:')
-SPOKEN = ('focus:', 'window:', 'object:state-changed:focused', 'object:text-', 'object:active-descendant-changed')
+EVENTS = (
+    'object:children-changed',
+    'object:state-changed',
+    'object:property-change',
+    'object:text-changed',
+    'object:text-caret-moved',
+    'object:active-descendant-changed',
+    'object:selection-changed',
+    'focus:',
+    'window:',
+)
+SPOKEN = (
+    'focus:',
+    'window:',
+    'object:state-changed:focused',
+    'object:text-',
+    'object:active-descendant-changed',
+)
 WALK_MS = 1000
 # Per app and walk: a long file's unit list alone has thousands of cells.
 MAX_NODES = 400
@@ -148,8 +163,13 @@ class Client:
         return True
 
     def counts(self):
-        return ('%d events, %d walks, %d objects read, %d errors, Virtaal seen in %d processes'
-                % (self.events, self.walks, self.read, self.errors, len(self.virtaal)))
+        return '%d events, %d walks, %d objects read, %d errors, Virtaal seen in %d processes' % (
+            self.events,
+            self.walks,
+            self.read,
+            self.errors,
+            len(self.virtaal),
+        )
 
 
 def check():
@@ -167,13 +187,18 @@ def check():
                 try:
                     app = desktop.get_child_at_index(i)
                     if app is not None and CHECK_TITLE in _frames(app):
-                        print('a11y client: sees %s (%s, pid %d)' % (CHECK_TITLE, app.get_name(),
-                                                                     app.get_process_id()), flush=True)
+                        print(
+                            'a11y client: sees %s (%s, pid %d)'
+                            % (CHECK_TITLE, app.get_name(), app.get_process_id()),
+                            flush=True,
+                        )
                         return 0
                 except GLib.Error:
                     pass
             time.sleep(0.5)
-        print("a11y client: doesn't see %s after %d s" % (CHECK_TITLE, CHECK_SECONDS), file=sys.stderr)
+        print(
+            "a11y client: doesn't see %s after %d s" % (CHECK_TITLE, CHECK_SECONDS), file=sys.stderr
+        )
         return 1
     finally:
         probe.terminate()
@@ -181,8 +206,12 @@ def check():
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--check', action='store_true', help='Check that a GTK window shows on the bus, then exit.')
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        '--check', action='store_true', help='Check that a GTK window shows on the bus, then exit.'
+    )
     args = parser.parse_args()
     if 'NO_AT_BRIDGE' in os.environ:
         print('a11y client: NO_AT_BRIDGE is set, so GTK apps stay off the bus', file=sys.stderr)

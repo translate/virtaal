@@ -17,8 +17,16 @@ URL = 'http://virtaal.invalid/page'
 
 @pytest.fixture
 def linux(monkeypatch):
-    for name in ('http_proxy', 'https_proxy', 'all_proxy', 'no_proxy',
-                 'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY'):
+    for name in (
+        'http_proxy',
+        'https_proxy',
+        'all_proxy',
+        'no_proxy',
+        'HTTP_PROXY',
+        'HTTPS_PROXY',
+        'ALL_PROXY',
+        'NO_PROXY',
+    ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(proxy, 'uses_desktop_proxy', lambda: True)
 
@@ -29,6 +37,7 @@ def _resolve_to(monkeypatch, *proxies, error=None):
             if error:
                 raise error
             return list(proxies)
+
     monkeypatch.setattr(Gio.ProxyResolver, 'get_default', staticmethod(Resolver))
 
 
@@ -68,13 +77,16 @@ def test_desktop_proxy_leaves_it_to_the_environment_without_pygobject(linux, mon
 
     assert proxy.desktop_proxy(URL) is None
 
+
 def test_desktop_proxy_leaves_proxy_environment_variables_in_charge(linux, monkeypatch):
     monkeypatch.setenv('http_proxy', 'http://env.example:8080')
     _resolve_to(monkeypatch, 'http://proxy.example:3128')
     assert proxy.desktop_proxy(URL) is None
 
 
-@pytest.mark.parametrize('url', ['http://localhost:55555/tm', 'http://127.0.0.1:55555/tm', 'http://[::1]:55555/tm'])
+@pytest.mark.parametrize(
+    'url', ['http://localhost:55555/tm', 'http://127.0.0.1:55555/tm', 'http://[::1]:55555/tm']
+)
 def test_desktop_proxy_connects_directly_to_the_local_tm_server(linux, monkeypatch, url):
     _resolve_to(monkeypatch, 'http://proxy.example:3128')
     assert proxy.desktop_proxy(url) == ''
@@ -82,7 +94,7 @@ def test_desktop_proxy_connects_directly_to_the_local_tm_server(linux, monkeypat
 
 def _opened_with(monkeypatch):
     """The ProxyHandler proxies urlopen() opens with, or None for plain
-        urllib.request.urlopen()."""
+    urllib.request.urlopen()."""
     opened = []
     monkeypatch.setattr(proxy.urllib.request, 'urlopen', lambda url, timeout: opened.append(None))
 
@@ -92,6 +104,7 @@ def _opened_with(monkeypatch):
 
         def open(self, url, timeout):
             opened.append(self.handler.proxies)
+
     monkeypatch.setattr(proxy.urllib.request, 'build_opener', Opener)
     proxy.urlopen(URL, timeout=5)
     return opened[0]
@@ -154,8 +167,12 @@ def test_httprequest_ignores_the_resolver_on_windows_and_macos(monkeypatch):
 
 
 @pytest.mark.parametrize('desktop', [True, False])
-@pytest.mark.parametrize('url', ['http://localhost:55555/tm', 'http://127.0.0.1:55555/tm', 'http://[::1]:55555/tm'])
-def test_httprequest_connects_directly_to_the_local_tm_server_despite_proxy_variables(linux, monkeypatch, desktop, url):
+@pytest.mark.parametrize(
+    'url', ['http://localhost:55555/tm', 'http://127.0.0.1:55555/tm', 'http://[::1]:55555/tm']
+)
+def test_httprequest_connects_directly_to_the_local_tm_server_despite_proxy_variables(
+    linux, monkeypatch, desktop, url
+):
     monkeypatch.setattr(proxy, 'uses_desktop_proxy', lambda: desktop)
     monkeypatch.setenv('http_proxy', 'http://env.example:8080')
     monkeypatch.setattr(httpclient.pycurl, 'Curl', _RecordingCurl)
@@ -165,13 +182,18 @@ def test_httprequest_connects_directly_to_the_local_tm_server_despite_proxy_vari
     assert request.curl.opts[httpclient.pycurl.PROXY] == ''
 
 
-@pytest.mark.parametrize('os_name, sys_platform, expected', [
-    ('posix', 'linux', True),
-    ('posix', 'freebsd14', True),
-    ('posix', 'darwin', False),
-    ('nt', 'win32', False),
-])
-def test_uses_desktop_proxy_everywhere_but_windows_and_macos(monkeypatch, os_name, sys_platform, expected):
+@pytest.mark.parametrize(
+    'os_name, sys_platform, expected',
+    [
+        ('posix', 'linux', True),
+        ('posix', 'freebsd14', True),
+        ('posix', 'darwin', False),
+        ('nt', 'win32', False),
+    ],
+)
+def test_uses_desktop_proxy_everywhere_but_windows_and_macos(
+    monkeypatch, os_name, sys_platform, expected
+):
     monkeypatch.setattr(proxy.os, 'name', os_name)
     monkeypatch.setattr(proxy.sys, 'platform', sys_platform)
     assert proxy.uses_desktop_proxy() is expected

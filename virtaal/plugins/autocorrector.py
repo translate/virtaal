@@ -29,22 +29,22 @@ WILDCARD = '.*'
 
 def correction_pattern(key):
     """The text C{key} replaces, and the regular expression finding it
-        at the end of the text before the cursor.
+    at the end of the text before the cursor.
 
-        LibreOffice's wildcard: a key starting with C{.*} also replaces
-        its text at the end of a word (C{.*(c)}), one ending with C{.*}
-        at the start or in the middle of one (C{.*->.*}). Otherwise a
-        key starting with a letter or digit starts at a word boundary,
-        and one starting with punctuation (C{(c)}, C{-->}) at the start
-        of the text or after whitespace.
-        """
+    LibreOffice's wildcard: a key starting with C{.*} also replaces
+    its text at the end of a word (C{.*(c)}), one ending with C{.*}
+    at the start or in the middle of one (C{.*->.*}). Otherwise a
+    key starting with a letter or digit starts at a word boundary,
+    and one starting with punctuation (C{(c)}, C{-->}) at the start
+    of the text or after whitespace.
+    """
     text = key
     any_start = text.startswith(WILDCARD) and len(text) > len(WILDCARD)
     if any_start:
-        text = text[len(WILDCARD):]
+        text = text[len(WILDCARD) :]
     any_end = text.endswith(WILDCARD) and len(text) > len(WILDCARD)
     if any_end:
-        text = text[:-len(WILDCARD)]
+        text = text[: -len(WILDCARD)]
 
     if any_start:
         start = ''
@@ -66,17 +66,17 @@ class AutoCorrector:
 
     def __init__(self, main_controller, lang='', acorpath=None):
         """Create a new AutoCorrector instance and load the LibreOffice
-            auto-correction data for language code 'lang'.
+        auto-correction data for language code 'lang'.
 
-            @type  lang: str
-            @param lang: The code of the language to load auto-correction data
-                for. See M{load_dictionary} for more information about how this
-                parameter is used.
-            @type  acorpath: str
-            @param acorpath: The path to the directory holding one
-                subdirectory per locale, each with a DocumentList.xml
-                (see autocorrect_source.py) - <acorpath>/<lang>/DocumentList.xml.
-            """
+        @type  lang: str
+        @param lang: The code of the language to load auto-correction data
+            for. See M{load_dictionary} for more information about how this
+            parameter is used.
+        @type  acorpath: str
+        @param acorpath: The path to the directory holding one
+            subdirectory per locale, each with a DocumentList.xml
+            (see autocorrect_source.py) - <acorpath>/<lang>/DocumentList.xml.
+        """
         self.main_controller = main_controller
         self.lang = None
         self.unreadable = False
@@ -89,13 +89,13 @@ class AutoCorrector:
 
     def add_widget(self, widget):
         """Add a widget (currently only C{TextBox}s are accepted) to the
-            list of widgets to do auto-correction for.
-            """
+        list of widgets to do auto-correction for.
+        """
         if not self.correctiondict:
-            return # No dictionary to work with, so we can't handle any widgets
+            return  # No dictionary to work with, so we can't handle any widgets
 
         if widget in self.widgets:
-            return # Widget already added
+            return  # Widget already added
 
         if isinstance(widget, TextBox):
             self._add_textbox(widget)
@@ -106,20 +106,20 @@ class AutoCorrector:
     def autocorrect(self, src, endindex, inserted=''):
         """Apply auto-correction to source string.
 
-            @type  src: str
-            @param src: The candidate-string for auto-correction.
-            @type  endindex: int
-            @param endindex: The logical end of the string. ie. The part of the
-                string _before_ this index tested for the presence of a
-                correctable string.
-            @type  inserted: str
-            @param inserted: The string that was inserted at I{endindex}
+        @type  src: str
+        @param src: The candidate-string for auto-correction.
+        @type  endindex: int
+        @param endindex: The logical end of the string. ie. The part of the
+            string _before_ this index tested for the presence of a
+            correctable string.
+        @type  inserted: str
+        @param inserted: The string that was inserted at I{endindex}
 
-            @rtype: 2-tuple
-            @return: The range in C{src} to be changed (or C{None} if no
-                correction was found) as well as the string to replace that
-                range with.
-            """
+        @rtype: 2-tuple
+        @return: The range in C{src} to be changed (or C{None} if no
+            correction was found) as well as the string to replace that
+            range with.
+        """
         if not self.correctiondict:
             return None, ''
 
@@ -129,10 +129,14 @@ class AutoCorrector:
         best = None
         for replacement, regex in self.correctiondict.values():
             mobj = regex.search(candidate)
-            if mobj and (best is None or (mobj.start() - mobj.end(), mobj.start()) < (best[0].start() - best[0].end(), best[0].start())):
+            if mobj and (
+                best is None
+                or (mobj.start() - mobj.end(), mobj.start())
+                < (best[0].start() - best[0].end(), best[0].start())
+            ):
                 best = mobj, replacement
         if best is None:
-            return None, '' # No corrections done
+            return None, ''  # No corrections done
 
         mobj, replacement = best
         if inserted and self._typing_longer_key(candidate, mobj.start(), inserted):
@@ -141,10 +145,10 @@ class AutoCorrector:
 
     def _typing_longer_key(self, candidate, start, inserted):
         """Whether C{inserted} continues a longer key starting with
-            punctuation rather than ending the one found at C{start}: the
-            ">" after "<--" in "<-->", or the ":" after "tv" in ":tv:".
-            Keys starting with a letter or digit don't wait, so "i" still
-            becomes "I" though a key starts with "i "."""
+        punctuation rather than ending the one found at C{start}: the
+        ">" after "<--" in "<-->", or the ":" after "tv" in ":tv:".
+        Keys starting with a letter or digit don't wait, so "i" still
+        becomes "I" though a key starts with "i "."""
         first = max(0, len(candidate) - self._longest_key)
         for i in range(first, start + 1):
             if i != start and i != 0 and not candidate[i - 1].isspace():
@@ -163,17 +167,17 @@ class AutoCorrector:
     def load_dictionary(self, lang, force=False):
         """Load the LibreOffice auto-correction data for language 'lang'.
 
-            Data lives one directory per locale under self.acorpath
-            (see autocorrect_source.py), each holding a bare
-            DocumentList.xml - <acorpath>/<lang>/DocumentList.xml. This
-            handles "af", "af_ZA" or "af-ZA": tries the exact locale
-            directory first ("af_ZA"), then the first directory found
-            starting with the bare language part ("af").
+        Data lives one directory per locale under self.acorpath
+        (see autocorrect_source.py), each holding a bare
+        DocumentList.xml - <acorpath>/<lang>/DocumentList.xml. This
+        handles "af", "af_ZA" or "af-ZA": tries the exact locale
+        directory first ("af_ZA"), then the first directory found
+        starting with the bare language part ("af").
 
-            force re-loads even if 'lang' is already self.lang - used
-            after a background download completes for a language that
-            had nothing available the first time round.
-            """
+        force re-loads even if 'lang' is already self.lang - used
+        after a background download completes for a language that
+        had nothing available the first time round.
+        """
         if lang == self.lang and not force:
             return
 
@@ -193,6 +197,7 @@ class AutoCorrector:
             return
 
         from lxml import etree
+
         # Sample element from DocumentList.xml:
         #   <block-list:block block-list:abbreviated-name="teh" block-list:name="the"/>  # codespell:ignore teh
         # entry.values() returns a 2-tuple of the "abbreviated-name" and
@@ -204,7 +209,9 @@ class AutoCorrector:
             xml = etree.fromstring(xml_bytes)
             if etree.QName(xml).localname != 'block-list':
                 raise ValueError('not an autocorrect list: <%s>' % xml.tag)
-            self.correctiondict = dict([entry.values() for entry in xml.iterchildren(etree.Element)])
+            self.correctiondict = dict(
+                [entry.values() for entry in xml.iterchildren(etree.Element)]
+            )
         except (etree.XMLSyntaxError, ValueError) as e:
             # A download that was cut short, or something else saved in
             # its place (a captive portal's page, #4431).
@@ -230,7 +237,7 @@ class AutoCorrector:
 
     def _read_document_list(self, lang):
         """The raw DocumentList.xml bytes for lang, or None if nothing
-            local covers it."""
+        local covers it."""
         if not is_safe_lang_code(lang):
             return None
         exact = path_inside(self.acorpath, lang_folder_name(lang), 'DocumentList.xml')
@@ -251,8 +258,8 @@ class AutoCorrector:
 
     def remove_widget(self, widget):
         """Remove a widget (currently only C{TextBox}es are accepted) from
-            the list of widgets to do auto-correction for.
-            """
+        the list of widgets to do auto-correction for.
+        """
         if not self.correctiondict:
             return
 
@@ -267,15 +274,12 @@ class AutoCorrector:
 
     def _add_textbox(self, textbox):
         """Add the given C{TextBox} to the list of widgets to do auto-
-            correction on.
-            """
+        correction on.
+        """
         if not hasattr(self, '_textbox_handler_ids'):
             self._textbox_handler_ids = {}
 
-        handler_id = textbox.connect(
-            'text-inserted',
-            self._on_insert_text
-        )
+        handler_id = textbox.connect('text-inserted', self._on_insert_text)
         self._textbox_handler_ids[textbox] = handler_id
         self.widgets.add(textbox)
 
@@ -293,7 +297,9 @@ class AutoCorrector:
                 def correct_text():
                     buffer = textbox.buffer
                     start_iter = elem.gui_info.treeindex_to_iter(reprange[0])
-                    end_iter = elem.gui_info.treeindex_to_iter(reprange[1], (reprange[0], start_iter))
+                    end_iter = elem.gui_info.treeindex_to_iter(
+                        reprange[1], (reprange[0], start_iter)
+                    )
                     # Text after the key stays: the "b" of "a->b".
                     after = cursorpos - end_iter.get_offset()
 
@@ -302,7 +308,13 @@ class AutoCorrector:
                     buffer.insert(end_iter, replacement)
                     self.main_controller.undo_controller.record_stop()
 
-                    newcursorpos = elem.gui_info.treeindex_to_iter(reprange[0]).get_offset() + len(replacement) + after + len(text)
+                    newcursorpos = (
+                        elem.gui_info.treeindex_to_iter(reprange[0]).get_offset()
+                        + len(replacement)
+                        + after
+                        + len(text)
+                    )
+
                     def refresh():
                         textbox.refresh_cursor_pos = newcursorpos
                         textbox.refresh()
@@ -314,8 +326,8 @@ class AutoCorrector:
 
     def _remove_textbox(self, textbox):
         """Remove the given C{TextBox} from the list of widgets to do
-            auto-correction on.
-            """
+        auto-correction on.
+        """
         if not hasattr(self, '_textbox_handler_ids'):
             return
         # Disconnect the "insert-text" event handler
@@ -328,11 +340,15 @@ class Plugin(BasePlugin):
     display_name = _('AutoCorrector')
     version = 0.1
 
-    def __init__(self, internal_name, main_controller, asset_manifest=None, schedule_after_idle_lull=None):
+    def __init__(
+        self, internal_name, main_controller, asset_manifest=None, schedule_after_idle_lull=None
+    ):
         self.internal_name = internal_name
         self.main_controller = main_controller
         self._asset_manifest = asset_manifest
-        self._schedule_after_idle_lull = schedule_after_idle_lull or asset_manifest_module.schedule_after_idle_lull
+        self._schedule_after_idle_lull = (
+            schedule_after_idle_lull or asset_manifest_module.schedule_after_idle_lull
+        )
 
         self._init_plugin()
 
@@ -343,6 +359,7 @@ class Plugin(BasePlugin):
 
     def _init_plugin(self):
         from virtaal.support.autocorrect_source import autocorrect_root_dir
+
         self.autocorr = AutoCorrector(self.main_controller, acorpath=autocorrect_root_dir())
         self._autocorr_tried = set()
 
@@ -359,7 +376,11 @@ class Plugin(BasePlugin):
             # Nothing local covered it (load_dictionary() always
             # replaces correctiondict, so this reflects lang's own
             # outcome) - try once per language per run.
-            if not is_safe_lang_code(lang) or self.autocorr.correctiondict or lang in self._autocorr_tried:
+            if (
+                not is_safe_lang_code(lang)
+                or self.autocorr.correctiondict
+                or lang in self._autocorr_tried
+            ):
                 return
             self._autocorr_tried.add(lang)
 
@@ -372,13 +393,18 @@ class Plugin(BasePlugin):
 
                 def on_done(success):
                     if success:
-                        pan_app.settings.installed_assets[installed_asset_key('autocorrect', lang)] = entry_shas(entry)
+                        pan_app.settings.installed_assets[
+                            installed_asset_key('autocorrect', lang)
+                        ] = entry_shas(entry)
                     reload()
+
                 AutocorrectDownloader(lang, on_done=on_done).start_with_known_files(
-                    entry['folder'], [f['name'] for f in entry['files']])
+                    entry['folder'], [f['name'] for f in entry['files']]
+                )
 
             def start_live():
                 from virtaal.support.autocorrect_downloader import AutocorrectDownloader
+
                 AutocorrectDownloader(lang, on_done=lambda success: reload()).start()
 
             def after_manifest_fresh():
@@ -389,7 +415,10 @@ class Plugin(BasePlugin):
                         return start_live()
                     return  # manifest is authoritative - genuinely nothing for this locale
                 key = installed_asset_key('autocorrect', lang)
-                if pan_app.settings.installed_assets.get(key) == entry_shas(entry) and not self.autocorr.unreadable:
+                if (
+                    pan_app.settings.installed_assets.get(key) == entry_shas(entry)
+                    and not self.autocorr.unreadable
+                ):
                     return  # already installed and unchanged
                 self._schedule_after_idle_lull(lambda: start_known(entry))
 
@@ -413,14 +442,17 @@ class Plugin(BasePlugin):
             # have never attached, so let's make sure we attach.
             on_cursor_change(None)
 
-
-        self._store_loaded_id = self.main_controller.store_controller.connect('store-loaded', on_store_loaded)
+        self._store_loaded_id = self.main_controller.store_controller.connect(
+            'store-loaded', on_store_loaded
+        )
 
         if self.main_controller.store_controller.get_store():
             # Connect to already loaded store. This happens when the plug-in is enabled after loading a store.
             on_store_loaded(self.main_controller.store_controller)
 
-        self._target_lang_changed_id = self.main_controller.lang_controller.connect('target-lang-changed', on_target_lang_changed)
+        self._target_lang_changed_id = self.main_controller.lang_controller.connect(
+            'target-lang-changed', on_target_lang_changed
+        )
 
     def destroy(self):
         """Remove all signal-connections."""

@@ -27,8 +27,8 @@ def menu_title(label):
 
 def strip_window_access_keys():
     """Removes bracketed access keys from every label with an access key,
-        in the windows already open and in every label realized later.
-        Returns the emission hook's id."""
+    in the windows already open and in every label realized later.
+    Returns the emission hook's id."""
     hook_id = GObject.add_emission_hook(Gtk.Widget, "realize", _on_realize)
     for window in Gtk.Window.list_toplevels():
         _watch_tree(window)
@@ -50,8 +50,10 @@ def _watch_tree(widget):
 
 def strip_bracket_mnemonics(menu_shell):
     """Removes bracketed access keys from every item of C{menu_shell} and
-        its submenus, now and whenever a label or an item changes."""
-    if not isinstance(menu_shell, Gtk.MenuShell) or getattr(menu_shell, "_virtaal_mac_titles", False):
+    its submenus, now and whenever a label or an item changes."""
+    if not isinstance(menu_shell, Gtk.MenuShell) or getattr(
+        menu_shell, "_virtaal_mac_titles", False
+    ):
         return
     menu_shell._virtaal_mac_titles = True
     menu_shell.connect("insert", lambda shell, item, position: _strip_item(item))

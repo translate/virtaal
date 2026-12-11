@@ -1,0 +1,4 @@
+# Commits git blame skips: see docs/development.rst ("Formatting").
+
+# Reformat with ruff format
+e8a0f878fbe6606cbc91a89cf9c16d61ec6d2464

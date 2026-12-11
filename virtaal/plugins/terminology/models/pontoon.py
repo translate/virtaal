@@ -217,9 +217,11 @@ class TerminologyModel(BaseTerminologyModel):
 
         if not os.path.isfile(localfile):
             localfile = None
-        callback = lambda *args: self._process_header(
-            *args, localfile=localfile, srclang=srclang, tgtlang=tgtlang
-        )
+
+        def callback(*args):
+            return self._process_header(
+                *args, localfile=localfile, srclang=srclang, tgtlang=tgtlang
+            )
 
         if logging.root.level != logging.DEBUG:
             self.client.get(url, callback, etag, download=True)

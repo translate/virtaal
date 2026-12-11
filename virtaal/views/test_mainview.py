@@ -1399,7 +1399,9 @@ def test_poll_appearance_keeps_polling():
     dummy = SimpleNamespace(
         _appearance_poll_source=1, _apply_appearance=lambda detect: calls.append(detect)
     )
-    detect_is_dark = lambda: True
+
+    def detect_is_dark():
+        return True
 
     assert MainView._poll_appearance(dummy, detect_is_dark) is True
     assert calls == [detect_is_dark]
@@ -1422,7 +1424,9 @@ def test_start_appearance_polling_applies_immediately_and_schedules_polling(monk
         return 42
 
     monkeypatch.setattr(GLib, 'timeout_add_seconds', timeout_add_seconds)
-    detect_is_dark = lambda: True
+
+    def detect_is_dark():
+        return True
 
     MainView._start_appearance_polling(dummy, detect_is_dark)
 

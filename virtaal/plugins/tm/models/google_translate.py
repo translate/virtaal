@@ -132,7 +132,7 @@ class TMModel(BaseTMModel):
         """Handle the response from the web service to set up language pairs."""
         try:
             data = json.loads(val)
-            languages = {l['language'] for l in data['data']['languages']}
+            languages = {lang['language'] for lang in data['data']['languages']}
         except Exception as e:
             self._disable_all("Error with json response: %s" % e)
             return

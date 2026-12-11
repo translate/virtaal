@@ -374,7 +374,8 @@ class HTTPClient:
     def _windows_platform_string(self, platform):
         import sys
 
-        major, minor = sys.getwindowsversion()[:2]
+        version = sys.getwindowsversion()
+        major, minor = version[:2]
         # from http://msdn.microsoft.com/en-us/library/ms724833%28v=vs.85%29.aspx
         name_dict = {
             (5, 0): "Windows 2000",
@@ -387,6 +388,9 @@ class HTTPClient:
         }
         # (5, 2) includes XP Professional x64 Edition, Server 2003, Home Server, Server 2003 R2
         name = name_dict.get((major, minor), None)
+        # Windows 11 still reports 10.0; build 22000 is its first.
+        if (major, minor) == (10, 0) and version[2] >= 22000:
+            name = 'Windows 11'
         if name:
             platform = '%s; %s' % (platform, name)
         return platform

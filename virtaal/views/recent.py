@@ -12,7 +12,8 @@ rf = Gtk.RecentFilter()
 for _name, extensions, mimetypes in factory.supported_files():
     if extensions:
         for extension in extensions:
-            if extension in ("txt"):
+            # A format kept in .txt files (Wordfast) would list every text file.
+            if extension == "txt":
                 continue
             rf.add_pattern("*.%s" % extension)
             for compress_extension in factory.decompressclass.keys():

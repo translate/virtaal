@@ -40,6 +40,15 @@ env:
   UV_NO_BUILD_PACKAGE: lxml
   # uv runs the job's own Python, never one it downloads.
   UV_PYTHON_DOWNLOADS: never
+  # The Intel app's MacPorts (build-macos-app); macports-ports is bumped
+  # deliberately, like uv.lock.
+  MACPORTS_VERSION: "2.12.7"
+  MACPORTS_PKG_SHA256: 87b2e87ed7adc4aca947b42eb7ff991614cc0edfccb486237f2bbc75f28aae63
+  MACPORTS_PORTS_COMMIT: a8caf1b14168e3bd39ab8031beb2a87be47c1989
+  MACPORTS_PORTS: >-
+    python314 py314-gobject3 py314-cairo gtk3 gtk-osx-application-gtk3
+    gobject-introspection gettext gettext-tools-libs enchant2 hunspell
+    gtkspell3 adwaita-icon-theme librsvg groff pkgconfig curl-ca-bundle
 
 jobs:
   pre-commit:
@@ -1149,6 +1158,10 @@ jobs:
     # and in the merge queue only when the queued change matches
     # MACOS_PATHS (the notary adds minutes and its own outages to every
     # entry).
+    #
+    # And whether it builds the Intel app: a MacPorts cache miss compiles
+    # for about an hour, past the merge queue's 60-minute check timeout,
+    # so the queue skips that leg until main's push has saved the cache.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -1159,10 +1172,31 @@ jobs:
       full: ${{ steps.scope.outputs.full }}
       tested: ${{ steps.queue.outputs.tested }}
       notarize: ${{ steps.scope.outputs.notarize }}
+      intel: ${{ steps.macports.outputs.intel }}
+      macports-key: ${{ steps.macports.outputs.key }}
     steps:
       - name: Check whether the merge queue tested this commit
         id: queue
         uses: $/.github/actions/queue-tested
+
+      - name: Look for main's MacPorts cache
+        id: macports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          key="macports-x86_64-$(echo "$MACPORTS_VERSION $MACPORTS_PKG_SHA256 $MACPORTS_PORTS_COMMIT -x11 +quartz $MACPORTS_PORTS" | shasum -a 256 | cut -c1-16)"
+          echo "key=$key" | tee -a "$GITHUB_OUTPUT"
+          intel=true
+          if [ "$GITHUB_EVENT_NAME" = merge_group ]; then
+            if ! found=$(gh api "repos/$GITHUB_REPOSITORY/actions/caches?key=$key&ref=refs/heads/main" --jq "[.actions_caches[] | select(.key == \"$key\")] | length"); then
+              echo "::warning::Couldn't list main's caches; the merge queue skips the Intel app build."
+              intel=false
+            elif [ "$found" = 0 ]; then
+              echo "::warning::No MacPorts cache on main yet; the merge queue skips the Intel app build (main's push builds it)."
+              intel=false
+            fi
+          fi
+          echo "intel=$intel" | tee -a "$GITHUB_OUTPUT"
 
       - id: scope
         env:
@@ -1345,36 +1379,39 @@ jobs:
     #
     # Two-leg matrix, not a single macos-latest job: PyInstaller builds
     # a single-architecture bundle matching the host it runs on, and
-    # Homebrew doesn't ship universal2 GTK3 bottles, so an arm64-only
+    # neither package manager ships universal2 GTK3, so an arm64-only
     # build won't run on an Intel Mac at all (Rosetta 2 only
-    # translates x86_64 -> arm64, not the reverse). A real universal2
-    # bundle isn't attempted - every dependency would need to be built
-    # as a fat binary from source, which Homebrew doesn't support -
-    # building both architectures separately is the practical fix.
+    # translates x86_64 -> arm64, not the reverse).
+    #
+    # arm64 uses Homebrew. Intel uses MacPorts: Homebrew no longer
+    # builds Intel bottles (#5216). MacPorts has no prebuilt +quartz
+    # GTK, so a cold install compiles it (under an hour); the installed
+    # /opt/local is cached, saved by main pushes only (quota).
     #
     # Pull requests build only when they change a macOS file (see
     # macos-scope). The merge queue, main and tags always build.
     #
-    # Not the newest runners: Homebrew's bottles target the runner's own
+    # Not the newest runners: the packages target the runner's own
     # macOS, so the runner sets the oldest macOS the app runs on (#4369).
     needs: macos-scope
     if: needs.macos-scope.outputs.full == 'true'
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: macos-15
-            arch: arm64
-          - runner: macos-15-intel
-            arch: x86_64
+        include: >-
+          ${{ fromJSON(needs.macos-scope.outputs.intel == 'true'
+          && '[{"runner": "macos-15", "arch": "arm64", "packages": "homebrew"}, {"runner": "macos-15-intel", "arch": "x86_64", "packages": "macports"}]'
+          || '[{"runner": "macos-15", "arch": "arm64", "packages": "homebrew"}]') }}
     runs-on: ${{ matrix.runner }}
-    # Notarization alone can take 5-15 minutes per submission.
-    timeout-minutes: 45
+    # Notarization alone can take 5-15 minutes per submission; a MacPorts
+    # cache miss adds an hour.
+    timeout-minutes: ${{ matrix.packages == 'macports' && 120 || 45 }}
     env:
       # Secrets aren't exposed to fork PRs: those builds are signed
       # ad-hoc. Which runs are notarized: see macos-scope.
       MACOS_SIGNING: ${{ secrets.MACOS_CERTIFICATE != '' }}
       MACOS_NOTARIZING: ${{ needs.macos-scope.outputs.notarize == 'true' && secrets.MACOS_CERTIFICATE != '' && secrets.APPLE_API_KEY != '' }}
+      VIRTAAL_MACOS_PACKAGES: ${{ matrix.packages }}
       BREW_FORMULAE: >-
         pygobject3 gtk+3 gtk-mac-integration
         gobject-introspection cairo pkg-config gettext
@@ -1384,67 +1421,109 @@ jobs:
         with:
           submodules: true
 
-      - name: Check Homebrew has bottles for this runner
-        # Stopgap for #5216: Homebrew no longer builds Intel bottles, so
-        # on newer runner images it compiles from source until the job
-        # times out. Pull requests and the merge queue then skip the rest
-        # of the Intel build; main, tags and manual runs still build it.
-        id: bottles
-        if: matrix.arch == 'x86_64'
-        run: |
-          read -ra formulae <<<"$BREW_FORMULAE"
-          plan=$(brew install --dry-run "${formulae[@]}") || true
-          echo "$plan"
-          if grep -qE 'formulae? that would build from source' <<<"$plan"; then
-            case $GITHUB_EVENT_NAME in
-              pull_request|merge_group)
-                echo "::warning::Homebrew would build from source on this runner; skipping the Intel app build (#5216)."
-                echo "skip=true" >> "$GITHUB_OUTPUT"
-                ;;
-              *)
-                echo "::warning::Homebrew would build from source on this runner; the Intel app build may time out (#5216)."
-                ;;
-            esac
-          fi
-
       # Same Homebrew setup as test-macos - PyInstaller needs a real,
       # working GTK3/PyGObject environment to trace and bundle, not just
       # virtaal's own pure-Python dependencies.
       - name: Install system dependencies (Homebrew)
-        if: steps.bottles.outputs.skip != 'true'
+        if: matrix.packages == 'homebrew'
         run: |
           brew untap aws/tap || true
           read -ra formulae <<<"$BREW_FORMULAE"
           brew install "${formulae[@]}"
 
+      - name: Restore MacPorts
+        if: matrix.packages == 'macports'
+        id: macports-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/opt-local.tar
+          key: ${{ needs.macos-scope.outputs.macports-key }}
+
+      - name: Install system dependencies (MacPorts)
+        # A cache miss installs MacPorts with the pinned ports tree and
+        # +quartz GTK, which MacPorts' archives don't cover, so it compiles.
+        if: matrix.packages == 'macports'
+        timeout-minutes: 90
+        env:
+          HIT: ${{ steps.macports-cache.outputs.cache-hit }}
+        run: |
+          if [ "$HIT" = true ]; then
+            sudo tar -xpf "$RUNNER_TEMP/opt-local.tar" -C /
+            rm "$RUNNER_TEMP/opt-local.tar"
+          else
+            pkg="MacPorts-$MACPORTS_VERSION-15-Sequoia.pkg"
+            curl -fsSL --retry 5 --retry-all-errors --connect-timeout 30 --max-time 300 \
+              -o "$RUNNER_TEMP/$pkg" \
+              "https://github.com/macports/macports-base/releases/download/v$MACPORTS_VERSION/$pkg"
+            echo "$MACPORTS_PKG_SHA256  $RUNNER_TEMP/$pkg" | shasum -a 256 -c -
+            sudo installer -pkg "$RUNNER_TEMP/$pkg" -target /
+            echo "-x11 +quartz" | sudo tee -a /opt/local/etc/macports/variants.conf
+            ports=/opt/local/var/macports/sources/macports-ports
+            sudo git init -q "$ports"
+            sudo git -C "$ports" fetch -q --depth 1 https://github.com/macports/macports-ports.git "$MACPORTS_PORTS_COMMIT"
+            sudo git -C "$ports" checkout -q FETCH_HEAD
+            (cd "$ports" && sudo /opt/local/bin/portindex > /dev/null)
+            sudo sed -i '' "s|^rsync://.*\[default\]$|file://$ports [default]|" /opt/local/etc/macports/sources.conf
+            grep -q "^file://$ports \[default\]$" /opt/local/etc/macports/sources.conf
+            read -ra ports_list <<<"$MACPORTS_PORTS"
+            # glib2-bootstrap's build has failed once under load.
+            sudo /opt/local/bin/port -N install "${ports_list[@]}" \
+              || sudo /opt/local/bin/port -N install "${ports_list[@]}"
+          fi
+          # gtk-osx-application-gtk3 keeps its typelib and .gir in its
+          # own dirs; PyInstaller's gi hook reads .gir only from share/gir-1.0.
+          sudo ln -sf /opt/local/lib/gtkmacintegration-gtk3/girepository-1.0/GtkosxApplication-1.0.typelib /opt/local/lib/girepository-1.0/
+          sudo ln -sf /opt/local/share/gtkmacintegration-gtk3/gir-1.0/GtkosxApplication-1.0.gir /opt/local/share/gir-1.0/
+          echo /opt/local/bin >> "$GITHUB_PATH"
+          echo "VIRTAAL_BUILD_PYTHON=/opt/local/bin/python3.14" >> "$GITHUB_ENV"
+
+      - name: Pack MacPorts for the cache
+        if: matrix.packages == 'macports' && steps.macports-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          sudo tar -cpf "$RUNNER_TEMP/opt-local.tar" -C / \
+            --exclude opt/local/var/macports/software --exclude opt/local/var/macports/sources \
+            --exclude opt/local/var/macports/build --exclude opt/local/var/macports/distfiles \
+            --exclude opt/local/var/macports/logs opt/local
+          ls -lh "$RUNNER_TEMP/opt-local.tar"
+
+      - name: Save MacPorts
+        if: matrix.packages == 'macports' && steps.macports-cache.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/opt-local.tar
+          key: ${{ needs.macos-scope.outputs.macports-key }}
+
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         # build_standalone.sh and build_dmg.sh take uv.lock's versions.
-        if: steps.bottles.outputs.skip != 'true'
         with:
           version: "0.13.14"
           enable-cache: false
 
       - name: Cache pip downloads
-        # build_standalone.sh's venv uses Homebrew's own Python, not
+        # build_standalone.sh's venv uses the package manager's Python, not
         # actions/setup-python's, so its built-in `cache: pip` isn't
         # available - cache pip's own download cache directly.
-        if: steps.bottles.outputs.skip != 'true'
         uses: actions/cache@v6
         with:
           path: ~/Library/Caches/pip
           key: pip-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('uv.lock') }}
 
       - name: Hash the libraries PyInstaller will collect
-        if: steps.bottles.outputs.skip != 'true'
         id: bincache
+        env:
+          MACPORTS_KEY: ${{ needs.macos-scope.outputs.macports-key }}
         run: |
-          echo "hash=$(brew list --versions | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
-          echo "enchant=$(brew list --versions glib hunspell | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          if [ "$VIRTAAL_MACOS_PACKAGES" = macports ]; then
+            echo "hash=$MACPORTS_KEY" >> "$GITHUB_OUTPUT"
+            echo "enchant=$MACPORTS_KEY" >> "$GITHUB_OUTPUT"
+          else
+            echo "hash=$(brew list --versions | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+            echo "enchant=$(brew list --versions glib hunspell | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Cache the enchant build
         # build_enchant.sh rebuilds only when its pin or these libraries
         # change.
-        if: steps.bottles.outputs.skip != 'true'
         uses: actions/cache@v6
         with:
           path: build/enchant-macos
@@ -1452,7 +1531,6 @@ jobs:
 
       - name: Cache the hu_HU dictionary
         # For the spell checking check (#1958); fetched only on a cache miss.
-        if: steps.bottles.outputs.skip != 'true'
         uses: actions/cache@v6
         with:
           path: build/dictionaries/hu_HU
@@ -1462,14 +1540,12 @@ jobs:
         # Entries are reused only when the source binary's digest matches.
         # No restore-keys, so a version change starts an empty cache
         # rather than growing the old one.
-        if: steps.bottles.outputs.skip != 'true'
         uses: actions/cache@v6
         with:
           path: ~/Library/Application Support/pyinstaller
           key: pyinstaller-${{ runner.os }}-${{ matrix.arch }}-${{ steps.bincache.outputs.hash }}-${{ hashFiles('uv.lock', 'devsupport/packaging/macos/build_standalone.sh') }}
 
       - name: Build self-contained .app bundle
-        if: steps.bottles.outputs.skip != 'true'
         env:
           # actions/checkout on a pull_request event checks out GitHub's
           # own ephemeral preview-merge commit, not the PR branch's real
@@ -1479,15 +1555,17 @@ jobs:
         run: devsupport/packaging/macos/build_standalone.sh
 
       - name: Check the declared minimum macOS
-        if: steps.bottles.outputs.skip != 'true'
         run: python3 devsupport/packaging/macos/minimum_macos.py --check dist/Virtaal.app
+
+      - name: Check the native menu bar is bundled
+        # Without its typelib the app runs with menus in the window, silently.
+        run: find dist/Virtaal.app -name GtkosxApplication-1.0.typelib | grep -q .
 
       - name: Report lite coverage
         # Library strings each shipped language would still show in
         # English, from the Homebrew catalogs this build bundles. Never
         # fails on gaps - one aggregate ::warning:: and a job-summary
-        # table instead. arm64 only: both legs use the same Homebrew
-        # catalogs, so the Intel leg would repeat the same warning.
+        # table instead. arm64 only: one macOS report is enough.
         if: matrix.arch == 'arm64'
         run: build/standalone-venv/bin/python3 devsupport/pseudo-translation/report_lite_coverage.py --host "macOS (Homebrew)"
 
@@ -1526,7 +1604,7 @@ jobs:
           retention-days: 30
 
       - name: Import Developer ID certificate
-        if: steps.bottles.outputs.skip != 'true' && env.MACOS_SIGNING == 'true'
+        if: env.MACOS_SIGNING == 'true'
         env:
           MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
           MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
@@ -1552,7 +1630,7 @@ jobs:
           echo "CODESIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
 
       - name: Import notary API key
-        if: steps.bottles.outputs.skip != 'true' && env.MACOS_NOTARIZING == 'true'
+        if: env.MACOS_NOTARIZING == 'true'
         env:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
         run: |
@@ -1560,14 +1638,12 @@ jobs:
           echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
 
       - name: Sign the bundle
-        if: steps.bottles.outputs.skip != 'true'
         run: devsupport/packaging/macos/codesign_app.sh
 
       - name: Verify the bundle launches cleanly
         # Launch with a real file in the background, confirm the process
         # is still alive after enough time for GTK/plugin init, and
         # confirm the log is clean - empty, not just "didn't crash".
-        if: steps.bottles.outputs.skip != 'true'
         run: |
           dist/Virtaal.app/Contents/MacOS/virtaal devsupport/testfiles/checks.po > /tmp/bundle-launch.log 2>&1 &
           PID=$!
@@ -1589,9 +1665,9 @@ jobs:
 
       - name: Verify spell checking
         # The bundled enchant, hunspell and GtkSpell mark a misspelt word,
-        # and nothing loads Homebrew's copies: this runner has them. Then
-        # Hungarian, whose compounding crashed old hunspell (#1958).
-        if: steps.bottles.outputs.skip != 'true'
+        # and nothing loads the package manager's copies: this runner has
+        # them. Then Hungarian, whose compounding crashed old hunspell
+        # (#1958).
         timeout-minutes: 3
         run: |
           python3 devsupport/packaging/fetch_dictionaries.py build/dictionaries/hu_HU hu_HU
@@ -1618,7 +1694,6 @@ jobs:
         # A paste through the plugin leaves the app busy for well under 3 s
         # (#4443), a 2,000-character one still checked. "gtkspell" lines
         # are GtkSpell alone, for comparison.
-        if: steps.bottles.outputs.skip != 'true'
         timeout-minutes: 10
         run: |
           dist/Virtaal.app/Contents/MacOS/virtaal --run-module virtaal.support.spelling_timing en_GB /tmp/spelling-timing.txt
@@ -1628,9 +1703,8 @@ jobs:
           awk '/^plugin [0-9]+:/ { if ($7 + 0 >= 3) slow = 1 } /^typing:/ { if ($4 + 0 >= 0.5) slow = 1 } END { exit slow }' /tmp/spelling-timing.txt
 
       - name: Verify the bundled msgfmt check
-        # The bundled libgettextpo, not Homebrew's, translating through
-        # the bundled gettext-tools catalog.
-        if: steps.bottles.outputs.skip != 'true'
+        # The bundled libgettextpo, not the package manager's,
+        # translating through the bundled gettext-tools catalog.
         timeout-minutes: 2
         run: |
           dist/Virtaal.app/Contents/MacOS/virtaal --run-module virtaal.support.gettextpo /tmp/gettextpo.txt
@@ -1642,12 +1716,11 @@ jobs:
         # Every shipped language's messages and its own name, in the UI
         # and editor fonts (#4421). A known gap that displays now is only
         # a warning here; the weekly font-coverage.yml fails on it.
-        if: steps.bottles.outputs.skip != 'true'
         timeout-minutes: 5
         run: devsupport/packaging/macos/check_font_coverage.sh dist/Virtaal.app
 
       - name: Notarize the bundle
-        if: steps.bottles.outputs.skip != 'true' && env.MACOS_NOTARIZING == 'true'
+        if: env.MACOS_NOTARIZING == 'true'
         env:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
@@ -1666,14 +1739,12 @@ jobs:
         # unlike a plain zip/tar, it's bundle-aware and preserves the
         # signature, symlinks (including Contents/MacOS/share), and
         # extended attributes faithfully.
-        if: steps.bottles.outputs.skip != 'true'
         run: ditto -c -k --sequesterRsrc --keepParent dist/Virtaal.app dist/Virtaal-macos-app.zip
 
       - name: Verify the signature survives the archive step
         # Cheap, immediate check that the fix above actually works -
         # unzip with ditto (not plain unzip - same bundle-aware reasoning
         # as packaging) and re-check codesign right here.
-        if: steps.bottles.outputs.skip != 'true'
         run: |
           ditto -x -k dist/Virtaal-macos-app.zip /tmp/verify-signature
           codesign --verify --deep --strict --verbose=2 /tmp/verify-signature/Virtaal.app
@@ -1682,18 +1753,16 @@ jobs:
           fi
 
       - uses: actions/upload-artifact@v7
-        if: steps.bottles.outputs.skip != 'true'
         with:
           name: Virtaal-macos-app-${{ matrix.arch }}
           path: dist/Virtaal-macos-app.zip
           if-no-files-found: error
 
       - name: Build .dmg installer
-        if: steps.bottles.outputs.skip != 'true'
         run: devsupport/packaging/macos/build_dmg.sh
 
       - name: Notarize the .dmg
-        if: steps.bottles.outputs.skip != 'true' && env.MACOS_NOTARIZING == 'true'
+        if: env.MACOS_NOTARIZING == 'true'
         env:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
@@ -1706,7 +1775,6 @@ jobs:
         # genuinely mountable and has what it should before shipping it
         # as a build artifact, rather than assuming dmgbuild succeeding
         # silently means the result is actually usable.
-        if: steps.bottles.outputs.skip != 'true'
         run: |
           hdiutil attach dist/Virtaal.dmg -mountpoint /tmp/verify-dmg -nobrowse -quiet
           test -x /tmp/verify-dmg/Virtaal.app/Contents/MacOS/virtaal
@@ -1714,7 +1782,6 @@ jobs:
           hdiutil detach /tmp/verify-dmg -quiet
 
       - uses: actions/upload-artifact@v7
-        if: steps.bottles.outputs.skip != 'true'
         with:
           name: Virtaal-macos-dmg-${{ matrix.arch }}
           path: dist/Virtaal.dmg

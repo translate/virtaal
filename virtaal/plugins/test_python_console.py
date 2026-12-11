@@ -55,6 +55,29 @@ def test_ctrl_d_destroys_the_console():
     assert result is None
 
 
+def test_exit_destroys_the_console():
+    console = PythonConsole(namespace={})
+    destroyed = []
+    console.destroy_cb = lambda: destroyed.append(True)
+    console.view.get_buffer().insert(console.view.get_buffer().get_end_iter(), "exit()")
+
+    _send(console, Gdk.KEY_Return)
+
+    assert destroyed == [True]
+
+
+def test_an_error_is_shown_and_the_console_stays():
+    console = PythonConsole(namespace={})
+    destroyed = []
+    console.destroy_cb = lambda: destroyed.append(True)
+    console.view.get_buffer().insert(console.view.get_buffer().get_end_iter(), "1 / 0")
+
+    _send(console, Gdk.KEY_Return)
+
+    assert destroyed == []
+    assert "ZeroDivisionError" in _text(console)
+
+
 def test_return_evaluates_the_command_and_prints_its_result():
     console = PythonConsole(namespace={})
     console.view.get_buffer().insert(console.view.get_buffer().get_end_iter(), "1 + 1")

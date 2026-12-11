@@ -375,9 +375,18 @@ class Plugin(BasePlugin):
         self.menuitem.set_accel_path("<Virtaal>/View/Python Console")
         self.menu.set_accel_group(accel_group)
 
-        self.menuitem.connect('activate', self._on_menuitem_activated)
+        self._menuitem_activate_id = self.menuitem.connect('activate', self._on_menuitem_activated)
 
     # METHODS #
+    def destroy(self):
+        if self.window:
+            self.window.destroy()
+        self.menuitem.disconnect(self._menuitem_activate_id)
+        self.menu.remove(self.menuitem)
+        mainview = self.main_controller.view
+        mainview.main_window.remove_accel_group(self.accel_group)
+        mainview.sync_menubar()
+
     def show_console(self, *args):
         if not self.window:
             ns = {

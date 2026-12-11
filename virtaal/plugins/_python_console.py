@@ -314,7 +314,7 @@ class gtkoutfile:
         self.console.write(s, self.tag)
 
     def writelines(self, lines):
-        self.console.write(lines, self.tag)
+        self.console.write(''.join(lines), self.tag)
 
     def seek(self, a):
         raise OSError(29, 'Illegal seek')

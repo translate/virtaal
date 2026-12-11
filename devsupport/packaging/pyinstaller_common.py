@@ -34,8 +34,14 @@ TRANSLATE_SHARE = Path(translate.__file__).parent / "share"
 
 # lxml modules nothing imports; PyInstaller's lxml hook collects them all.
 UNUSED_LXML = [
-    "lxml.objectify", "lxml.sax", "lxml.builder", "lxml.html.builder", "lxml.html.diff",
-    "lxml.html._difflib", "lxml.html._diffcommand", "lxml.isoschematron",
+    "lxml.objectify",
+    "lxml.sax",
+    "lxml.builder",
+    "lxml.html.builder",
+    "lxml.html.diff",
+    "lxml.html._difflib",
+    "lxml.html._diffcommand",
+    "lxml.isoschematron",
 ]
 
 # devsupport isn't needed at runtime in a frozen build: its one consumer
@@ -57,14 +63,14 @@ COLLECT_OPTIONS = {"strip": False, "upx": False, "name": "virtaal"}
 
 def languages(root):
     """The UI languages this build ships; the gi hooks bundle GTK's and
-        GLib's own catalogs for these (and the languages gettext falls back
-        to for them) only, not for every language the libraries translate."""
+    GLib's own catalogs for these (and the languages gettext falls back
+    to for them) only, not for every language the libraries translate."""
     return read_linguas(Path(root) / "po" / "LINGUAS")
 
 
 def mo_files(root):
     """PyInstaller datas for the catalogs po/LINGUAS and po/LINGUAS-lite list
-        (#4932): a reused checkout's stale mo/ would otherwise ship too."""
+    (#4932): a reused checkout's stale mo/ would otherwise ship too."""
     return listed_catalogs(root)
 
 
@@ -97,10 +103,10 @@ def not_enchant_dialog(name):
 
 def hiddenimports(enchant=True):
     """Modules imported by name at runtime, which PyInstaller can't see:
-        virtaal's plugins (plugincontroller.py __import__()s them by
-        name), virtaal/support/tmserver.py (reached only through bin/
-        virtaal's --run-module, see localtm.py), the translate.storage
-        backends factory.getobject() picks, and enchant's submodules."""
+    virtaal's plugins (plugincontroller.py __import__()s them by
+    name), virtaal/support/tmserver.py (reached only through bin/
+    virtaal's --run-module, see localtm.py), the translate.storage
+    backends factory.getobject() picks, and enchant's submodules."""
     from PyInstaller.utils.hooks import collect_submodules
 
     return (
@@ -112,7 +118,7 @@ def hiddenimports(enchant=True):
 
 def hooksconfig(langs, module_versions=None, **gi):
     """PyInstaller hooksconfig: GTK 3 and the shipped languages, plus
-        any other gi hook options."""
+    any other gi hook options."""
     return {
         "gi": {
             "module-versions": {"Gtk": "3.0", **(module_versions or {})},
@@ -124,16 +130,16 @@ def hooksconfig(langs, module_versions=None, **gi):
 
 def trim(toc, root):
     """Analysis datas without the Babel locale data, catalogs and
-        pycountry databases a frozen build never reads."""
+    pycountry databases a frozen build never reads."""
     toc = babel_data.trim(toc, str(Path(root) / "po"))
     return [entry for entry in toc if not is_unused_catalog(entry[0])]
 
 
 def check_catalogs(toc, catalogs, langs):
     """Exits unless the bundle has Virtaal's catalogs (mo_files()) where
-        it ships them, and every shipped language has its virtaal.mo, and
-        GTK's and GLib's catalogs wherever this host's libraries or a lite
-        catalog provide one."""
+    it ships them, and every shipped language has its virtaal.mo, and
+    GTK's and GLib's catalogs wherever this host's libraries or a lite
+    catalog provide one."""
     # PyInstaller keeps the first datas entry for a destination: our merged
     # lite catalogs, listed in the spec's datas, must beat the copies the
     # library hooks collect at the same path.

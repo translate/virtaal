@@ -13,7 +13,7 @@ from gi.repository import Gtk
 
 class MenuLock:
     """Greys out every menu item below the top-level menus, except C{keep},
-        and puts each one back as it was, or as Virtaal set it while greyed."""
+    and puts each one back as it was, or as Virtaal set it while greyed."""
 
     def __init__(self, get_menu_shell, keep=()):
         self._get_menu_shell = get_menu_shell
@@ -34,7 +34,9 @@ class MenuLock:
             self._saved[item] = item.get_sensitive()
             Gtk.Widget.set_sensitive(item, False)
             # Keep what Virtaal sets while greyed, to put it back on unlock.
-            item.set_sensitive = lambda sensitive, item=item: self._saved.__setitem__(item, bool(sensitive))
+            item.set_sensitive = lambda sensitive, item=item: self._saved.__setitem__(
+                item, bool(sensitive)
+            )
 
     def unlock(self):
         saved, self._saved = self._saved, {}

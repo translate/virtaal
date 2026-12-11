@@ -34,7 +34,8 @@ def _ts_store(source, target):
         b'<!DOCTYPE TS><TS version="2.0" language="af"><context><name>Main</name>'
         b'<message><source>' + source.encode() + b'</source>'
         b'<translation>' + target.encode() + b'</translation></message>'
-        b'</context></TS>')
+        b'</context></TS>'
+    )
 
 
 def test_ts_and_qm_files_default_to_the_qt_checker():
@@ -70,14 +71,17 @@ def test_store_loaded_sets_the_format_default_checker():
     assert codes == ['qt']
 
 
-@pytest.mark.parametrize(('source', 'target', 'fails'), [
-    ('&amp;File', 'Lêer', True),
-    ('&amp;File', '&amp;Lêer', False),
-    # "&&" is a literal ampersand, not an accelerator
-    ('&amp;File', '&amp;&amp;Lêer', True),
-    ('Save &amp;&amp; Quit', 'Stoor &amp;&amp; Sluit', False),
-    ('&amp;Edit', '_Wysig', True),
-])
+@pytest.mark.parametrize(
+    ('source', 'target', 'fails'),
+    [
+        ('&amp;File', 'Lêer', True),
+        ('&amp;File', '&amp;Lêer', False),
+        # "&&" is a literal ampersand, not an accelerator
+        ('&amp;File', '&amp;&amp;Lêer', True),
+        ('Save &amp;&amp; Quit', 'Stoor &amp;&amp; Sluit', False),
+        ('&amp;Edit', '_Wysig', True),
+    ],
+)
 def test_qt_checker_checks_ampersand_accelerators(source, target, fails):
     checker = _make_controller().checker_info['qt']()
     unit = _ts_store(source, target).units[0]
@@ -87,6 +91,7 @@ def test_qt_checker_checks_ampersand_accelerators(source, target, fails):
 
 # Spelling (#4680) #
 
+
 @pytest.fixture
 def flatpak_enchant(monkeypatch):
     """Enchant as in the Flatpak: en_US and en_GB dictionaries, none
@@ -95,6 +100,7 @@ def flatpak_enchant(monkeypatch):
 
     enchant = import_enchant()
     from translate.filters import spelling
+
     if enchant is None or not spelling.available:
         pytest.skip("pyenchant is not available")
     tags = ('en_GB', 'en_US')
@@ -140,7 +146,9 @@ def _unit(source, target):
 
 
 @pytest.mark.parametrize('target_lang', ['en', 'af'])
-def test_spelling_check_logs_no_traceback_without_an_exact_dictionary(flatpak_enchant, caplog, target_lang):
+def test_spelling_check_logs_no_traceback_without_an_exact_dictionary(
+    flatpak_enchant, caplog, target_lang
+):
     checker = _checker_for(target_lang)
 
     with caplog.at_level(logging.ERROR):
@@ -159,6 +167,7 @@ def test_spelling_check_uses_the_default_region_for_a_bare_code(flatpak_enchant)
 
 def test_a_new_target_language_gets_its_dictionary(flatpak_enchant, caplog):
     from translate.filters import spelling
+
     controller = _checks_controller('af')
     # Setting up primed en as the source language.
     del spelling.checkers['en']

@@ -7,9 +7,9 @@
 
 # These two json modules are API compatible
 try:
-    import simplejson as json  #should be a bit faster; needed for Python < 2.6
+    import simplejson as json  # should be a bit faster; needed for Python < 2.6
 except ImportError:
-    import json  #available since Python 2.6
+    import json  # available since Python 2.6
 
 import logging
 
@@ -21,15 +21,21 @@ from virtaal.support.tmauth import TOKEN_HEADER
 
 def _json_callback(callback):
     """An http-success handler passing the decoded reply to C{callback}.
-        A reply that isn't JSON (an error page, an empty or truncated
-        body) is logged and dropped instead of raising (#4437)."""
+    A reply that isn't JSON (an error page, an empty or truncated
+    body) is logged and dropped instead of raising (#4437)."""
+
     def handler(widget, response):
         try:
             decoded = json.loads(response)
         except ValueError as exc:
-            logging.warning('Ignoring a reply from %s that is not JSON: %s', loggable_url(getattr(widget, 'url', '?')), exc)
+            logging.warning(
+                'Ignoring a reply from %s that is not JSON: %s',
+                loggable_url(getattr(widget, 'url', '?')),
+                exc,
+            )
             return
         callback(widget, widget.id, decoded)
+
     return handler
 
 
@@ -45,8 +51,14 @@ class TMClient(HTTPClient):
 
     def _request(self, path, id, method, data=None, params=None):
         request = RESTRequest(
-                self.base_url + path, id, method, data,
-                headers=self.headers, user_agent=self.user_agent, params=params)
+            self.base_url + path,
+            id,
+            method,
+            data,
+            headers=self.headers,
+            user_agent=self.user_agent,
+            params=params,
+        )
         if self.headers:
             # The token goes to this server only.
             request.curl.setopt(pycurl.FOLLOWLOCATION, 0)
@@ -54,77 +66,63 @@ class TMClient(HTTPClient):
 
     def translate_unit(self, unit_source, source_lang, target_lang, callback=None, params=None):
         """suggest translations from TM"""
-        request = self._request("/%s/%s/unit" % (source_lang, target_lang), unit_source, "GET", params=params)
+        request = self._request(
+            "/%s/%s/unit" % (source_lang, target_lang), unit_source, "GET", params=params
+        )
         # TM requests have to finish quickly to be useful. This also helps to
         # avoid buildup in case of network failure
         request.curl.setopt(pycurl.TIMEOUT, 30)
         self.add(request)
         if callback:
-            request.connect(
-                "http-success",
-                _json_callback(callback)
-            )
+            request.connect("http-success", _json_callback(callback))
 
     def add_unit(self, unit, source_lang, target_lang, callback=None):
-        request = self._request("/%s/%s/unit" % (source_lang, target_lang), unit['source'], "PUT", json.dumps(unit))
+        request = self._request(
+            "/%s/%s/unit" % (source_lang, target_lang), unit['source'], "PUT", json.dumps(unit)
+        )
         self.add(request)
         if callback:
-            request.connect(
-                "http-success",
-                _json_callback(callback)
-            )
+            request.connect("http-success", _json_callback(callback))
 
     def update_unit(self, unit, source_lang, target_lang, callback=None):
-        request = self._request("/%s/%s/unit" % (source_lang, target_lang), unit['source'], "POST", json.dumps(unit))
+        request = self._request(
+            "/%s/%s/unit" % (source_lang, target_lang), unit['source'], "POST", json.dumps(unit)
+        )
         self.add(request)
         if callback:
-            request.connect(
-                "http-success",
-                _json_callback(callback)
-            )
+            request.connect("http-success", _json_callback(callback))
 
     def forget_unit(self, unit_source, source_lang, target_lang, callback=None):
         request = self._request("/%s/%s/unit" % (source_lang, target_lang), unit_source, "DELETE")
         self.add(request)
         if callback:
-            request.connect(
-                "http-success",
-                _json_callback(callback)
-            )
+            request.connect("http-success", _json_callback(callback))
 
     def get_store_stats(self, store, callback=None):
         request = self._request("/store", store.filename, "GET")
         self.add(request)
         if callback:
-            request.connect(
-                "http-success",
-                _json_callback(callback)
-            )
+            request.connect("http-success", _json_callback(callback))
 
     def upload_store(self, store, source_lang, target_lang, callback=None):
         data = str(store)
-        request = self._request("/%s/%s/store" % (source_lang, target_lang), store.filename, "PUT", data)
+        request = self._request(
+            "/%s/%s/store" % (source_lang, target_lang), store.filename, "PUT", data
+        )
         self.add(request)
         if callback:
-            request.connect(
-                "http-success",
-                _json_callback(callback)
-            )
+            request.connect("http-success", _json_callback(callback))
 
     def add_store(self, filename, store, source_lang, target_lang, callback=None):
-        request = self._request("/%s/%s/store" % (source_lang, target_lang), filename, "POST", json.dumps(store))
+        request = self._request(
+            "/%s/%s/store" % (source_lang, target_lang), filename, "POST", json.dumps(store)
+        )
         self.add(request)
         if callback:
-            request.connect(
-                "http-success",
-                _json_callback(callback)
-            )
+            request.connect("http-success", _json_callback(callback))
 
     def forget_store(self, store, callback=None):
         request = self._request("/store", store.filename, "DELETE")
         self.add(request)
         if callback:
-            request.connect(
-                "http-success",
-                _json_callback(callback)
-            )
+            request.connect("http-success", _json_callback(callback))

@@ -50,14 +50,18 @@ def test_load_dictionary_reads_the_exact_locale_directory(tmp_path):
     assert corrector.correctiondict['adt'][0] == 'dat'
 
 
-@pytest.mark.parametrize('content', [
-    b'',
-    AF_ZA_DOCUMENT_LIST[:len(AF_ZA_DOCUMENT_LIST) // 2],
-    b'\x00\xff\xfe binary',
-    b'<html><body>Sign in to the Wi-Fi</body></html>',
-    b'<html>Sign in to the Wi-Fi</html>',
-    b'<xliff version="1.2"><file original="x"><body/></file></xliff>',
-], ids=['empty', 'truncated', 'binary', 'HTML page', 'HTML text only', 'other XML'])
+@pytest.mark.parametrize(
+    'content',
+    [
+        b'',
+        AF_ZA_DOCUMENT_LIST[: len(AF_ZA_DOCUMENT_LIST) // 2],
+        b'\x00\xff\xfe binary',
+        b'<html><body>Sign in to the Wi-Fi</body></html>',
+        b'<html>Sign in to the Wi-Fi</html>',
+        b'<xliff version="1.2"><file original="x"><body/></file></xliff>',
+    ],
+    ids=['empty', 'truncated', 'binary', 'HTML page', 'HTML text only', 'other XML'],
+)
 def test_load_dictionary_ignores_a_list_it_cant_read(tmp_path, caplog, content):
     # #4431: a bad download must not raise every time the list loads.
     _write_document_list(tmp_path, 'af_ZA', content)
@@ -81,6 +85,7 @@ def test_load_dictionary_clears_unreadable_once_a_list_loads(tmp_path):
 
     assert not corrector.unreadable
     assert 'adt' in corrector.correctiondict
+
 
 def test_load_dictionary_skips_leading_comments(tmp_path):
     # "ca"'s real DocumentList.xml (and others) have license-header XML
@@ -177,41 +182,44 @@ PUNCTUATION_DOCUMENT_LIST = """<?xml version="1.0" encoding="utf-8"?>
 """.encode('utf-8')
 
 
-@pytest.mark.parametrize('src, inserted, expected', [
-    # #4895: keys starting with punctuation
-    ('(c)', ' ', ((0, 3), '\u00a9')),
-    ('Copyright (c)', ' ', ((10, 13), '\u00a9')),
-    ('Copyright\u00a0(c)', ',', ((10, 13), '\u00a9')),
-    ('\u0645\u0631\u062d\u0628\u0627 (c)', ' ', ((6, 9), '\u00a9')),
-    ('x :--:', ' ', ((2, 6), '\u2013')),
-    ('\u00bf?', ' ', ((0, 2), '\u2e2e')),
-    # ... but not glued to a word
-    ('x(c)', ' ', (None, '')),
-    ('x:--:', ' ', (None, '')),
-    ('x-_>', ' ', (None, '')),
-    ('a _>', ' ', ((2, 4), '\u2198')),
-    # LibreOffice's ".*" wildcard
-    ('Brand(tm)', ' ', ((5, 9), '\u2122')),
-    ('consoeur', ' ', ((3, 8), 's\u0153ur')),
-    ('a->b', ' ', ((1, 3), '\u2192')),
-    ('a=->b', ' ', ((2, 4), '\u2192')),
-    # the longest key wins
-    ('-->', ' ', ((0, 3), '\u2192')),
-    ('<-->', ' ', ((0, 4), '\u2194')),
-    ('<--', ' ', ((0, 3), '\u2190')),
-    ('<--', '', ((0, 3), '\u2190')),
-    # a key that starts a longer one waits for it
-    ('<--', '>', (None, '')),
-    (':tv', ':', (None, '')),
-    ('x :tv', ':', (None, '')),
-    (':tv:', ' ', ((0, 4), '\U0001f4fa')),
-    # word keys as before
-    ('tv', ':', ((0, 2), 'TV')),
-    ('x(tv', ' ', ((2, 4), 'TV')),
-    ('i', ' ', ((0, 1), 'I')),
-    ('Ek adt', ',', ((3, 6), 'dat')),
-    ('Ekadt', ' ', (None, '')),
-])
+@pytest.mark.parametrize(
+    'src, inserted, expected',
+    [
+        # #4895: keys starting with punctuation
+        ('(c)', ' ', ((0, 3), '\u00a9')),
+        ('Copyright (c)', ' ', ((10, 13), '\u00a9')),
+        ('Copyright\u00a0(c)', ',', ((10, 13), '\u00a9')),
+        ('\u0645\u0631\u062d\u0628\u0627 (c)', ' ', ((6, 9), '\u00a9')),
+        ('x :--:', ' ', ((2, 6), '\u2013')),
+        ('\u00bf?', ' ', ((0, 2), '\u2e2e')),
+        # ... but not glued to a word
+        ('x(c)', ' ', (None, '')),
+        ('x:--:', ' ', (None, '')),
+        ('x-_>', ' ', (None, '')),
+        ('a _>', ' ', ((2, 4), '\u2198')),
+        # LibreOffice's ".*" wildcard
+        ('Brand(tm)', ' ', ((5, 9), '\u2122')),
+        ('consoeur', ' ', ((3, 8), 's\u0153ur')),
+        ('a->b', ' ', ((1, 3), '\u2192')),
+        ('a=->b', ' ', ((2, 4), '\u2192')),
+        # the longest key wins
+        ('-->', ' ', ((0, 3), '\u2192')),
+        ('<-->', ' ', ((0, 4), '\u2194')),
+        ('<--', ' ', ((0, 3), '\u2190')),
+        ('<--', '', ((0, 3), '\u2190')),
+        # a key that starts a longer one waits for it
+        ('<--', '>', (None, '')),
+        (':tv', ':', (None, '')),
+        ('x :tv', ':', (None, '')),
+        (':tv:', ' ', ((0, 4), '\U0001f4fa')),
+        # word keys as before
+        ('tv', ':', ((0, 2), 'TV')),
+        ('x(tv', ' ', ((2, 4), 'TV')),
+        ('i', ' ', ((0, 1), 'I')),
+        ('Ek adt', ',', ((3, 6), 'dat')),
+        ('Ekadt', ' ', (None, '')),
+    ],
+)
 def test_autocorrect_keys_with_punctuation(tmp_path, src, inserted, expected):
     _write_document_list(tmp_path, 'af', PUNCTUATION_DOCUMENT_LIST)
     corrector = AutoCorrector(main_controller=None, acorpath=str(tmp_path))
@@ -319,10 +327,11 @@ def test_load_dictionary_with_a_lang_but_nothing_local_is_empty(tmp_path):
 # widget registration - _add_textbox()/_remove_textbox()/clear_widgets()/
 # set_widgets(), and remove_widget()'s real dispatch branch #
 
+
 def _fake_widget():
     """A TextBox type tag (for isinstance checks) with its connect()/
-        disconnect() overridden - avoids constructing a real,
-        GTK-widget-backed TextBox."""
+    disconnect() overridden - avoids constructing a real,
+    GTK-widget-backed TextBox."""
     calls = []
     widget = TextBox.__new__(TextBox)
     widget.connect = lambda signal, handler: calls.append(('connect', signal)) or 'sigid'
@@ -391,11 +400,13 @@ def test_set_widgets_replaces_the_current_set(tmp_path):
 
 # _on_insert_text() - the actual autocorrect-while-typing logic #
 
+
 class _FakeElem:
     """A stand-in for the StringElem passed to _on_insert_text() - its
-        gui_info bridges GUI text-buffer offsets and "tree" (logical
-        string) offsets. treeindex_to_iter() is routed through a real
-        Gtk.TextBuffer so the deferred correction can really run."""
+    gui_info bridges GUI text-buffer offsets and "tree" (logical
+    string) offsets. treeindex_to_iter() is routed through a real
+    Gtk.TextBuffer so the deferred correction can really run."""
+
     def __init__(self, text, gui_to_tree_index, buf):
         self._text = text
         self._gui_to_tree = gui_to_tree_index
@@ -411,7 +422,9 @@ class _FakeElem:
 def test_on_insert_text_ignores_a_non_string_insertion(tmp_path):
     corrector = AutoCorrector(main_controller=None, acorpath=str(tmp_path))
 
-    corrector._on_insert_text(SimpleNamespace(), text=object(), cursorpos=0, elem=None)  # must not raise
+    corrector._on_insert_text(
+        SimpleNamespace(), text=object(), cursorpos=0, elem=None
+    )  # must not raise
 
 
 def test_on_insert_text_ignores_a_mid_word_insertion(tmp_path):
@@ -419,15 +432,19 @@ def test_on_insert_text_ignores_a_mid_word_insertion(tmp_path):
     corrector = AutoCorrector(main_controller=None, acorpath=str(tmp_path))
     corrector.load_dictionary('af_ZA')
 
-    corrector._on_insert_text(SimpleNamespace(), text='d', cursorpos=0, elem=None)  # not a word boundary
+    corrector._on_insert_text(
+        SimpleNamespace(), text='d', cursorpos=0, elem=None
+    )  # not a word boundary
 
 
 def test_on_insert_text_does_nothing_without_a_match(monkeypatch, tmp_path):
     _write_document_list(tmp_path, 'af_ZA')
     corrector = AutoCorrector(main_controller=None, acorpath=str(tmp_path))
     corrector.load_dictionary('af_ZA')
-    monkeypatch.setattr('virtaal.plugins.autocorrector.GLib.idle_add',
-                         lambda *a, **k: pytest.fail('must not correct without a match'))
+    monkeypatch.setattr(
+        'virtaal.plugins.autocorrector.GLib.idle_add',
+        lambda *a, **k: pytest.fail('must not correct without a match'),
+    )
     buf = Gtk.TextBuffer()
     buf.set_text('nothing correctable ')
     elem = _FakeElem('nothing correctable', gui_to_tree_index=20, buf=buf)
@@ -440,10 +457,12 @@ def test_on_insert_text_schedules_and_applies_a_correction(monkeypatch, tmp_path
     corrector = AutoCorrector(main_controller=None, acorpath=str(tmp_path))
     corrector.load_dictionary('af_ZA')
     undo_calls = []
-    corrector.main_controller = SimpleNamespace(undo_controller=SimpleNamespace(
-        record_start=lambda: undo_calls.append('start'),
-        record_stop=lambda: undo_calls.append('stop'),
-    ))
+    corrector.main_controller = SimpleNamespace(
+        undo_controller=SimpleNamespace(
+            record_start=lambda: undo_calls.append('start'),
+            record_stop=lambda: undo_calls.append('stop'),
+        )
+    )
     scheduled = []
     monkeypatch.setattr('virtaal.plugins.autocorrector.GLib.idle_add', scheduled.append)
     buf = Gtk.TextBuffer()
@@ -467,6 +486,7 @@ def test_on_insert_text_schedules_and_applies_a_correction(monkeypatch, tmp_path
 
 
 # Plugin - completely untested until now #
+
 
 class _FakeAutocorrectDownloader:
     started = []  # live-discovery start() calls: [lang, ...]
@@ -537,19 +557,27 @@ def _plugin_main_controller(store=None, targets=None, target_lang_code='af'):
     return main_controller, calls
 
 
-def _init_plugin(monkeypatch, acorpath, manifest_entries=None, manifest_has_data=None, lull_calls=None, **kwargs):
-    monkeypatch.setattr('virtaal.support.autocorrect_source.autocorrect_root_dir', lambda: str(acorpath))
+def _init_plugin(
+    monkeypatch, acorpath, manifest_entries=None, manifest_has_data=None, lull_calls=None, **kwargs
+):
+    monkeypatch.setattr(
+        'virtaal.support.autocorrect_source.autocorrect_root_dir', lambda: str(acorpath)
+    )
     monkeypatch.setattr('virtaal.plugins.autocorrector.GLib.idle_add', lambda f: f())
-    monkeypatch.setattr('virtaal.support.autocorrect_downloader.AutocorrectDownloader', _FakeAutocorrectDownloader)
+    monkeypatch.setattr(
+        'virtaal.support.autocorrect_downloader.AutocorrectDownloader', _FakeAutocorrectDownloader
+    )
     _FakeAutocorrectDownloader.started = []
     _FakeAutocorrectDownloader.known_files_started = []
     _FakeAutocorrectDownloader.instances = []
     lull_calls = lull_calls if lull_calls is not None else []
     main_controller, calls = _plugin_main_controller(**kwargs)
     plugin = Plugin(
-        'autocorrector', main_controller,
+        'autocorrector',
+        main_controller,
         asset_manifest=_FakeAssetManifest(manifest_entries, has_data=manifest_has_data),
-        schedule_after_idle_lull=lambda callback: lull_calls.append(callback))
+        schedule_after_idle_lull=lambda callback: lull_calls.append(callback),
+    )
     return plugin, main_controller, calls
 
 
@@ -563,7 +591,9 @@ def test_plugin_init_wires_store_and_lang_signals(monkeypatch, tmp_path):
 
 def test_on_store_loaded_wires_dictionary_and_cursor(monkeypatch, tmp_path):
     _write_document_list(tmp_path, 'af')
-    plugin, main_controller, calls = _init_plugin(monkeypatch, tmp_path, store=None, targets=[], target_lang_code='af')
+    plugin, main_controller, calls = _init_plugin(
+        monkeypatch, tmp_path, store=None, targets=[], target_lang_code='af'
+    )
     on_store_loaded = next(h for s, h in calls if s == 'store-loaded')
     cursor, cursor_calls = _fake_cursor()
     storecontroller = SimpleNamespace(cursor=cursor)
@@ -579,7 +609,9 @@ def test_on_store_loaded_wires_dictionary_and_cursor(monkeypatch, tmp_path):
 
 def test_on_store_loaded_disconnects_a_previous_cursor_subscription(monkeypatch, tmp_path):
     _write_document_list(tmp_path, 'af')
-    plugin, main_controller, calls = _init_plugin(monkeypatch, tmp_path, store=None, targets=[], target_lang_code='af')
+    plugin, main_controller, calls = _init_plugin(
+        monkeypatch, tmp_path, store=None, targets=[], target_lang_code='af'
+    )
     on_store_loaded = next(h for s, h in calls if s == 'store-loaded')
     first_cursor, first_calls = _fake_cursor()
     on_store_loaded(SimpleNamespace(cursor=first_cursor))
@@ -592,7 +624,9 @@ def test_on_store_loaded_disconnects_a_previous_cursor_subscription(monkeypatch,
 
 
 def test_on_store_loaded_downloads_when_nothing_local_covers_the_language(monkeypatch, tmp_path):
-    plugin, main_controller, calls = _init_plugin(monkeypatch, tmp_path, store=None, targets=[], target_lang_code='xx')
+    plugin, main_controller, calls = _init_plugin(
+        monkeypatch, tmp_path, store=None, targets=[], target_lang_code='xx'
+    )
     on_store_loaded = next(h for s, h in calls if s == 'store-loaded')
     cursor, _ = _fake_cursor()
 
@@ -607,8 +641,11 @@ def test_maybe_download_reloads_and_reattaches_when_the_download_completes(monke
         _FakeAutocorrectDownloader.started.append(self.lang)
         _write_document_list(tmp_path, self.lang)  # simulate the download landing
         self.on_done(True)
+
     monkeypatch.setattr(_FakeAutocorrectDownloader, 'start', fake_start)
-    plugin, main_controller, calls = _init_plugin(monkeypatch, tmp_path, store=None, targets=[], target_lang_code='xx')
+    plugin, main_controller, calls = _init_plugin(
+        monkeypatch, tmp_path, store=None, targets=[], target_lang_code='xx'
+    )
     on_store_loaded = next(h for s, h in calls if s == 'store-loaded')
     cursor, _ = _fake_cursor()
 
@@ -650,8 +687,12 @@ def test_read_document_list_finds_a_windows_device_name_in_its_safe_folder(tmp_p
 
 
 @pytest.mark.parametrize('code', ['../x', '/abs', 'a/b', '..'])
-def test_on_store_loaded_does_not_download_for_a_code_that_is_not_a_folder_name(monkeypatch, tmp_path, code):
-    plugin, main_controller, calls = _init_plugin(monkeypatch, tmp_path, store=None, targets=[], target_lang_code=code)
+def test_on_store_loaded_does_not_download_for_a_code_that_is_not_a_folder_name(
+    monkeypatch, tmp_path, code
+):
+    plugin, main_controller, calls = _init_plugin(
+        monkeypatch, tmp_path, store=None, targets=[], target_lang_code=code
+    )
     on_store_loaded = next(h for s, h in calls if s == 'store-loaded')
     cursor, _ = _fake_cursor()
 
@@ -662,7 +703,9 @@ def test_on_store_loaded_does_not_download_for_a_code_that_is_not_a_folder_name(
 
 
 def test_maybe_download_only_tries_once_per_language_per_run(monkeypatch, tmp_path):
-    plugin, main_controller, calls = _init_plugin(monkeypatch, tmp_path, store=None, targets=[], target_lang_code='xx')
+    plugin, main_controller, calls = _init_plugin(
+        monkeypatch, tmp_path, store=None, targets=[], target_lang_code='xx'
+    )
     on_store_loaded = next(h for s, h in calls if s == 'store-loaded')
     cursor, _ = _fake_cursor()
 
@@ -677,7 +720,8 @@ def test_does_nothing_when_a_fetched_manifest_confirms_no_entry_for_locale(monke
     # authoritative, not "we don't know yet" - must not redo live
     # discovery every cold start for a locale with genuinely nothing.
     plugin, main_controller, calls = _init_plugin(
-        monkeypatch, tmp_path, store=None, targets=[], target_lang_code='xx', manifest_has_data=True)
+        monkeypatch, tmp_path, store=None, targets=[], target_lang_code='xx', manifest_has_data=True
+    )
     on_store_loaded = next(h for s, h in calls if s == 'store-loaded')
     cursor, _ = _fake_cursor()
 
@@ -694,8 +738,14 @@ def test_downloads_via_known_files_after_a_lull_when_manifest_has_an_entry(monke
     pan_app.settings.installed_assets = {}
     lull_calls = []
     plugin, main_controller, calls = _init_plugin(
-        monkeypatch, tmp_path, store=None, targets=[], target_lang_code='xx',
-        manifest_entries={'xx': _XX_ENTRY}, lull_calls=lull_calls)
+        monkeypatch,
+        tmp_path,
+        store=None,
+        targets=[],
+        target_lang_code='xx',
+        manifest_entries={'xx': _XX_ENTRY},
+        lull_calls=lull_calls,
+    )
     on_store_loaded = next(h for s, h in calls if s == 'store-loaded')
     cursor, _ = _fake_cursor()
 
@@ -710,10 +760,17 @@ def test_downloads_via_known_files_after_a_lull_when_manifest_has_an_entry(monke
 
 
 def test_skips_download_when_installed_sha_already_matches_the_manifest(monkeypatch, tmp_path):
-    pan_app.settings.installed_assets = {installed_asset_key('autocorrect', 'xx'): entry_shas(_XX_ENTRY)}
+    pan_app.settings.installed_assets = {
+        installed_asset_key('autocorrect', 'xx'): entry_shas(_XX_ENTRY)
+    }
     plugin, main_controller, calls = _init_plugin(
-        monkeypatch, tmp_path, store=None, targets=[], target_lang_code='xx',
-        manifest_entries={'xx': _XX_ENTRY})
+        monkeypatch,
+        tmp_path,
+        store=None,
+        targets=[],
+        target_lang_code='xx',
+        manifest_entries={'xx': _XX_ENTRY},
+    )
     on_store_loaded = next(h for s, h in calls if s == 'store-loaded')
     cursor, _ = _fake_cursor()
 
@@ -725,12 +782,20 @@ def test_skips_download_when_installed_sha_already_matches_the_manifest(monkeypa
 
 def test_downloads_again_when_the_installed_list_cant_be_read(monkeypatch, tmp_path):
     # #4431: the installed record matches, but the file on disk is bad.
-    pan_app.settings.installed_assets = {installed_asset_key('autocorrect', 'xx'): entry_shas(_XX_ENTRY)}
+    pan_app.settings.installed_assets = {
+        installed_asset_key('autocorrect', 'xx'): entry_shas(_XX_ENTRY)
+    }
     _write_document_list(tmp_path, 'xx', b'<html>captive portal</html>')
     lull_calls = []
     plugin, main_controller, calls = _init_plugin(
-        monkeypatch, tmp_path, store=None, targets=[], target_lang_code='xx',
-        manifest_entries={'xx': _XX_ENTRY}, lull_calls=lull_calls)
+        monkeypatch,
+        tmp_path,
+        store=None,
+        targets=[],
+        target_lang_code='xx',
+        manifest_entries={'xx': _XX_ENTRY},
+        lull_calls=lull_calls,
+    )
     on_store_loaded = next(h for s, h in calls if s == 'store-loaded')
     cursor, _ = _fake_cursor()
 
@@ -740,12 +805,19 @@ def test_downloads_again_when_the_installed_list_cant_be_read(monkeypatch, tmp_p
 
     assert _FakeAutocorrectDownloader.known_files_started == [('xx', 'xx', ['DocumentList.xml'])]
 
+
 def test_records_installed_sha_only_on_a_successful_known_download(monkeypatch, tmp_path):
     pan_app.settings.installed_assets = {}
     lull_calls = []
     plugin, main_controller, calls = _init_plugin(
-        monkeypatch, tmp_path, store=None, targets=[], target_lang_code='xx',
-        manifest_entries={'xx': _XX_ENTRY}, lull_calls=lull_calls)
+        monkeypatch,
+        tmp_path,
+        store=None,
+        targets=[],
+        target_lang_code='xx',
+        manifest_entries={'xx': _XX_ENTRY},
+        lull_calls=lull_calls,
+    )
     on_store_loaded = next(h for s, h in calls if s == 'store-loaded')
     cursor, _ = _fake_cursor()
     on_store_loaded(SimpleNamespace(cursor=cursor))
@@ -766,7 +838,9 @@ def test_plugin_connects_to_an_already_loaded_store_at_construction(monkeypatch,
     store = SimpleNamespace(get_units=lambda: [])
     main_controller, calls = _plugin_main_controller(store=store, targets=[], target_lang_code='af')
     main_controller.store_controller.cursor = cursor
-    monkeypatch.setattr('virtaal.support.autocorrect_source.autocorrect_root_dir', lambda: str(tmp_path))
+    monkeypatch.setattr(
+        'virtaal.support.autocorrect_source.autocorrect_root_dir', lambda: str(tmp_path)
+    )
     monkeypatch.setattr('virtaal.plugins.autocorrector.GLib.idle_add', lambda f: f())
 
     plugin = Plugin('autocorrector', main_controller)
@@ -775,11 +849,14 @@ def test_plugin_connects_to_an_already_loaded_store_at_construction(monkeypatch,
     assert plugin.autocorr.lang == 'af'
 
 
-def test_on_target_lang_changed_reloads_the_dictionary_and_reattaches_widgets(monkeypatch, tmp_path):
+def test_on_target_lang_changed_reloads_the_dictionary_and_reattaches_widgets(
+    monkeypatch, tmp_path
+):
     _write_document_list(tmp_path, 'af')
     widget, widget_calls = _fake_widget()
     plugin, main_controller, calls = _init_plugin(
-        monkeypatch, tmp_path, store=None, targets=[widget], target_lang_code='en')
+        monkeypatch, tmp_path, store=None, targets=[widget], target_lang_code='en'
+    )
     on_target_lang_changed = next(h for s, h in calls if s == 'target-lang-changed')
 
     on_target_lang_changed(main_controller.lang_controller, 'af')
@@ -790,9 +867,13 @@ def test_on_target_lang_changed_reloads_the_dictionary_and_reattaches_widgets(mo
 
 
 def test_plugin_destroy_disconnects_every_signal(monkeypatch, tmp_path):
-    plugin, main_controller, calls = _init_plugin(monkeypatch, tmp_path, store=None, targets=[], target_lang_code='af')
+    plugin, main_controller, calls = _init_plugin(
+        monkeypatch, tmp_path, store=None, targets=[], target_lang_code='af'
+    )
     plugin._cursor_changed_id = 'cursor-sig'
-    plugin.store_cursor = SimpleNamespace(disconnect=lambda sig: calls.append(('cursor-disconnect', sig)))
+    plugin.store_cursor = SimpleNamespace(
+        disconnect=lambda sig: calls.append(('cursor-disconnect', sig))
+    )
 
     plugin.destroy()
 
@@ -801,7 +882,9 @@ def test_plugin_destroy_disconnects_every_signal(monkeypatch, tmp_path):
 
 
 def test_plugin_destroy_skips_the_optional_cursor_disconnect_when_never_set(monkeypatch, tmp_path):
-    plugin, main_controller, calls = _init_plugin(monkeypatch, tmp_path, store=None, targets=[], target_lang_code='af')
+    plugin, main_controller, calls = _init_plugin(
+        monkeypatch, tmp_path, store=None, targets=[], target_lang_code='af'
+    )
 
     plugin.destroy()  # must not raise despite no _cursor_changed_id ever set
 

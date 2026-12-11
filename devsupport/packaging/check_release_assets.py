@@ -59,9 +59,13 @@ def release_problems(tag, release):
     """Problems with the release itself and its asset list."""
     problems = []
     if release.get('prerelease') != is_prerelease_tag(tag):
-        problems.append('marked %s, but the tag says %s' % (
-            'pre-release' if release.get('prerelease') else 'release',
-            'pre-release' if is_prerelease_tag(tag) else 'release'))
+        problems.append(
+            'marked %s, but the tag says %s'
+            % (
+                'pre-release' if release.get('prerelease') else 'release',
+                'pre-release' if is_prerelease_tag(tag) else 'release',
+            )
+        )
     if release.get('draft'):
         problems.append('still a draft')
     assets = {asset['name']: asset for asset in release.get('assets', [])}
@@ -109,7 +113,11 @@ def kind_problem(name, path):
         ok = head.startswith(b'PK\x03\x04')
     else:
         return None
-    return None if ok else "isn't a .%s file%s" % (name.rsplit('.', 1)[1], ' for ' + arch if arch else '')
+    return (
+        None
+        if ok
+        else "isn't a .%s file%s" % (name.rsplit('.', 1)[1], ' for ' + arch if arch else '')
+    )
 
 
 def gh(*args):
@@ -130,17 +138,36 @@ def ci_artifact(name):
     if name.endswith('-setup.exe'):
         return 'Virtaal-windows-installer', name
     if name.endswith('.dmg'):
-        return 'Virtaal-macos-dmg-' + name[len('Virtaal-macos-'):-len('.dmg')], 'Virtaal.dmg'
+        return 'Virtaal-macos-dmg-' + name[len('Virtaal-macos-') : -len('.dmg')], 'Virtaal.dmg'
     for kind in ('flatpak', 'AppImage'):
         if name.endswith('.' + kind):
-            return 'Virtaal-%s-%s' % (kind.lower(), name[len('Virtaal-linux-'):-len(kind) - 1]), name
+            return 'Virtaal-%s-%s' % (
+                kind.lower(),
+                name[len('Virtaal-linux-') : -len(kind) - 1],
+            ), name
     return 'release-translation-packs', name
 
 
 def tag_run(tag, repo):
     """The id of the ci.yml run the tag's push started, or None."""
-    runs = json.loads(gh('run', 'list', '--repo', repo, '--workflow', WORKFLOW, '--branch', tag,
-                         '--event', 'push', '--limit', '1', '--json', 'databaseId'))
+    runs = json.loads(
+        gh(
+            'run',
+            'list',
+            '--repo',
+            repo,
+            '--workflow',
+            WORKFLOW,
+            '--branch',
+            tag,
+            '--event',
+            'push',
+            '--limit',
+            '1',
+            '--json',
+            'databaseId',
+        )
+    )
     return runs[0]['databaseId'] if runs else None
 
 
@@ -155,6 +182,7 @@ def artifact_downloader(run):
         finally:
             shutil.rmtree(target, ignore_errors=True)
         return path
+
     return download_artifact
 
 
@@ -189,18 +217,26 @@ def check_files(tag, repo, release, downloader=download):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument('tag', help='e.g. v1.0.0-rc2')
     parser.add_argument('--repo', default=REPO)
     source = parser.add_mutually_exclusive_group()
     source.add_argument('--no-download', action='store_true', help='Check the asset list only.')
-    source.add_argument('--from-release', action='store_true',
-                        help="Download from the release, adding to its download counts.")
+    source.add_argument(
+        '--from-release',
+        action='store_true',
+        help="Download from the release, adding to its download counts.",
+    )
     args = parser.parse_args(argv)
 
     release = fetch_release(args.tag, args.repo)
     problems = release_problems(args.tag, release)
-    print('%s: %d assets, %s' % (args.tag, len(release.get('assets', [])), release.get('html_url', '')))
+    print(
+        '%s: %d assets, %s'
+        % (args.tag, len(release.get('assets', [])), release.get('html_url', ''))
+    )
     if args.from_release:
         problems += check_files(args.tag, args.repo, release)
     elif not args.no_download:
@@ -211,8 +247,10 @@ def main(argv=None):
             found = check_files(args.tag, args.repo, release, downloader=artifact_downloader(run))
             if any(': download failed: ' in problem for problem in found):
                 # ci.yml's artifacts expire long before a release does.
-                found.append('could not download from %s run %s (artifacts expire); use --from-release'
-                             % (WORKFLOW, run))
+                found.append(
+                    'could not download from %s run %s (artifacts expire); use --from-release'
+                    % (WORKFLOW, run)
+                )
             problems += found
     for problem in problems:
         print('PROBLEM: ' + problem)

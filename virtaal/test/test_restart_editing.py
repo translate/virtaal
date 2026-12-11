@@ -25,7 +25,7 @@ def _settle(seconds=0.3):
 
 class TestRestartEditing(TestScaffolding):
     """A resize restarts editing the current unit (StoreTreeView's
-        _restart_editing()); the translator's place in it must survive."""
+    _restart_editing()); the translator's place in it must survive."""
 
     def setup_class(self):
         TestScaffolding.setup_class(self)
@@ -34,10 +34,15 @@ class TestRestartEditing(TestScaffolding):
     def _edit(self, unit):
         builder = Gtk.Builder()
         builder.add_from_file('share/virtaal/virtaal.ui')
-        view = SimpleNamespace(controller=SimpleNamespace(
-            main_controller=SimpleNamespace(view=SimpleNamespace(gui=builder),
-                                            lang_controller=self.main_controller.lang_controller),
-            get_store=lambda: [unit]))
+        view = SimpleNamespace(
+            controller=SimpleNamespace(
+                main_controller=SimpleNamespace(
+                    view=SimpleNamespace(gui=builder),
+                    lang_controller=self.main_controller.lang_controller,
+                ),
+                get_store=lambda: [unit],
+            )
+        )
         view.get_unit_celleditor = self.unit_controller.load_unit
         view.cursor = SimpleNamespace(index=0)
         treeview = StoreTreeView(view)
@@ -67,7 +72,10 @@ class TestRestartEditing(TestScaffolding):
     @staticmethod
     def _bounds(textbox):
         buf = textbox.buffer
-        return tuple(buf.get_iter_at_mark(mark).get_offset() for mark in (buf.get_insert(), buf.get_selection_bound()))
+        return tuple(
+            buf.get_iter_at_mark(mark).get_offset()
+            for mark in (buf.get_insert(), buf.get_selection_bound())
+        )
 
     def test_the_cursor_stays_where_it_was(self):
         unit = pypo.pounit('Open the file')
@@ -88,7 +96,9 @@ class TestRestartEditing(TestScaffolding):
         window, treeview, editor = self._edit(unit)
         try:
             target = editor.targets[0]
-            target.buffer.select_range(target.buffer.get_iter_at_offset(10), target.buffer.get_iter_at_offset(18))
+            target.buffer.select_range(
+                target.buffer.get_iter_at_offset(10), target.buffer.get_iter_at_offset(18)
+            )
             # Checked before the main loop runs again: by then a selection
             # in another test process on the same display may have taken
             # PRIMARY, which collapses this one.

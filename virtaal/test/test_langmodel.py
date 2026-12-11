@@ -29,18 +29,21 @@ def test_unknown_langcode_falls_back():
     assert model.nplurals == 0
 
 
-@pytest.mark.parametrize('code, expected, name', [
-    ('sr@latin', 'sr@latin', 'Serbian (Latin)'),
-    ('sr_Latn', 'sr@latin', 'Serbian (Latin)'),
-    ('sr-Latn-RS', 'sr@latin', 'Serbian (Latin)'),
-    ('sr_latn', 'sr@latin', 'Serbian (Latin)'),
-    ('sr-latn-rs', 'sr@latin', 'Serbian (Latin)'),
-    ('uz@cyrillic', 'uz@cyrillic', 'Uzbek (Cyrillic)'),
-    ('be@latin', 'be@latin', 'Belarusian (Latin)'),
-    # A language's default script stays the plain language.
-    ('sr_Cyrl', 'sr', 'Serbian'),
-    ('uz_Latn', 'uz', 'Uzbek'),
-])
+@pytest.mark.parametrize(
+    'code, expected, name',
+    [
+        ('sr@latin', 'sr@latin', 'Serbian (Latin)'),
+        ('sr_Latn', 'sr@latin', 'Serbian (Latin)'),
+        ('sr-Latn-RS', 'sr@latin', 'Serbian (Latin)'),
+        ('sr_latn', 'sr@latin', 'Serbian (Latin)'),
+        ('sr-latn-rs', 'sr@latin', 'Serbian (Latin)'),
+        ('uz@cyrillic', 'uz@cyrillic', 'Uzbek (Cyrillic)'),
+        ('be@latin', 'be@latin', 'Belarusian (Latin)'),
+        # A language's default script stays the plain language.
+        ('sr_Cyrl', 'sr', 'Serbian'),
+        ('uz_Latn', 'uz', 'Uzbek'),
+    ],
+)
 def test_script_variants_keep_their_script(code, expected, name):
     # sr@latin used to become plain sr, Cyrillic Serbian (#4681).
     model = LanguageModel(code)

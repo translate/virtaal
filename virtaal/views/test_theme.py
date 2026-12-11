@@ -118,15 +118,18 @@ def test_update_style_detects_a_light_theme():
         settings.set_property('gtk-application-prefer-dark-theme', original)
 
 
-@pytest.mark.parametrize('state_n, styled', [
-    (StateEnum.EMPTY, False),
-    (StateEnum.NEEDS_WORK, True),
-    (StateEnum.REJECTED, True),
-    (StateEnum.NEEDS_REVIEW, True),
-    (StateEnum.UNREVIEWED - 1, True),
-    (StateEnum.UNREVIEWED, False),
-    (StateEnum.FINAL, False),
-])
+@pytest.mark.parametrize(
+    'state_n, styled',
+    [
+        (StateEnum.EMPTY, False),
+        (StateEnum.NEEDS_WORK, True),
+        (StateEnum.REJECTED, True),
+        (StateEnum.NEEDS_REVIEW, True),
+        (StateEnum.UNREVIEWED - 1, True),
+        (StateEnum.UNREVIEWED, False),
+        (StateEnum.FINAL, False),
+    ],
+)
 def test_state_style_covers_the_states_needing_work(state_n, styled):
     expected = {'background': theme.current_theme['fuzzy_row_bg']} if styled else {}
 
@@ -160,6 +163,7 @@ def test_state_style_follows_the_current_theme(monkeypatch):
 
 def test_unit_style_uses_the_saved_state():
     from translate.storage import pypo
+
     unit = pypo.pofile().addsourceunit('Open')
     unit.target = 'Maak oop'
     unit.markfuzzy(True)
@@ -181,7 +185,10 @@ def test_rgba_to_str_keeps_leading_zeros():
 
 def _over(color, background, alpha):
     c, bg = theme.str_to_rgba(color), theme.str_to_rgba(background)
-    mixed = [alpha * a + (1 - alpha) * b for a, b in zip((c.red, c.green, c.blue), (bg.red, bg.green, bg.blue))]
+    mixed = [
+        alpha * a + (1 - alpha) * b
+        for a, b in zip((c.red, c.green, c.blue), (bg.red, bg.green, bg.blue))
+    ]
     return '#' + ''.join('%02x' % round(v * 255) for v in mixed)
 
 
@@ -220,18 +227,22 @@ def test_a_fuzzy_row_stands_out_from_a_normal_row(variant, palette):
 
 # Adwaita's text box backgrounds, which the unit editor's text boxes keep on
 # fuzzy and selected rows too; the dark palette also clears those rows.
-@pytest.mark.parametrize('palette, backgrounds', [
-    (theme._default_theme, ['#ffffff']),
-    (theme._inverse_theme, ['#2d2d2d', theme._inverse_theme['fuzzy_row_bg'], '#15539e']),
-])
+@pytest.mark.parametrize(
+    'palette, backgrounds',
+    [
+        (theme._default_theme, ['#ffffff']),
+        (theme._inverse_theme, ['#2d2d2d', theme._inverse_theme['fuzzy_row_bg'], '#15539e']),
+    ],
+)
 def test_spelling_underline_stands_out_from_the_text_background(palette, backgrounds):
     for background in backgrounds:
         assert theme.wcag_contrast_ratio(palette['spelling_underline'], background) >= 3, background
 
 
 def test_spelling_underline_is_lighter_in_the_dark_palette():
-    assert theme.wcag_contrast_ratio(theme._inverse_theme['spelling_underline'], '#000') > \
-        theme.wcag_contrast_ratio(theme._default_theme['spelling_underline'], '#000')
+    assert theme.wcag_contrast_ratio(
+        theme._inverse_theme['spelling_underline'], '#000'
+    ) > theme.wcag_contrast_ratio(theme._default_theme['spelling_underline'], '#000')
 
 
 def test_update_style_swaps_a_spelling_underline_lost_in_the_background(monkeypatch):
@@ -262,7 +273,9 @@ def test_update_style_takes_the_better_spelling_underline_when_neither_stands_ou
     assert theme.current_theme['spelling_underline'] == theme._inverse_theme['spelling_underline']
 
 
-@pytest.mark.parametrize('c1, c2, ratio', [('#000', '#fff', 21), ('#767676', '#fff', 4.54), ('#fff', '#fff', 1)])
+@pytest.mark.parametrize(
+    'c1, c2, ratio', [('#000', '#fff', 21), ('#767676', '#fff', 4.54), ('#fff', '#fff', 1)]
+)
 def test_wcag_contrast_ratio(c1, c2, ratio):
     # #767676 is the lightest grey with 4.5:1 on white.
     assert theme.wcag_contrast_ratio(c1, c2) == pytest.approx(ratio, abs=0.01)

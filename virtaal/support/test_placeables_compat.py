@@ -12,7 +12,9 @@ from translate.storage.placeables import general
 
 from virtaal.support import placeables_compat  # noqa: F401
 
-_UPSTREAM = re.compile(r"((mailto:)|)[A-Za-z0-9]+[-a-zA-Z0-9._%]*@(([-A-Za-z0-9]+)\.)+[a-zA-Z]{2,4}")
+_UPSTREAM = re.compile(
+    r"((mailto:)|)[A-Za-z0-9]+[-a-zA-Z0-9._%]*@(([-A-Za-z0-9]+)\.)+[a-zA-Z]{2,4}"
+)
 
 
 def _spans(regex, text):
@@ -30,8 +32,13 @@ def test_a_long_word_parses_quickly():
 
 def test_matches_the_same_text_as_upstream():
     texts = [
-        'Write to me@example.org.', 'mailto:a.b-c_d%e@mail.example.co.za now', '--joe@example.com',
-        'a@b.comxyz@c.org', 'user@localhost', 'no address here', '1@2.ab and x.y@z.info',
+        'Write to me@example.org.',
+        'mailto:a.b-c_d%e@mail.example.co.za now',
+        '--joe@example.com',
+        'a@b.comxyz@c.org',
+        'user@localhost',
+        'no address here',
+        '1@2.ab and x.y@z.info',
         'Ann.Vertaler@translate.org.za, ben@example.org',
     ]
     for text in texts:
@@ -41,4 +48,6 @@ def test_matches_the_same_text_as_upstream():
 def test_parse_still_finds_an_address():
     parsed = general.EmailPlaceable.parse('Write to me@example.org today')
 
-    assert [str(elem) for elem in parsed if isinstance(elem, general.EmailPlaceable)] == ['me@example.org']
+    assert [str(elem) for elem in parsed if isinstance(elem, general.EmailPlaceable)] == [
+        'me@example.org'
+    ]

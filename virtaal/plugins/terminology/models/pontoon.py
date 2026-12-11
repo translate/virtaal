@@ -30,23 +30,23 @@ THREE_DAYS = 60 * 60 * 24 * 3
 class TerminologyModel(BaseTerminologyModel):
     """A terminology back-end to access community-maintained localization terminology.
 
-        Was originally Translate.org.za's own terminology.locamotion.org,
-        a set of static per-language-pair files - now decommissioned.
-        Replaced with Mozilla's Pontoon terminology
-        (pontoon.mozilla.org/terminology/<locale>.tbx), a live,
-        actively-maintained source. Two structural differences from the
-        old source that matter here: (1) English-source only - Pontoon's
-        terminology has no concept of an arbitrary source language,
-        every file is English-to-<locale>, so this model only fetches
-        anything when the project's own source language is English;
-        other source languages get an empty store, same as before this
-        file existed at all. (2) TBX-Basic format (ISO 30042:ed-2, root
-        <tbx style="dca" type="TBX-Basic">, <conceptEntry> entries), not
-        the older MARTIF-rooted TBX (root <martif>, <termEntry>)
-        translate-toolkit's own tbx.py module supports - parsed directly
-        in this file (_parse_tbx_basic()) rather than waiting on/
-        extending translate-toolkit's own TBX support.
-        """
+    Was originally Translate.org.za's own terminology.locamotion.org,
+    a set of static per-language-pair files - now decommissioned.
+    Replaced with Mozilla's Pontoon terminology
+    (pontoon.mozilla.org/terminology/<locale>.tbx), a live,
+    actively-maintained source. Two structural differences from the
+    old source that matter here: (1) English-source only - Pontoon's
+    terminology has no concept of an arbitrary source language,
+    every file is English-to-<locale>, so this model only fetches
+    anything when the project's own source language is English;
+    other source languages get an empty store, same as before this
+    file existed at all. (2) TBX-Basic format (ISO 30042:ed-2, root
+    <tbx style="dca" type="TBX-Basic">, <conceptEntry> entries), not
+    the older MARTIF-rooted TBX (root <martif>, <termEntry>)
+    translate-toolkit's own tbx.py module supports - parsed directly
+    in this file (_parse_tbx_basic()) rather than waiting on/
+    extending translate-toolkit's own TBX support.
+    """
 
     __gtype_name__ = 'PontoonTerminology'
     display_name = _('Mozilla Pontoon')
@@ -77,8 +77,12 @@ class TerminologyModel(BaseTerminologyModel):
         lang_controller = self.main_controller.lang_controller
         self.source_lang = lang_controller.source_lang.code
         self.target_lang = lang_controller.target_lang.code
-        self._signal_tracker.connect(lang_controller, 'source-lang-changed', self._on_lang_changed, 'source')
-        self._signal_tracker.connect(lang_controller, 'target-lang-changed', self._on_lang_changed, 'target')
+        self._signal_tracker.connect(
+            lang_controller, 'source-lang-changed', self._on_lang_changed, 'source'
+        )
+        self._signal_tracker.connect(
+            lang_controller, 'target-lang-changed', self._on_lang_changed, 'target'
+        )
 
         self.update_terms()
 
@@ -112,7 +116,6 @@ class TerminologyModel(BaseTerminologyModel):
         TerminologyPlaceable.matchers.append(self.matcher)
         return loaded
 
-
     # ACCESSORS #
     def _get_curr_term_filename(self, srclang=None, tgtlang=None, ext=None):
         if srclang is None:
@@ -132,11 +135,12 @@ class TerminologyModel(BaseTerminologyModel):
             if filename.startswith(base + os.extsep):
                 return filename
         return base + os.extsep + ext
+
     curr_term_filename = property(_get_curr_term_filename)
 
     def _term_path(self, srclang=None, tgtlang=None, ext=None):
         """The cache file for this language pair in TERMDIR, or None if
-            a language code can't be part of a file name."""
+        a language code can't be part of a file name."""
         filename = self._get_curr_term_filename(srclang, tgtlang, ext)
         if filename is None:
             return None
@@ -144,10 +148,9 @@ class TerminologyModel(BaseTerminologyModel):
 
     def _init_matcher_for(self, srclang, tgtlang, filename=''):
         """init_matcher(filename), unless the languages changed after
-            srclang/tgtlang were requested."""
+        srclang/tgtlang were requested."""
         if srclang is None or (srclang, tgtlang) == (self.source_lang, self.target_lang):
             self.init_matcher(filename)
-
 
     # METHODS #
     def update_terms(self, srclang=None, tgtlang=None):
@@ -169,7 +172,10 @@ class TerminologyModel(BaseTerminologyModel):
             # docstring) - nothing to fetch for any other source
             # language. Same end state as before this source existed:
             # an empty store, no placeable matches, no error.
-            logging.debug('Source language %r is not English - Pontoon terminology has nothing to offer, using an empty store' % (srclang,))
+            logging.debug(
+                'Source language %r is not English - Pontoon terminology has nothing to offer, using an empty store'
+                % (srclang,)
+            )
             self.init_matcher()
             return
 
@@ -192,6 +198,7 @@ class TerminologyModel(BaseTerminologyModel):
             return True
         stats = os.stat(localfile)
         from datetime import datetime
+
         return (time.mktime(datetime.now().timetuple()) - stats.st_mtime) > THREE_DAYS
 
     def _check_for_update(self, srclang, tgtlang):
@@ -210,20 +217,25 @@ class TerminologyModel(BaseTerminologyModel):
 
         if not os.path.isfile(localfile):
             localfile = None
-        callback = lambda *args: self._process_header(*args, localfile=localfile, srclang=srclang, tgtlang=tgtlang)
+        callback = lambda *args: self._process_header(
+            *args, localfile=localfile, srclang=srclang, tgtlang=tgtlang
+        )
 
         if logging.root.level != logging.DEBUG:
             self.client.get(url, callback, etag, download=True)
         else:
+
             def error_log(request, result):
                 logging.debug('Could not get %s: status %d' % (url, request.status))
+
             self.client.get(url, callback, etag, error_callback=error_log, download=True)
 
     def _get_ext_from_url(self, url):
         from urllib.parse import urlparse
+
         parsed = urlparse(url)
-        #dir, filename = os.path.split(parsed.path)
-        #rewritten for compatibility with Python 2.4:
+        # dir, filename = os.path.split(parsed.path)
+        # rewritten for compatibility with Python 2.4:
         dir, filename = os.path.split(parsed[2])
         if not filename or '.' not in filename:
             return None
@@ -241,6 +253,7 @@ class TerminologyModel(BaseTerminologyModel):
         from io import BytesIO
 
         from translate.storage.factory import _guess_extension
+
         s = BytesIO(content)
         try:
             return _guess_extension(s)
@@ -283,8 +296,12 @@ class TerminologyModel(BaseTerminologyModel):
                 ext = os.path.splitext(localfile)[1].lstrip(os.extsep)
 
             if not self._parses_as(result, ext):
-                logging.debug('Response for %s does not parse as %s - discarding' % (localfile, ext))
-                self._init_matcher_for(srclang, tgtlang, localfile if os.path.isfile(localfile) else '')
+                logging.debug(
+                    'Response for %s does not parse as %s - discarding' % (localfile, ext)
+                )
+                self._init_matcher_for(
+                    srclang, tgtlang, localfile if os.path.isfile(localfile) else ''
+                )
                 return
 
             logging.debug('Saving to %s' % (localfile))
@@ -292,7 +309,9 @@ class TerminologyModel(BaseTerminologyModel):
                 write_file_atomically(localfile, result)
             except OSError as e:
                 logging.warning('Could not save %s: %s', localfile, e)
-                self._init_matcher_for(srclang, tgtlang, localfile if os.path.isfile(localfile) else '')
+                self._init_matcher_for(
+                    srclang, tgtlang, localfile if os.path.isfile(localfile) else ''
+                )
                 return
 
             # request.result_headers is httpclient.py's own BytesIO too -
@@ -327,15 +346,14 @@ class TerminologyModel(BaseTerminologyModel):
 
     def _load_cached_file(self, srclang, tgtlang):
         """Load the cached file for the language pair. If it can't be
-            loaded, forget its ETag, so the next download replaces it
-            instead of being told it is unchanged. Return whether it
-            loaded."""
+        loaded, forget its ETag, so the next download replaces it
+        instead of being told it is unchanged. Return whether it
+        loaded."""
         localfile = self._term_path(srclang, tgtlang)
         if self.init_matcher(localfile or ''):
             return True
         self.config.pop(pan_app.config_key(os.path.basename(localfile)), None)
         return False
-
 
     # SIGNAL HANDLERS #
     def _on_lang_changed(self, lang_controller, lang, which):
@@ -345,8 +363,8 @@ class TerminologyModel(BaseTerminologyModel):
 
 def _is_english(langcode):
     """Whether the given language code is some variety of English
-        (en, en_US, en-GB, ...) - Pontoon's terminology is English-source
-        only, see TerminologyModel's own docstring."""
+    (en, en_US, en-GB, ...) - Pontoon's terminology is English-source
+    only, see TerminologyModel's own docstring."""
     normalized = normalize_code(langcode)
     return bool(normalized) and normalized.split('-')[0] == 'en'
 
@@ -354,21 +372,45 @@ def _is_english(langcode):
 # Pontoon's locales with a region or variant, spelled as its file
 # names are (case matters), and the languages it has only with one.
 _PONTOON_REGIONAL = (
-    'ca-valencia', 'en-CA', 'en-GB', 'en-ZA', 'es-AR', 'es-CL', 'es-ES',
-    'es-MX', 'fy-NL', 'ga-IE', 'gu-IN', 'hi-IN', 'hy-AM', 'nan-tw',
-    'nb-NO', 'ne-NP', 'nn-NO', 'pa-IN', 'pa-PK', 'pap-AW', 'pt-BR',
-    'pt-PT', 'rm-sursilv', 'rm-vallader', 'sv-SE', 'zh-CN', 'zh-HK',
+    'ca-valencia',
+    'en-CA',
+    'en-GB',
+    'en-ZA',
+    'es-AR',
+    'es-CL',
+    'es-ES',
+    'es-MX',
+    'fy-NL',
+    'ga-IE',
+    'gu-IN',
+    'hi-IN',
+    'hy-AM',
+    'nan-tw',
+    'nb-NO',
+    'ne-NP',
+    'nn-NO',
+    'pa-IN',
+    'pa-PK',
+    'pap-AW',
+    'pt-BR',
+    'pt-PT',
+    'rm-sursilv',
+    'rm-vallader',
+    'sv-SE',
+    'zh-CN',
+    'zh-HK',
     'zh-TW',
 )
 _PONTOON_REGIONAL_BY_LOWER = {code.lower(): code for code in _PONTOON_REGIONAL}
 _PONTOON_REGION_ONLY = frozenset(
-    ('en', 'fy', 'ga', 'gu', 'hy', 'nan', 'nb', 'ne', 'nn', 'pa', 'sv', 'zh'))
+    ('en', 'fy', 'ga', 'gu', 'hy', 'nan', 'nb', 'ne', 'nn', 'pa', 'sv', 'zh')
+)
 
 
 def _pontoon_locale_code(langcode):
     """The Pontoon locale for a Virtaal language code: the code itself
-        if Pontoon has it, else the first of lookup_codes() it has
-        (sv: sv-SE), else the bare language (bn_IN: bn)."""
+    if Pontoon has it, else the first of lookup_codes() it has
+    (sv: sv-SE), else the bare language (bn_IN: bn)."""
     code = langcode.replace('-', '_')
     lang = code.split('@')[0].split('_')[0].lower()
     candidates = [code] + lookup_codes(code)
@@ -385,8 +427,8 @@ def _pontoon_locale_code(langcode):
 
 def _bcp47_code(langcode):
     """A Virtaal-style language code (e.g. "en_GB") with a hyphen and
-        the region uppercase ("en-GB"): Pontoon's file names are
-        case-sensitive."""
+    the region uppercase ("en-GB"): Pontoon's file names are
+    case-sensitive."""
     normalized = normalize_code(langcode)
     parts = normalized.split('-')
     if len(parts) > 1:
@@ -416,15 +458,16 @@ def _is_tbx(content):
 
 def _parse_tbx_basic(content, filename=''):
     """Parse a TBX-Basic (ISO 30042:ed-2) document's bytes into a plain
-        C{TranslationStore}, one unit per concept entry that has both an
-        English source term and a target-language term. Malformed or
-        genuinely empty input (e.g. a locale Pontoon has no terminology
-        for - a valid header with a completely empty <body>) both just
-        produce an empty store, matching this model's existing "nothing
-        to show" behaviour rather than raising; C{filename} names the
-        malformed file in the log."""
+    C{TranslationStore}, one unit per concept entry that has both an
+    English source term and a target-language term. Malformed or
+    genuinely empty input (e.g. a locale Pontoon has no terminology
+    for - a valid header with a completely empty <body>) both just
+    produce an empty store, matching this model's existing "nothing
+    to show" behaviour rather than raising; C{filename} names the
+    malformed file in the log."""
     store = TranslationStore()
     from lxml import etree
+
     try:
         root = etree.fromstring(content)
     except etree.Error as e:

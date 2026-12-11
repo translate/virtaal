@@ -11,8 +11,12 @@ import os
 
 import pytest
 
-SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                      "devsupport", "testing", "check_job_legs.py")
+SCRIPT = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "devsupport",
+    "testing",
+    "check_job_legs.py",
+)
 
 
 @pytest.fixture(scope="module")
@@ -46,13 +50,16 @@ def test_cancelled_leg_without_runner(check):
     """Merge-queue run 45457581346: one build leg never got a runner."""
     jobs = GREEN[:2] + [_job("build-macos-app (macos-15, arm64)", "cancelled")] + GREEN[3:]
     assert check.problems(jobs, ["test-macos", "build-macos-app"]) == [
-        "build-macos-app (macos-15, arm64): cancelled"]
+        "build-macos-app (macos-15, arm64): cancelled"
+    ]
 
 
 @pytest.mark.parametrize("conclusion", ["failure", "skipped", "timed_out", None])
 def test_leg_not_successful(check, conclusion):
-    jobs = [_job("test-macos (macos-15)", conclusion, "completed" if conclusion else "queued"),
-            _job("test-macos (macos-latest)")]
+    jobs = [
+        _job("test-macos (macos-15)", conclusion, "completed" if conclusion else "queued"),
+        _job("test-macos (macos-latest)"),
+    ]
     assert len(check.problems(jobs, ["test-macos"])) == 1
 
 
@@ -68,7 +75,9 @@ def test_name_prefix_is_not_a_leg(check):
 
 
 def test_load_paginated_pages_and_lines(check):
-    pages = json.dumps({"total_count": 3, "jobs": GREEN[:2]}) + "\n" + json.dumps({"jobs": GREEN[2:3]})
+    pages = (
+        json.dumps({"total_count": 3, "jobs": GREEN[:2]}) + "\n" + json.dumps({"jobs": GREEN[2:3]})
+    )
     assert check.load_jobs(pages) == GREEN[:3]
     lines = "\n".join(json.dumps(job) for job in GREEN[:2]) + "\n"
     assert check.load_jobs(lines) == GREEN[:2]
@@ -78,6 +87,8 @@ def test_main_exit_status(check, tmp_path, capsys):
     path = tmp_path / "jobs.json"
     path.write_text(json.dumps({"jobs": GREEN}), encoding="utf-8")
     assert check.main(["x", str(path), "test-macos", "build-macos-app"]) == 0
-    path.write_text(json.dumps({"jobs": [_job("test-macos (macos-15)", "cancelled")]}), encoding="utf-8")
+    path.write_text(
+        json.dumps({"jobs": [_job("test-macos (macos-15)", "cancelled")]}), encoding="utf-8"
+    )
     assert check.main(["x", str(path), "test-macos"]) == 1
     assert "::error::test-macos (macos-15): cancelled" in capsys.readouterr().out

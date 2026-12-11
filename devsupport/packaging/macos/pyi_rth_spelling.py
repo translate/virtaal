@@ -17,7 +17,9 @@ def _setup():
     import sys
 
     bundle = sys._MEIPASS
-    os.environ['PYENCHANT_LIBRARY_PATH'] = os.path.join(bundle, 'libenchant', os.pardir, 'libenchant-2.2.dylib')
+    os.environ['PYENCHANT_LIBRARY_PATH'] = os.path.join(
+        bundle, 'libenchant', os.pardir, 'libenchant-2.2.dylib'
+    )
     os.environ['_VIRTAAL_BUNDLED_SPELLING'] = '1'
 
 

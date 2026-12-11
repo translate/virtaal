@@ -31,9 +31,14 @@ mo_files = common.mo_files(ROOT)
 
 def _brew_prefix(formula):
     try:
-        return Path(subprocess.run(
-            ["brew", "--prefix", formula], capture_output=True, text=True, check=True,
-        ).stdout.strip())
+        return Path(
+            subprocess.run(
+                ["brew", "--prefix", formula],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout.strip()
+        )
     except (OSError, subprocess.CalledProcessError):
         return Path("/nonexistent")
 
@@ -54,16 +59,29 @@ if not GETTEXTPO.is_file():
 # Frameworks/. On Intel nothing else puts these there: pycurl's own
 # libunistring goes in its .dylibs/, and the libintl there is an older one
 # (without gl_get_setlocale_null_lock) unless it's this one.
-GETTEXTPO_DEPS = [Path(line.split()[0]) for line in subprocess.run(
-    ["otool", "-L", str(GETTEXTPO)], capture_output=True, text=True, check=True,
-).stdout.splitlines()[2:] if line.split()[0].startswith(("/opt/homebrew/", "/usr/local/"))]
+GETTEXTPO_DEPS = [
+    Path(line.split()[0])
+    for line in subprocess.run(
+        ["otool", "-L", str(GETTEXTPO)],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()[2:]
+    if line.split()[0].startswith(("/opt/homebrew/", "/usr/local/"))
+]
 
 # Adwaita, as a run from source has (not its cursors: GTK uses macOS's).
 # Its icons are SVG, so they need librsvg's GdkPixbuf loader too.
 ADWAITA = _brew_prefix("adwaita-icon-theme") / "share" / "icons" / "Adwaita"
 ADWAITA_PARTS = ["index.theme", "symbolic", "scalable", "16x16"]
-SVG_LOADER = (_brew_prefix("librsvg") / "lib" / "gdk-pixbuf-2.0" / "2.10.0"
-              / "loaders" / "libpixbufloader_svg.so")
+SVG_LOADER = (
+    _brew_prefix("librsvg")
+    / "lib"
+    / "gdk-pixbuf-2.0"
+    / "2.10.0"
+    / "loaders"
+    / "libpixbufloader_svg.so"
+)
 for _required in [ADWAITA / part for part in ADWAITA_PARTS] + [SVG_LOADER]:
     if not _required.exists():
         raise SystemExit("Not found (brew install adwaita-icon-theme librsvg): %s" % _required)
@@ -79,8 +97,9 @@ gtkmac_mo_files = [
 # GtkSpell links; pyi_rth_spelling.py points pyenchant at it.
 ENCHANT_PREFIX = ROOT / "build" / "enchant-macos" / "opt" / "virtaal-enchant"
 ENCHANT_LIBRARY = ENCHANT_PREFIX / "lib" / "libenchant-2.2.dylib"
-ENCHANT_PROVIDERS = [ENCHANT_PREFIX / "lib" / "enchant-2" / name
-                     for name in ("enchant_hunspell.so",)]
+ENCHANT_PROVIDERS = [
+    ENCHANT_PREFIX / "lib" / "enchant-2" / name for name in ("enchant_hunspell.so",)
+]
 DICTIONARIES = ROOT / "build" / "dictionaries" / "bundled"
 for _required in [ENCHANT_LIBRARY] + ENCHANT_PROVIDERS:
     if not _required.is_file():
@@ -95,7 +114,10 @@ datas = common.datas(ROOT) + [
     (str(ROOT / "devsupport" / "mac-bundle" / "VirtaalDocument.icns"), "."),
 ]
 datas += [
-    (str(ADWAITA / part), "share/icons/Adwaita" if part == "index.theme" else "share/icons/Adwaita/" + part)
+    (
+        str(ADWAITA / part),
+        "share/icons/Adwaita" if part == "index.theme" else "share/icons/Adwaita/" + part,
+    )
     for part in ADWAITA_PARTS
 ]
 datas += mo_files + gtkmac_mo_files
@@ -105,7 +127,8 @@ a = Analysis(  # noqa: F821
     [str(ROOT / "bin" / "virtaal")],
     pathex=[str(ROOT)],
     binaries=(
-        [(str(GETTEXTPO), ".")] + [(str(dep), ".") for dep in GETTEXTPO_DEPS]
+        [(str(GETTEXTPO), ".")]
+        + [(str(dep), ".") for dep in GETTEXTPO_DEPS]
         + [(str(SVG_LOADER), "lib/gdk-pixbuf/loaders")]
         + [(str(ENCHANT_LIBRARY), ".")]
         + [(str(p), "libenchant/lib/enchant-2") for p in ENCHANT_PROVIDERS]
@@ -134,19 +157,33 @@ a.datas = common.trim(a.datas, ROOT)
 # add the SVG one, at the path the hook uses for the rest.
 _LOADER_CACHE = next(src for dest, src, _kind in a.datas if dest == "lib/gdk-pixbuf/loaders.cache")
 _svg_entry = subprocess.run(
-    ["gdk-pixbuf-query-loaders", str(SVG_LOADER)], capture_output=True, text=True, check=True,
+    ["gdk-pixbuf-query-loaders", str(SVG_LOADER)],
+    capture_output=True,
+    text=True,
+    check=True,
 ).stdout.replace('"' + str(SVG_LOADER.parent.parent), '"@executable_path/lib/gdk-pixbuf')
 with open(_LOADER_CACHE, "a", encoding="utf-8") as _cache:
-    _cache.write("\n" + "\n".join(line for line in _svg_entry.splitlines() if not line.startswith("#")) + "\n")
+    _cache.write(
+        "\n"
+        + "\n".join(line for line in _svg_entry.splitlines() if not line.startswith("#"))
+        + "\n"
+    )
 
 # One enchant, ours: GtkSpell's dependency on Homebrew's resolves to the
 # same name.
-a.binaries = [(dest, str(ENCHANT_LIBRARY) if dest == ENCHANT_LIBRARY.name else src, kind)
-              for dest, src, kind in a.binaries]
-_spelling = sorted((dest, os.path.realpath(src)) for dest, src, _kind in a.binaries
-                   if "enchant" in os.path.basename(dest) or "aspell" in os.path.basename(dest))
-_expected = sorted([(ENCHANT_LIBRARY.name, str(ENCHANT_LIBRARY.resolve()))]
-                   + [("libenchant/lib/enchant-2/" + p.name, str(p.resolve())) for p in ENCHANT_PROVIDERS])
+a.binaries = [
+    (dest, str(ENCHANT_LIBRARY) if dest == ENCHANT_LIBRARY.name else src, kind)
+    for dest, src, kind in a.binaries
+]
+_spelling = sorted(
+    (dest, os.path.realpath(src))
+    for dest, src, _kind in a.binaries
+    if "enchant" in os.path.basename(dest) or "aspell" in os.path.basename(dest)
+)
+_expected = sorted(
+    [(ENCHANT_LIBRARY.name, str(ENCHANT_LIBRARY.resolve()))]
+    + [("libenchant/lib/enchant-2/" + p.name, str(p.resolve())) for p in ENCHANT_PROVIDERS]
+)
 if _spelling != _expected:
     raise SystemExit("Bundled the wrong enchant: %r" % _spelling)
 # The Toolkit's spelling check imports enchant.checker.

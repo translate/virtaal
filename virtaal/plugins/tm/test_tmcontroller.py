@@ -22,6 +22,7 @@ def _bare_controller(**overrides):
 class _FakePlugin:
     """A plain, hashable stand-in for a plugin - unlike SimpleNamespace,
     whose own __eq__ makes it unusable as a dict key."""
+
     def __init__(self, **kwargs):
         self.__dict__.update(kwargs)
 
@@ -33,7 +34,9 @@ def _make_controller(matches=None, max_matches=5, current_query='hello', storecu
     controller.matches = matches if matches is not None else []
     controller.max_matches = max_matches
     controller.displayed = []
-    controller.view = SimpleNamespace(display_matches=lambda matches: controller.displayed.append(list(matches)))
+    controller.view = SimpleNamespace(
+        display_matches=lambda matches: controller.displayed.append(list(matches))
+    )
     return controller
 
 
@@ -44,7 +47,9 @@ def _tmmodel(display_name='Some TM'):
 def test_accept_response_ignores_a_response_after_the_file_was_closed():
     controller = _make_controller(storecursor=None)
 
-    controller.accept_response(_tmmodel(), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': 90}])
+    controller.accept_response(
+        _tmmodel(), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': 90}]
+    )
 
     assert controller.matches == []
     assert controller.displayed == []
@@ -53,7 +58,9 @@ def test_accept_response_ignores_a_response_after_the_file_was_closed():
 def test_accept_response_ignores_a_stale_query():
     controller = _make_controller(current_query='goodbye')
 
-    controller.accept_response(_tmmodel(), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': 90}])
+    controller.accept_response(
+        _tmmodel(), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': 90}]
+    )
 
     assert controller.matches == []
 
@@ -70,7 +77,9 @@ def test_accept_response_ignores_an_empty_matches_list():
 def test_accept_response_coerces_a_string_quality_to_int():
     controller = _make_controller()
 
-    controller.accept_response(_tmmodel(), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': '90'}])
+    controller.accept_response(
+        _tmmodel(), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': '90'}]
+    )
 
     assert controller.matches[0]['quality'] == 90
 
@@ -79,7 +88,9 @@ def test_accept_response_takes_a_quality_with_a_fraction():
     # #4879: int('85.5') showed the crash dialog.
     controller = _make_controller()
 
-    controller.accept_response(_tmmodel(), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': '85.5'}])
+    controller.accept_response(
+        _tmmodel(), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': '85.5'}]
+    )
 
     assert controller.matches[0]['quality'] == 85
 
@@ -107,7 +118,9 @@ def test_accept_response_leaves_out_a_match_it_cannot_read():
 def test_accept_response_defaults_a_missing_tmsource_to_the_models_display_name():
     controller = _make_controller()
 
-    controller.accept_response(_tmmodel('Amagama'), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': 90}])
+    controller.accept_response(
+        _tmmodel('Amagama'), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': 90}]
+    )
 
     assert controller.matches[0]['tmsource'] == 'Amagama'
 
@@ -115,7 +128,9 @@ def test_accept_response_defaults_a_missing_tmsource_to_the_models_display_name(
 def test_accept_response_adds_a_genuinely_new_match_and_displays_it():
     controller = _make_controller()
 
-    controller.accept_response(_tmmodel(), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': 90}])
+    controller.accept_response(
+        _tmmodel(), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': 90}]
+    )
 
     assert len(controller.matches) == 1
     assert controller.displayed == [controller.matches]
@@ -123,22 +138,31 @@ def test_accept_response_adds_a_genuinely_new_match_and_displays_it():
 
 def test_accept_response_keeps_an_existing_qualified_match_over_a_duplicate_target():
     """A duplicate suggestion (same normalized target) that already has
-        quality information is trusted over a new one - only a
-        qualityless existing match (e.g. from MT) gets replaced."""
+    quality information is trusted over a new one - only a
+    qualityless existing match (e.g. from MT) gets replaced."""
     existing = {'target': 'hallo', 'quality': 95, 'tmsource': 'Local TM', 'query_str': 'hello'}
     controller = _make_controller(matches=[existing])
 
-    controller.accept_response(_tmmodel(), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': 80}])
+    controller.accept_response(
+        _tmmodel(), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': 80}]
+    )
 
     assert controller.matches == [existing]
     assert controller.displayed == []  # nothing new, so display_matches is never called
 
 
 def test_accept_response_replaces_an_unqualified_duplicate_with_a_qualified_one():
-    existing = {'target': 'hallo', 'quality': None, 'tmsource': 'Machine Translation', 'query_str': 'hello'}
+    existing = {
+        'target': 'hallo',
+        'quality': None,
+        'tmsource': 'Machine Translation',
+        'query_str': 'hello',
+    }
     controller = _make_controller(matches=[existing])
 
-    controller.accept_response(_tmmodel(), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': 90}])
+    controller.accept_response(
+        _tmmodel(), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': 90}]
+    )
 
     assert len(controller.matches) == 1
     assert controller.matches[0]['quality'] == 90
@@ -148,26 +172,37 @@ def test_accept_response_replaces_an_unqualified_duplicate_with_a_qualified_one(
 def test_accept_response_sorts_by_quality_descending_and_truncates_to_max_matches():
     controller = _make_controller(max_matches=2)
 
-    controller.accept_response(_tmmodel(), 'hello', [
-        {'source': 'hello', 'target': 'laag', 'quality': 60},
-        {'source': 'hello', 'target': 'hoog', 'quality': 95},
-        {'source': 'hello', 'target': 'middel', 'quality': 80},
-    ])
+    controller.accept_response(
+        _tmmodel(),
+        'hello',
+        [
+            {'source': 'hello', 'target': 'laag', 'quality': 60},
+            {'source': 'hello', 'target': 'hoog', 'quality': 95},
+            {'source': 'hello', 'target': 'middel', 'quality': 80},
+        ],
+    )
 
     assert [m['target'] for m in controller.matches] == ['hoog', 'middel']
 
 
 # __init__() #
 
+
 def test_init_computes_config_and_delegates_to_helpers(monkeypatch):
     calls = []
     monkeypatch.setattr(TMController, '_load_models', lambda self: calls.append('load_models'))
-    monkeypatch.setattr(TMController, '_connect_plugin', lambda self: calls.append('connect_plugin'))
+    monkeypatch.setattr(
+        TMController, '_connect_plugin', lambda self: calls.append('connect_plugin')
+    )
     fake_view = SimpleNamespace()
-    monkeypatch.setattr('virtaal.plugins.tm.tmview.TMView', lambda controller, max_matches: fake_view)
+    monkeypatch.setattr(
+        'virtaal.plugins.tm.tmview.TMView', lambda controller, max_matches: fake_view
+    )
     main_controller = object()
 
-    controller = TMController(main_controller, config={'max_matches': 3, 'min_quality': 50, 'disabled_models': ['foo']})
+    controller = TMController(
+        main_controller, config={'max_matches': 3, 'min_quality': 50, 'disabled_models': ['foo']}
+    )
 
     assert controller.main_controller is main_controller
     assert controller.max_matches == 3
@@ -181,7 +216,9 @@ def test_init_computes_config_and_delegates_to_helpers(monkeypatch):
 def test_init_defaults_config_when_none_given(monkeypatch):
     monkeypatch.setattr(TMController, '_load_models', lambda self: None)
     monkeypatch.setattr(TMController, '_connect_plugin', lambda self: None)
-    monkeypatch.setattr('virtaal.plugins.tm.tmview.TMView', lambda controller, max_matches: SimpleNamespace())
+    monkeypatch.setattr(
+        'virtaal.plugins.tm.tmview.TMView', lambda controller, max_matches: SimpleNamespace()
+    )
 
     controller = TMController(object())
 
@@ -193,15 +230,22 @@ def test_init_defaults_config_when_none_given(monkeypatch):
 
 # _load_models() #
 
+
 def test_load_models_builds_the_plugin_controller_and_loads_plugins(monkeypatch):
     controller = _bare_controller(disabled_model_names=['x', 'y'], _signal_ids={})
     captured = {}
 
     def fake_for_backend(owner, classname, category, interface, get_disabled):
         captured['args'] = (owner, classname, category, interface, get_disabled)
-        return SimpleNamespace(connect=lambda signal, handler: f'sig-{signal}', load_plugins=lambda: calls.append('loaded'))
+        return SimpleNamespace(
+            connect=lambda signal, handler: f'sig-{signal}',
+            load_plugins=lambda: calls.append('loaded'),
+        )
+
     calls = []
-    monkeypatch.setattr('virtaal.controllers.plugincontroller.PluginController.for_backend', fake_for_backend)
+    monkeypatch.setattr(
+        'virtaal.controllers.plugincontroller.PluginController.for_backend', fake_for_backend
+    )
 
     controller._load_models()
 
@@ -219,7 +263,9 @@ def test_load_models_on_plugin_enabled_connects_match_found_to_accept_response(m
     monkeypatch.setattr(
         'virtaal.controllers.plugincontroller.PluginController.for_backend',
         lambda *a: SimpleNamespace(
-            connect=lambda signal, handler: handlers.__setitem__(signal, handler) or f'sig-{signal}',
+            connect=lambda signal, handler: (
+                handlers.__setitem__(signal, handler) or f'sig-{signal}'
+            ),
             load_plugins=lambda: None,
         ),
     )
@@ -237,7 +283,9 @@ def test_load_models_on_plugin_disabled_disconnects_the_model(monkeypatch):
     monkeypatch.setattr(
         'virtaal.controllers.plugincontroller.PluginController.for_backend',
         lambda *a: SimpleNamespace(
-            connect=lambda signal, handler: handlers.__setitem__(signal, handler) or f'sig-{signal}',
+            connect=lambda signal, handler: (
+                handlers.__setitem__(signal, handler) or f'sig-{signal}'
+            ),
             load_plugins=lambda: None,
         ),
     )
@@ -253,12 +301,14 @@ def test_load_models_on_plugin_disabled_disconnects_the_model(monkeypatch):
 
 # _connect_plugin() #
 
+
 def _fake_store_controller(store=None):
     connected = []
 
     def connect(signal, handler):
         connected.append(signal)
         return f'sig-{signal}'
+
     sc = SimpleNamespace(connect=connect, get_store=lambda: store)
     sc._connected = connected
     return sc
@@ -267,7 +317,9 @@ def _fake_store_controller(store=None):
 def test_connect_plugin_subscribes_to_store_loaded_and_closed():
     controller = _bare_controller()
     store_controller = _fake_store_controller(store=None)
-    controller.main_controller = SimpleNamespace(store_controller=store_controller, mode_controller=None)
+    controller.main_controller = SimpleNamespace(
+        store_controller=store_controller, mode_controller=None
+    )
 
     controller._connect_plugin()
 
@@ -281,7 +333,9 @@ def test_connect_plugin_immediately_loads_an_already_open_store():
     calls = []
     controller._on_store_loaded = lambda sc: calls.append(sc)
     store_controller = _fake_store_controller(store=object())
-    controller.main_controller = SimpleNamespace(store_controller=store_controller, mode_controller=None)
+    controller.main_controller = SimpleNamespace(
+        store_controller=store_controller, mode_controller=None
+    )
     controller.view = SimpleNamespace(_should_show_tmwindow=False)
 
     controller._connect_plugin()
@@ -294,7 +348,9 @@ def test_connect_plugin_subscribes_to_mode_selected_when_a_mode_controller_exist
     controller = _bare_controller()
     store_controller = _fake_store_controller()
     mode_controller = SimpleNamespace(connect=lambda signal, handler: 'sig-' + signal)
-    controller.main_controller = SimpleNamespace(store_controller=store_controller, mode_controller=mode_controller)
+    controller.main_controller = SimpleNamespace(
+        store_controller=store_controller, mode_controller=mode_controller
+    )
 
     controller._connect_plugin()
 
@@ -305,7 +361,9 @@ def test_connect_plugin_subscribes_to_mode_selected_when_a_mode_controller_exist
 def test_connect_plugin_skips_mode_selected_without_a_mode_controller():
     controller = _bare_controller()
     store_controller = _fake_store_controller()
-    controller.main_controller = SimpleNamespace(store_controller=store_controller, mode_controller=None)
+    controller.main_controller = SimpleNamespace(
+        store_controller=store_controller, mode_controller=None
+    )
 
     controller._connect_plugin()
 
@@ -314,16 +372,23 @@ def test_connect_plugin_skips_mode_selected_without_a_mode_controller():
 
 # destroy() #
 
+
 def test_destroy_tears_down_the_view_and_all_registered_signals():
     controller = _bare_controller()
     calls = []
-    controller.view = SimpleNamespace(hide=lambda: calls.append('hide'), destroy=lambda: calls.append('destroy'))
+    controller.view = SimpleNamespace(
+        hide=lambda: calls.append('hide'), destroy=lambda: calls.append('destroy')
+    )
     store_controller = SimpleNamespace(disconnect=lambda sid: calls.append(('store', sid)))
     store_controller.cursor = SimpleNamespace(disconnect=lambda sid: calls.append(('cursor', sid)))
     mode_controller = SimpleNamespace(disconnect=lambda sid: calls.append(('mode', sid)))
-    unit_controller = SimpleNamespace(view=SimpleNamespace(disconnect=lambda sid: calls.append(('target', sid))))
+    unit_controller = SimpleNamespace(
+        view=SimpleNamespace(disconnect=lambda sid: calls.append(('target', sid)))
+    )
     controller.main_controller = SimpleNamespace(
-        store_controller=store_controller, mode_controller=mode_controller, unit_controller=unit_controller,
+        store_controller=store_controller,
+        mode_controller=mode_controller,
+        unit_controller=unit_controller,
         lang_controller=SimpleNamespace(disconnect=lambda sid: calls.append(('lang', sid))),
     )
     controller._store_loaded_id = 'store-id'
@@ -338,9 +403,16 @@ def test_destroy_tears_down_the_view_and_all_registered_signals():
     controller.destroy()
 
     assert calls == [
-        'hide', 'destroy', ('store', 'store-id'), ('cursor', 'cursor-id'),
-        ('mode', 'mode-id'), ('mode', 'context-id'), ('target', 'target-id'),
-        ('lang', 'source-id'), ('lang', 'target-id'), ('target', 'popup-id'),
+        'hide',
+        'destroy',
+        ('store', 'store-id'),
+        ('cursor', 'cursor-id'),
+        ('mode', 'mode-id'),
+        ('mode', 'context-id'),
+        ('target', 'target-id'),
+        ('lang', 'source-id'),
+        ('lang', 'target-id'),
+        ('target', 'popup-id'),
         'shutdown',
     ]
 
@@ -348,7 +420,9 @@ def test_destroy_tears_down_the_view_and_all_registered_signals():
 def test_destroy_skips_optional_signals_that_were_never_connected():
     controller = _bare_controller()
     calls = []
-    controller.view = SimpleNamespace(hide=lambda: calls.append('hide'), destroy=lambda: calls.append('destroy'))
+    controller.view = SimpleNamespace(
+        hide=lambda: calls.append('hide'), destroy=lambda: calls.append('destroy')
+    )
     controller.main_controller = SimpleNamespace(
         store_controller=SimpleNamespace(disconnect=lambda sid: calls.append(('store', sid))),
     )
@@ -363,8 +437,10 @@ def test_destroy_skips_optional_signals_that_were_never_connected():
 def test_destroy_stops_the_tm_models_even_if_disconnecting_fails():
     controller = _bare_controller()
     calls = []
+
     def fail(sid):
         raise TypeError('not connected')
+
     controller.view = SimpleNamespace(hide=lambda: None, destroy=lambda: None)
     controller.main_controller = SimpleNamespace(store_controller=SimpleNamespace(disconnect=fail))
     controller._store_loaded_id = 'store-id'
@@ -378,14 +454,21 @@ def test_destroy_stops_the_tm_models_even_if_disconnecting_fails():
 
 # select_match() #
 
+
 def test_select_match_pushes_undo_and_sets_the_focused_target():
     controller = _bare_controller()
     calls = []
-    view = SimpleNamespace(focused_target_n=1, get_target_n=lambda n: 'old text', targets=['textbox0', 'textbox1'])
-    unit_controller = SimpleNamespace(view=view, set_unit_target=lambda n, text: calls.append(('set', n, text)))
+    view = SimpleNamespace(
+        focused_target_n=1, get_target_n=lambda n: 'old text', targets=['textbox0', 'textbox1']
+    )
+    unit_controller = SimpleNamespace(
+        view=view, set_unit_target=lambda n, text: calls.append(('set', n, text))
+    )
     controller.main_controller = SimpleNamespace(
         unit_controller=unit_controller,
-        undo_controller=SimpleNamespace(push_current_text=lambda textbox: calls.append(('push', textbox))),
+        undo_controller=SimpleNamespace(
+            push_current_text=lambda textbox: calls.append(('push', textbox))
+        ),
     )
 
     controller.select_match({'target': 'hallo'})
@@ -394,6 +477,7 @@ def test_select_match_pushes_undo_and_sets_the_focused_target():
 
 
 # send_tm_query() #
+
 
 def test_send_tm_query_uses_the_given_unit_and_clears_previous_matches():
     controller = _bare_controller(matches=['stale'])
@@ -424,6 +508,7 @@ def test_send_tm_query_reuses_the_existing_unit_when_none_given():
 
 # start_query() #
 
+
 def test_start_query_does_nothing_without_a_store_cursor():
     controller = _bare_controller(storecursor=None)
 
@@ -432,16 +517,26 @@ def test_start_query_does_nothing_without_a_store_cursor():
 
 def _controller_for_start_query(**overrides):
     overrides.setdefault('_delay_id', None)
-    controller = _bare_controller(storecursor=SimpleNamespace(deref=lambda: pytest.fail('must not re-derive a cached unit')), **overrides)
+    controller = _bare_controller(
+        storecursor=SimpleNamespace(deref=lambda: pytest.fail('must not re-derive a cached unit')),
+        **overrides,
+    )
     controller.view = SimpleNamespace(hide=lambda: None)
     return controller
 
 
 def test_start_query_uses_the_cached_unit_when_already_set(monkeypatch):
     scheduled = []
-    monkeypatch.setattr('virtaal.plugins.tm.tmcontroller.GLib.timeout_add', lambda delay, cb: scheduled.append((delay, cb)) or 'timeout-id')
+    monkeypatch.setattr(
+        'virtaal.plugins.tm.tmcontroller.GLib.timeout_add',
+        lambda delay, cb: scheduled.append((delay, cb)) or 'timeout-id',
+    )
     controller = _controller_for_start_query(unit=SimpleNamespace(source='x'))
-    controller.main_controller = SimpleNamespace(unit_controller=SimpleNamespace(view=SimpleNamespace(connect=lambda signal, handler: 'sig-' + signal)))
+    controller.main_controller = SimpleNamespace(
+        unit_controller=SimpleNamespace(
+            view=SimpleNamespace(connect=lambda signal, handler: 'sig-' + signal)
+        )
+    )
 
     controller.start_query()
 
@@ -451,9 +546,15 @@ def test_start_query_uses_the_cached_unit_when_already_set(monkeypatch):
 
 
 def test_start_query_derives_the_unit_from_the_cursor_when_none_cached(monkeypatch):
-    monkeypatch.setattr('virtaal.plugins.tm.tmcontroller.GLib.timeout_add', lambda delay, cb: 'timeout-id')
-    controller = _bare_controller(storecursor=SimpleNamespace(deref=lambda: 'derived-unit'), _delay_id=None)
-    controller.main_controller = SimpleNamespace(unit_controller=SimpleNamespace(view=SimpleNamespace(connect=lambda *a: 'sig')))
+    monkeypatch.setattr(
+        'virtaal.plugins.tm.tmcontroller.GLib.timeout_add', lambda delay, cb: 'timeout-id'
+    )
+    controller = _bare_controller(
+        storecursor=SimpleNamespace(deref=lambda: 'derived-unit'), _delay_id=None
+    )
+    controller.main_controller = SimpleNamespace(
+        unit_controller=SimpleNamespace(view=SimpleNamespace(connect=lambda *a: 'sig'))
+    )
     controller.view = SimpleNamespace(hide=lambda: None)
 
     controller.start_query()
@@ -462,9 +563,13 @@ def test_start_query_derives_the_unit_from_the_cursor_when_none_cached(monkeypat
 
 
 def test_start_query_disconnects_a_previous_target_focused_subscription(monkeypatch):
-    monkeypatch.setattr('virtaal.plugins.tm.tmcontroller.GLib.timeout_add', lambda delay, cb: 'timeout-id')
+    monkeypatch.setattr(
+        'virtaal.plugins.tm.tmcontroller.GLib.timeout_add', lambda delay, cb: 'timeout-id'
+    )
     disconnected = []
-    unit_view = SimpleNamespace(connect=lambda signal, handler: 'new-sig', disconnect=disconnected.append)
+    unit_view = SimpleNamespace(
+        connect=lambda signal, handler: 'new-sig', disconnect=disconnected.append
+    )
     controller = _controller_for_start_query(unit='cached', _target_focused_id='old-sig')
     controller.main_controller = SimpleNamespace(unit_controller=SimpleNamespace(view=unit_view))
 
@@ -477,9 +582,13 @@ def test_start_query_disconnects_a_previous_target_focused_subscription(monkeypa
 def test_start_query_cancels_a_pending_delayed_query_before_scheduling_a_new_one(monkeypatch):
     removed = []
     monkeypatch.setattr('virtaal.plugins.tm.tmcontroller.GLib.source_remove', removed.append)
-    monkeypatch.setattr('virtaal.plugins.tm.tmcontroller.GLib.timeout_add', lambda delay, cb: 'new-timeout-id')
+    monkeypatch.setattr(
+        'virtaal.plugins.tm.tmcontroller.GLib.timeout_add', lambda delay, cb: 'new-timeout-id'
+    )
     controller = _controller_for_start_query(unit='cached', _delay_id='old-timeout-id')
-    controller.main_controller = SimpleNamespace(unit_controller=SimpleNamespace(view=SimpleNamespace(connect=lambda *a: 'sig')))
+    controller.main_controller = SimpleNamespace(
+        unit_controller=SimpleNamespace(view=SimpleNamespace(connect=lambda *a: 'sig'))
+    )
 
     controller.start_query()
 
@@ -489,9 +598,14 @@ def test_start_query_cancels_a_pending_delayed_query_before_scheduling_a_new_one
 
 def test_start_query_schedules_send_tm_query_after_the_delay(monkeypatch):
     scheduled = []
-    monkeypatch.setattr('virtaal.plugins.tm.tmcontroller.GLib.timeout_add', lambda delay, cb: scheduled.append(cb) or 'id')
+    monkeypatch.setattr(
+        'virtaal.plugins.tm.tmcontroller.GLib.timeout_add',
+        lambda delay, cb: scheduled.append(cb) or 'id',
+    )
     controller = _controller_for_start_query(unit='cached')
-    controller.main_controller = SimpleNamespace(unit_controller=SimpleNamespace(view=SimpleNamespace(connect=lambda *a: 'sig')))
+    controller.main_controller = SimpleNamespace(
+        unit_controller=SimpleNamespace(view=SimpleNamespace(connect=lambda *a: 'sig'))
+    )
     sent = []
     controller.send_tm_query = lambda: sent.append(True)
 
@@ -504,6 +618,7 @@ def test_start_query_schedules_send_tm_query_after_the_delay(monkeypatch):
 
 
 # _on_cursor_changed() #
+
 
 def test_on_cursor_changed_clears_storecursor_and_returns_when_none():
     controller = _bare_controller()
@@ -530,19 +645,26 @@ def _suggestions_controller(unit, active=True, summoned=False, isvisible=False):
     controller = _bare_controller(unit=unit, _delay_id=None, storecursor=object())
     controller.start_query = lambda: events.append('query')
     controller.view = SimpleNamespace(
-        active=active, summoned=summoned, isvisible=isvisible,
+        active=active,
+        summoned=summoned,
+        isvisible=isvisible,
         hide=lambda: events.append('hide'),
-        mnu_suggestions=SimpleNamespace(set_active=lambda v: pytest.fail('must not change the toggle')),
+        mnu_suggestions=SimpleNamespace(
+            set_active=lambda v: pytest.fail('must not change the toggle')
+        ),
     )
     return controller, events
 
 
-@pytest.mark.parametrize('translated, active, expected', [
-    (False, True, ['query']),
-    (True, True, ['hide']),   # translated units only get suggestions on request
-    (False, False, ['hide']),
-    (True, False, ['hide']),
-])
+@pytest.mark.parametrize(
+    'translated, active, expected',
+    [
+        (False, True, ['query']),
+        (True, True, ['hide']),  # translated units only get suggestions on request
+        (False, False, ['hide']),
+        (True, False, ['hide']),
+    ],
+)
 def test_on_cursor_changed_never_changes_the_toggle(translated, active, expected):
     unit = SimpleNamespace(istranslated=lambda: translated, hasplural=lambda: False)
     controller, events = _suggestions_controller(unit, active=active, summoned=True)
@@ -597,8 +719,10 @@ def test_summon_without_a_file_does_nothing():
 
 # A partly translated plural unit (#4941) #
 
+
 def _po_unit(*forms):
     from translate.storage import pypo
+
     msgstrs = ''.join('msgstr[%d] "%s"\n' % (i, form) for i, form in enumerate(forms))
     store = pypo.pofile(('msgid "%d file"\nmsgid_plural "%d files"\n' + msgstrs).encode('utf-8'))
     return store.units[0]
@@ -606,11 +730,15 @@ def _po_unit(*forms):
 
 def _ts_unit(*forms):
     from translate.storage import ts2
+
     numerus = ''.join('<numerusform>%s</numerusform>' % form for form in forms)
-    store = ts2.tsfile((
-        '<?xml version="1.0" encoding="utf-8"?><!DOCTYPE TS><TS version="2.1">'
-        '<context><name>c</name><message numerus="yes"><source>%n file(s)</source>'
-        '<translation>' + numerus + '</translation></message></context></TS>').encode('utf-8'))
+    store = ts2.tsfile(
+        (
+            '<?xml version="1.0" encoding="utf-8"?><!DOCTYPE TS><TS version="2.1">'
+            '<context><name>c</name><message numerus="yes"><source>%n file(s)</source>'
+            '<translation>' + numerus + '</translation></message></context></TS>'
+        ).encode('utf-8')
+    )
     return store.units[0]
 
 
@@ -619,6 +747,7 @@ def _qm_unit(*forms):
     from translate.storage import qm
 
     from virtaal.support import qm_compat  # noqa: F401 - its hasplural()
+
     unit = qm.qmunit('%n file(s)')
     unit.target = multistring(list(forms))
     return unit
@@ -627,20 +756,24 @@ def _qm_unit(*forms):
 def _controller_with_nplurals(nplurals, unit):
     controller, events = _suggestions_controller(unit)
     controller.main_controller = SimpleNamespace(
-        lang_controller=SimpleNamespace(get_target_nplurals=lambda: nplurals))
+        lang_controller=SimpleNamespace(get_target_nplurals=lambda: nplurals)
+    )
     return controller, events
 
 
 @pytest.mark.parametrize('make_unit', [_po_unit, _ts_unit, _qm_unit])
-@pytest.mark.parametrize('forms, nplurals, expected', [
-    (('een', ''), 2, ['query']),
-    (('', 'twee'), 2, ['query']),
-    (('een', 'twee'), 3, ['query']),   # a form the file doesn't store yet
-    (('een', 'twee'), 2, ['hide']),
-    (('een', 'twee', ''), 2, ['hide']),  # a stored form the editor doesn't show
-    (('een', 'twee'), 0, ['hide']),      # no plural count known: the stored forms
-    (('1', '2', '3', '4', '5', '6'), 7, ['hide']),  # the editor shows six forms at most
-])
+@pytest.mark.parametrize(
+    'forms, nplurals, expected',
+    [
+        (('een', ''), 2, ['query']),
+        (('', 'twee'), 2, ['query']),
+        (('een', 'twee'), 3, ['query']),  # a form the file doesn't store yet
+        (('een', 'twee'), 2, ['hide']),
+        (('een', 'twee', ''), 2, ['hide']),  # a stored form the editor doesn't show
+        (('een', 'twee'), 0, ['hide']),  # no plural count known: the stored forms
+        (('1', '2', '3', '4', '5', '6'), 7, ['hide']),  # the editor shows six forms at most
+    ],
+)
 def test_a_plural_unit_with_an_empty_form_gets_suggestions(make_unit, forms, nplurals, expected):
     unit = make_unit(*forms)
     assert unit.istranslated()
@@ -651,16 +784,20 @@ def test_a_plural_unit_with_an_empty_form_gets_suggestions(make_unit, forms, npl
     assert events == expected
 
 
-@pytest.mark.parametrize('forms, queries', [
-    (('een', ''), [True]),
-    (('een', 'twee'), []),
-])
+@pytest.mark.parametrize(
+    'forms, queries',
+    [
+        (('een', ''), [True]),
+        (('een', 'twee'), []),
+    ],
+)
 def test_a_context_change_queries_a_plural_unit_with_an_empty_form(forms, queries):
     unit = _po_unit(*forms)
     calls = []
     controller = _bare_controller(storecursor=SimpleNamespace(deref=lambda: unit))
     controller.main_controller = SimpleNamespace(
-        lang_controller=SimpleNamespace(get_target_nplurals=lambda: 2))
+        lang_controller=SimpleNamespace(get_target_nplurals=lambda: 2)
+    )
     controller.view = SimpleNamespace(active=True, summoned=False)
     controller.start_query = lambda: calls.append(True)
 
@@ -671,13 +808,19 @@ def test_a_context_change_queries_a_plural_unit_with_an_empty_form(forms, querie
 
 # _on_mode_selected() / _on_target_focused() #
 
-@pytest.mark.parametrize('translated, active, summoned, queries', [
-    (False, True, False, [True]),
-    (True, True, False, []),    # translated units don't show suggestions by themselves
-    (False, False, False, []),
-    (True, False, True, [True]),  # asked for with F9
-])
-def test_a_context_change_queries_again_where_suggestions_apply(translated, active, summoned, queries):
+
+@pytest.mark.parametrize(
+    'translated, active, summoned, queries',
+    [
+        (False, True, False, [True]),
+        (True, True, False, []),  # translated units don't show suggestions by themselves
+        (False, False, False, []),
+        (True, False, True, [True]),  # asked for with F9
+    ],
+)
+def test_a_context_change_queries_again_where_suggestions_apply(
+    translated, active, summoned, queries
+):
     unit = SimpleNamespace(istranslated=lambda: translated, hasplural=lambda: False)
     calls = []
     controller = _bare_controller(storecursor=SimpleNamespace(deref=lambda: unit))
@@ -700,17 +843,23 @@ def test_connect_plugin_subscribes_to_language_changes():
     controller = _bare_controller()
     lang_controller = SimpleNamespace(connect=lambda signal, handler: 'sig-' + signal)
     controller.main_controller = SimpleNamespace(
-        store_controller=_fake_store_controller(), mode_controller=None, lang_controller=lang_controller)
+        store_controller=_fake_store_controller(),
+        mode_controller=None,
+        lang_controller=lang_controller,
+    )
 
     controller._connect_plugin()
 
     assert controller._lang_changed_ids == ['sig-source-lang-changed', 'sig-target-lang-changed']
 
 
-@pytest.mark.parametrize('summoned, queries, updates', [
-    (False, [], [True]),
-    (True, [True], []),  # asked for with F9
-])
+@pytest.mark.parametrize(
+    'summoned, queries, updates',
+    [
+        (False, [], [True]),
+        (True, [True], []),  # asked for with F9
+    ],
+)
 def test_a_language_change_clears_the_suggestions_and_queries_again(summoned, queries, updates):
     calls = []
     controller = _bare_controller(storecursor=object())
@@ -749,7 +898,9 @@ def test_editor_popup_toggled_suspends_and_resumes_the_view():
     # The TM window would otherwise cover the completion list or a context menu.
     controller = _bare_controller()
     calls = []
-    controller.view = SimpleNamespace(suspend=lambda: calls.append('suspend'), resume=lambda: calls.append('resume'))
+    controller.view = SimpleNamespace(
+        suspend=lambda: calls.append('suspend'), resume=lambda: calls.append('resume')
+    )
 
     controller._on_editor_popup_toggled(None, True)
     controller._on_editor_popup_toggled(None, False)
@@ -768,6 +919,7 @@ def test_on_target_focused_updates_the_view_geometry():
 
 
 # _on_store_closed() #
+
 
 def test_on_store_closed_disconnects_the_cursor_and_hides_the_view():
     controller = _bare_controller()
@@ -795,6 +947,7 @@ def test_on_store_closed_is_safe_without_a_prior_cursor_subscription():
 
 
 # _on_store_loaded() #
+
 
 def test_on_store_loaded_connects_the_new_cursor_and_schedules_the_first_unit(monkeypatch):
     idle_calls = []

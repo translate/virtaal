@@ -14,7 +14,10 @@ import pytest
 
 SCRIPT = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "devsupport", "packaging", "windows", "generate_installer_translations.py",
+    "devsupport",
+    "packaging",
+    "windows",
+    "generate_installer_translations.py",
 )
 
 
@@ -39,7 +42,9 @@ def test_mapped_and_unmapped_are_disjoint(gen):
 def test_no_vendored_file_claims_us_englishs_language_id(gen):
     # Auto-detection matches LanguageID: $0409 is english's own.
     for name in gen.INNO_LANGUAGES.values():
-        ids = re.findall(rb"^LanguageID=\$([0-9A-Fa-f]+)", (gen.LANGUAGES_DIR / name).read_bytes(), re.M)
+        ids = re.findall(
+            rb"^LanguageID=\$([0-9A-Fa-f]+)", (gen.LANGUAGES_DIR / name).read_bytes(), re.M
+        )
         assert len(ids) == 1, name
         assert int(ids[0], 16) != 0x0409, name
 
@@ -53,6 +58,7 @@ def test_every_message_is_in_the_pot(gen):
     # A msgid missing from the POT never gets translated, silently
     # leaving that installer string in English.
     from translate.storage import pypo
+
     pot = pypo.pofile((gen.REPO_ROOT / "po" / "virtaal.pot").read_bytes())
     msgids = {unit.source for unit in pot.units}
     assert set(gen.MESSAGE_KEY_TO_MSGID.values()) <= msgids

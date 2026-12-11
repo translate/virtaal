@@ -49,8 +49,13 @@ import results  # noqa: E402
 from record import OUTSIDE_CASE  # noqa: E402
 
 ARTIFACT = 'fuzz-results-%s'
-LABELS = {'linux': 'Linux (X11)', 'wayland': 'Linux (Wayland)', 'macos': 'macOS', 'windows': 'Windows',
-          'fedora': 'Fedora (X11, AT-SPI client)'}
+LABELS = {
+    'linux': 'Linux (X11)',
+    'wayland': 'Linux (Wayland)',
+    'macos': 'macOS',
+    'windows': 'Windows',
+    'fedora': 'Fedora (X11, AT-SPI client)',
+}
 QUIT = 'edit_quit'
 DISPLAY = re.compile(r'\bdisplay (Gdk\w+)')
 RANDOM_JSONL = re.compile(r'^random-\d+\.jsonl$')
@@ -59,6 +64,7 @@ SUMS = ('processes', 'random_actions', 'sweep_cases') + FAILURES
 
 
 # READING ONE RUN #
+
 
 def results_dir(folder):
     """Where the results are: macOS uploads fuzz-results/ beside
@@ -111,13 +117,17 @@ def read_platform(folder, platform, known_bugs):
                 swept.add((event.get('sweep'), event['case']))
     data = {
         'artifact': True,
-        'display': _display(folder, [n[:-len('.jsonl')] + '.log' for n in random_files] + ['random-actions.log']),
+        'display': _display(
+            folder, [n[: -len('.jsonl')] + '.log' for n in random_files] + ['random-actions.log']
+        ),
         'processes': len(random_files),
         'random_actions': sum(actions.values()),
         'actions': dict(sorted(actions.items())),
         'sweeps': len({sweep for sweep, case in swept}),
         'sweep_cases': len(swept),
-        'new': None, 'known': None, 'stale': None,
+        'new': None,
+        'known': None,
+        'stale': None,
     }
     try:
         with open(os.path.join(folder, 'results.json'), encoding='utf-8') as f:
@@ -134,12 +144,17 @@ def make_record(artifacts, run, jobs, known_bugs):
     platforms = {}
     for platform in results.PLATFORMS:
         folder = os.path.join(artifacts, ARTIFACT % platform)
-        data = read_platform(folder, platform, known_bugs) if os.path.isdir(folder) else {'artifact': False}
+        data = (
+            read_platform(folder, platform, known_bugs)
+            if os.path.isdir(folder)
+            else {'artifact': False}
+        )
         platforms[platform] = dict(job=(jobs.get('fuzz-' + platform) or {}).get('result'), **data)
     return dict(run, platforms=platforms)
 
 
 # THE RECORD FILE #
+
 
 def load(path):
     if not os.path.exists(path):
@@ -173,6 +188,7 @@ def save(path, records):
 
 # TOTALS #
 
+
 def parse_date(text):
     """An ISO date or time (UTC unless it says otherwise), in UTC."""
     value = datetime.datetime.fromisoformat(text.replace('Z', '+00:00'))
@@ -184,25 +200,37 @@ def parse_date(text):
 def is_ancestor(commit, of):
     """Whether commit is of or an ancestor of it, in the current git
     checkout; False when git doesn't know either."""
-    return subprocess.run(['git', 'merge-base', '--is-ancestor', commit, of],
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    return (
+        subprocess.run(
+            ['git', 'merge-base', '--is-ancestor', commit, of],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        ).returncode
+        == 0
+    )
 
 
 def select(records, since=None, since_commit=None, event=None, ancestor=is_ancestor):
     """The records from a date (an aware datetime) or of commits that
     include since_commit, optionally only of one event."""
-    return [r for r in records
-            if (since is None or parse_date(r['date']) >= since)
-            and (event is None or r['event'] == event)
-            and (since_commit is None or ancestor(since_commit, r['commit']))]
+    return [
+        r
+        for r in records
+        if (since is None or parse_date(r['date']) >= since)
+        and (event is None or r['event'] == event)
+        and (since_commit is None or ancestor(since_commit, r['commit']))
+    ]
 
 
 def totals(records):
     """Per platform: runs with results (runs), runs without (missing),
     runs that ended before results.json (unfinished), the sums, and the
     actions."""
+
     def empty():
-        return dict({'runs': 0, 'missing': 0, 'unfinished': 0, 'actions': {}}, **dict.fromkeys(SUMS, 0))
+        return dict(
+            {'runs': 0, 'missing': 0, 'unfinished': 0, 'actions': {}}, **dict.fromkeys(SUMS, 0)
+        )
 
     out = {platform: empty() for platform in results.PLATFORMS}
     for record in records:
@@ -240,27 +268,63 @@ def section(title, records):
     quits = {p: t['actions'].get(QUIT, 0) for p, t in by_platform.items()}
     new = sum(t['new'] for t in by_platform.values())
     headline = '%s random actions, %s quits (%s on Wayland), %s sweep cases, %s new failures.' % (
-        _n(sum(t['random_actions'] for t in by_platform.values())), _n(sum(quits.values())),
-        _n(quits.get('wayland', 0)), _n(sum(t['sweep_cases'] for t in by_platform.values())), _n(new))
-    lines = ['### %s' % title, '', headline, '',
-             'Runs: %d (%s).' % (len(records), _events_line(records)), '',
-             '| Platform | Runs | Missing | Processes | Random actions | Quits | Sweep cases '
-             '| New failures | Known failures | Stale entries |',
-             '|---|---|---|---|---|---|---|---|---|---|']
+        _n(sum(t['random_actions'] for t in by_platform.values())),
+        _n(sum(quits.values())),
+        _n(quits.get('wayland', 0)),
+        _n(sum(t['sweep_cases'] for t in by_platform.values())),
+        _n(new),
+    )
+    lines = [
+        '### %s' % title,
+        '',
+        headline,
+        '',
+        'Runs: %d (%s).' % (len(records), _events_line(records)),
+        '',
+        '| Platform | Runs | Missing | Processes | Random actions | Quits | Sweep cases '
+        '| New failures | Known failures | Stale entries |',
+        '|---|---|---|---|---|---|---|---|---|---|',
+    ]
     for platform, t in by_platform.items():
-        runs = '%d (%d unfinished)' % (t['runs'], t['unfinished']) if t['unfinished'] else '%d' % t['runs']
-        lines.append('| %s | %s | %d | %s | %s | %s | %s | %s | %s | %s |' % (
-            LABELS.get(platform, platform), runs, t['missing'], _n(t['processes']), _n(t['random_actions']),
-            _n(quits[platform]), _n(t['sweep_cases']), _n(t['new']), _n(t['known']), _n(t['stale'])))
+        runs = (
+            '%d (%d unfinished)' % (t['runs'], t['unfinished'])
+            if t['unfinished']
+            else '%d' % t['runs']
+        )
+        lines.append(
+            '| %s | %s | %d | %s | %s | %s | %s | %s | %s | %s |'
+            % (
+                LABELS.get(platform, platform),
+                runs,
+                t['missing'],
+                _n(t['processes']),
+                _n(t['random_actions']),
+                _n(quits[platform]),
+                _n(t['sweep_cases']),
+                _n(t['new']),
+                _n(t['known']),
+                _n(t['stale']),
+            )
+        )
     if any(t['unfinished'] for t in by_platform.values()):
-        lines += ['', "Unfinished: the job stopped before writing results.json, so its failures aren't counted."]
+        lines += [
+            '',
+            "Unfinished: the job stopped before writing results.json, so its failures aren't counted.",
+        ]
     names = sorted({name for t in by_platform.values() for name in t['actions']})
     if names:
-        lines += ['', '<details><summary>Random actions</summary>', '',
-                  '| Action | %s |' % ' | '.join(LABELS.get(p, p) for p in by_platform),
-                  '|---|%s' % ('---|' * len(by_platform))]
+        lines += [
+            '',
+            '<details><summary>Random actions</summary>',
+            '',
+            '| Action | %s |' % ' | '.join(LABELS.get(p, p) for p in by_platform),
+            '|---|%s' % ('---|' * len(by_platform)),
+        ]
         for name in names:
-            lines.append('| %s | %s |' % (name, ' | '.join(_n(t['actions'].get(name, 0)) for t in by_platform.values())))
+            lines.append(
+                '| %s | %s |'
+                % (name, ' | '.join(_n(t['actions'].get(name, 0)) for t in by_platform.values()))
+            )
         lines += ['', '</details>']
     return lines + ['']
 
@@ -272,28 +336,41 @@ def days_back(now, days):
     return datetime.datetime.combine(start, datetime.time(), datetime.UTC)
 
 
-def summary(records, now, days=(7, 30), since=None, since_commit=None, event=None, ancestor=is_ancestor):
+def summary(
+    records, now, days=(7, 30), since=None, since_commit=None, event=None, ancestor=is_ancestor
+):
     lines = ['## UI fuzzing coverage', '']
     if event:
         lines += ['%s runs only.' % event, '']
     for n in days:
         lines += section('Last %d days' % n, select(records, since=days_back(now, n), event=event))
     if since is not None:
-        lines += section('Since %s' % since.date().isoformat(), select(records, since=since, event=event))
+        lines += section(
+            'Since %s' % since.date().isoformat(), select(records, since=since, event=event)
+        )
     if since_commit:
-        lines += section('Since %s' % since_commit[:12],
-                         select(records, since_commit=since_commit, event=event, ancestor=ancestor))
+        lines += section(
+            'Since %s' % since_commit[:12],
+            select(records, since_commit=since_commit, event=event, ancestor=ancestor),
+        )
     return '\n'.join(lines)
 
 
 # MAIN #
 
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     commands = parser.add_subparsers(dest='command', required=True)
     rec = commands.add_parser('record', help="Add a run's counts to the record file.")
-    rec.add_argument('--artifacts', required=True, help='Folder holding the fuzz-results-<platform> folders.')
-    rec.add_argument('--record', required=True, help='The record file (JSON lines); created if missing.')
+    rec.add_argument(
+        '--artifacts', required=True, help='Folder holding the fuzz-results-<platform> folders.'
+    )
+    rec.add_argument(
+        '--record', required=True, help='The record file (JSON lines); created if missing.'
+    )
     rec.add_argument('--jobs', default='{}', help="toJSON(needs): each fuzz job's result.")
     env = os.environ.get
     rec.add_argument('--run-id', type=int, default=env('GITHUB_RUN_ID'))
@@ -306,10 +383,15 @@ def main(argv=None):
     rec.add_argument('--duration-seconds', type=int, default=env('DURATION_SECONDS'))
     summ = commands.add_parser('summary', help='Totals per period, as Markdown.')
     summ.add_argument('--record', required=True)
-    summ.add_argument('--days', default='7,30', help='Periods to sum, in days back from now (default: 7,30).')
+    summ.add_argument(
+        '--days', default='7,30', help='Periods to sum, in days back from now (default: 7,30).'
+    )
     summ.add_argument('--since', default=None, help='Also sum from this date.')
-    summ.add_argument('--since-commit', default=None,
-                      help='Also sum the runs of commits that include this one (needs a git checkout).')
+    summ.add_argument(
+        '--since-commit',
+        default=None,
+        help='Also sum the runs of commits that include this one (needs a git checkout).',
+    )
     summ.add_argument('--event', default=None, help='Only runs of this event, e.g. schedule.')
     summ.add_argument('--now', default=None, help='The date the periods end at (default: now).')
     args = parser.parse_args(argv)
@@ -320,18 +402,30 @@ def main(argv=None):
             parser.error('--run-id is needed outside GitHub Actions')
         from known_bugs import KNOWN_BUGS
 
-        run = {'run_id': args.run_id, 'run_number': args.run_number, 'run_attempt': args.run_attempt,
-               'event': args.event, 'ref': args.ref, 'commit': args.commit,
-               'date': (parse_date(args.date) if args.date else now).strftime('%Y-%m-%dT%H:%M:%SZ'),
-               'duration_seconds': args.duration_seconds}
+        run = {
+            'run_id': args.run_id,
+            'run_number': args.run_number,
+            'run_attempt': args.run_attempt,
+            'event': args.event,
+            'ref': args.ref,
+            'commit': args.commit,
+            'date': (parse_date(args.date) if args.date else now).strftime('%Y-%m-%dT%H:%M:%SZ'),
+            'duration_seconds': args.duration_seconds,
+        }
         record = make_record(args.artifacts, run, json.loads(args.jobs), KNOWN_BUGS)
         save(args.record, add(load(args.record), record))
         return 0
 
-    print(summary(load(args.record), parse_date(args.now) if args.now else now,
-                  days=[int(n) for n in args.days.split(',') if n],
-                  since=parse_date(args.since) if args.since else None,
-                  since_commit=args.since_commit, event=args.event))
+    print(
+        summary(
+            load(args.record),
+            parse_date(args.now) if args.now else now,
+            days=[int(n) for n in args.days.split(',') if n],
+            since=parse_date(args.since) if args.since else None,
+            since_commit=args.since_commit,
+            event=args.event,
+        )
+    )
     return 0
 
 

@@ -286,24 +286,31 @@ SR_XCU = b"""<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
-@pytest.mark.parametrize('code, codes', [
-    ('en', ['en_US', 'en']),
-    ('zh_HK', ['zh_HK', 'zh_TW']),
-    ('zh-HK', ['zh_HK', 'zh_TW']),
-    ('sr@latin', ['sr@latin', 'sr_Latn_RS']),
-    ('af', ['af']),
-    ('sv', ['sv_SE', 'sv']),
-])
+@pytest.mark.parametrize(
+    'code, codes',
+    [
+        ('en', ['en_US', 'en']),
+        ('zh_HK', ['zh_HK', 'zh_TW']),
+        ('zh-HK', ['zh_HK', 'zh_TW']),
+        ('sr@latin', ['sr@latin', 'sr_Latn_RS']),
+        ('af', ['af']),
+        ('sv', ['sv_SE', 'sv']),
+    ],
+)
 def test_lookup_codes(code, codes):
     assert lookup_codes(code) == codes
 
 
-@pytest.mark.parametrize('code, folders, xcu, found', [
-    # Script and regional variants use DEFAULT_REGIONS live too
-    ('sr@latin', {'sr': 's1'}, SR_XCU, ('sr', ['sr-Latn.aff', 'sr-Latn.dic'])),
-    ('sr', {'sr': 's1'}, SR_XCU, ('sr', ['sr.aff', 'sr.dic'])),
-    ('ca@valencia', {'ca': 's1'}, CA_XCU, ('ca', ['ca-valencia.aff', 'ca-valencia.dic'])),
-], ids=['sr@latin', 'sr', 'ca@valencia'])
+@pytest.mark.parametrize(
+    'code, folders, xcu, found',
+    [
+        # Script and regional variants use DEFAULT_REGIONS live too
+        ('sr@latin', {'sr': 's1'}, SR_XCU, ('sr', ['sr-Latn.aff', 'sr-Latn.dic'])),
+        ('sr', {'sr': 's1'}, SR_XCU, ('sr', ['sr.aff', 'sr.dic'])),
+        ('ca@valencia', {'ca': 's1'}, CA_XCU, ('ca', ['ca-valencia.aff', 'ca-valencia.dic'])),
+    ],
+    ids=['sr@latin', 'sr', 'ca@valencia'],
+)
 def test_find_dictionary_uses_default_regions(code, folders, xcu, found):
     assert find_dictionary(code, folders, lambda folder: xcu) == found
 
@@ -428,14 +435,18 @@ def test_download_dictionary_cleans_up_partial_write_on_failure(monkeypatch, tmp
     """de_DE_frami has two files - if the second one fails, the first
     must not be left behind for a later run to mistake as a complete,
     real dictionary."""
-    monkeypatch.setattr(dictionary_source, 'fetch_dictionary_tree',
-                         lambda: {'tree': [{'path': 'de/dictionaries.xcu'}]})
+    monkeypatch.setattr(
+        dictionary_source,
+        'fetch_dictionary_tree',
+        lambda: {'tree': [{'path': 'de/dictionaries.xcu'}]},
+    )
     monkeypatch.setattr(dictionary_source, 'fetch_xcu', lambda folder: DE_XCU)
 
     def fetch_dictionary_file(folder, filename):
         if filename.endswith('.dic'):
             raise URLError('boom')
         return b'aff content'
+
     monkeypatch.setattr(dictionary_source, 'fetch_dictionary_file', fetch_dictionary_file)
 
     result = download_dictionary('de_DE', target_dir=str(tmp_path))
@@ -447,7 +458,9 @@ def test_download_dictionary_cleans_up_partial_write_on_failure(monkeypatch, tmp
 def test_dictionary_write_dir_is_enchants_hunspell_dir(monkeypatch):
     enchant = pytest.importorskip('enchant')
     monkeypatch.setattr(platform_module.platform, 'bundles_spelling', False)
-    assert dictionary_source.dictionary_write_dir() == os.path.join(enchant.get_user_config_dir(), 'hunspell')
+    assert dictionary_source.dictionary_write_dir() == os.path.join(
+        enchant.get_user_config_dir(), 'hunspell'
+    )
 
 
 def test_dictionary_write_dir_in_the_macos_build(monkeypatch, tmp_path):

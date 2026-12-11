@@ -22,8 +22,11 @@ from virtaal.support.libi18n.lite import is_unused_catalog
 def unused_files(site_packages):
     """The pycountry catalogs and databases Virtaal doesn't read."""
     site_packages = Path(site_packages)
-    return sorted(path for path in (site_packages / "pycountry").rglob("*")
-                  if path.is_file() and is_unused_catalog(str(path.relative_to(site_packages))))
+    return sorted(
+        path
+        for path in (site_packages / "pycountry").rglob("*")
+        if path.is_file() and is_unused_catalog(str(path.relative_to(site_packages)))
+    )
 
 
 def main(argv=None):

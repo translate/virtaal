@@ -20,9 +20,15 @@ from virtaal.support.libi18n import lite  # noqa: E402
 
 LANGUAGES = common.languages(ROOT)
 
-ARCH_LIBDIR = Path("/usr/lib") / subprocess.run(
-    ["gcc", "-print-multiarch"], capture_output=True, text=True, check=True,
-).stdout.strip()
+ARCH_LIBDIR = (
+    Path("/usr/lib")
+    / subprocess.run(
+        ["gcc", "-print-multiarch"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+)
 
 
 def _required(path):
@@ -76,10 +82,16 @@ for _name in ("im-ibus.so", "im-fcitx5.so", "im-wayland.so", "im-xim.so"):
 IMMODULES_DEST = "lib/gtk-3.0/3.0.0/immodules"
 IMMODULES_CACHE = ROOT / "build" / "appimage" / "immodules.cache.in"
 IMMODULES_CACHE.parent.mkdir(parents=True, exist_ok=True)
-IMMODULES_CACHE.write_text(subprocess.run(
-    [str(_required(ARCH_LIBDIR / "libgtk-3-0t64" / "gtk-query-immodules-3.0"))] + [str(p) for p in IMMODULES],
-    capture_output=True, text=True, check=True,
-).stdout.replace(str(IMMODULES_DIR), "@BUNDLE@/" + IMMODULES_DEST), encoding="utf-8")
+IMMODULES_CACHE.write_text(
+    subprocess.run(
+        [str(_required(ARCH_LIBDIR / "libgtk-3-0t64" / "gtk-query-immodules-3.0"))]
+        + [str(p) for p in IMMODULES],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.replace(str(IMMODULES_DIR), "@BUNDLE@/" + IMMODULES_DEST),
+    encoding="utf-8",
+)
 
 # Adwaita, as a run from source has, for hosts without GNOME's icons.
 # Not its cursors: GTK uses the host's.
@@ -92,22 +104,39 @@ for _part in ADWAITA_PARTS:
 # build_appimage.sh fetches, which Adwaita inherits.
 ADWAITA_LEGACY = Path(os.environ["VIRTAAL_ADWAITA_LEGACY"])
 STOCK_ICONS = [
-    "application-exit", "document-open", "document-properties", "document-save", "document-save-as",
-    "edit-copy", "edit-cut", "edit-paste", "edit-undo", "edit-undo-rtl", "go-down", "go-up",
-    "help-about", "list-add", "list-remove", "view-refresh", "window-close",
+    "application-exit",
+    "document-open",
+    "document-properties",
+    "document-save",
+    "document-save-as",
+    "edit-copy",
+    "edit-cut",
+    "edit-paste",
+    "edit-undo",
+    "edit-undo-rtl",
+    "go-down",
+    "go-up",
+    "help-about",
+    "list-add",
+    "list-remove",
+    "view-refresh",
+    "window-close",
 ]
 ADWAITA_INDEX = ROOT / "build" / "appimage" / "adwaita-index" / "index.theme"
 ADWAITA_INDEX.parent.mkdir(parents=True, exist_ok=True)
 _index = _required(ADWAITA / "index.theme").read_text(encoding="utf-8")
 if "\nInherits=hicolor\n" not in _index:
     raise SystemExit("Adwaita's index.theme doesn't inherit just hicolor")
-ADWAITA_INDEX.write_text(_index.replace("\nInherits=hicolor\n", "\nInherits=AdwaitaLegacy,hicolor\n"), encoding="utf-8")
+ADWAITA_INDEX.write_text(
+    _index.replace("\nInherits=hicolor\n", "\nInherits=AdwaitaLegacy,hicolor\n"), encoding="utf-8"
+)
 
 
 def _adwaita(part):
     return [
         (str(file), str(Path("share/icons") / file.parent.relative_to(ADWAITA.parent)))
-        for file in sorted((ADWAITA / part).rglob("*")) if file.is_file()
+        for file in sorted((ADWAITA / part).rglob("*"))
+        if file.is_file()
     ]
 
 
@@ -117,9 +146,12 @@ for _part in ADWAITA_PARTS:
     datas += _adwaita(_part)
 datas += [(str(_required(ADWAITA_LEGACY / "index.theme")), "share/icons/AdwaitaLegacy")]
 datas += [
-    (str(_required(ADWAITA_LEGACY / "AdwaitaLegacy" / size / "legacy" / (name + ".png"))),
-     "share/icons/AdwaitaLegacy/%s/legacy" % size)
-    for size in ("16x16", "32x32") for name in STOCK_ICONS
+    (
+        str(_required(ADWAITA_LEGACY / "AdwaitaLegacy" / size / "legacy" / (name + ".png"))),
+        "share/icons/AdwaitaLegacy/%s/legacy" % size,
+    )
+    for size in ("16x16", "32x32")
+    for name in STOCK_ICONS
 ]
 datas += mo_files
 
@@ -134,7 +166,9 @@ a = Analysis(  # noqa: F821
     datas=datas,
     hiddenimports=common.hiddenimports(),
     # Adwaita is bundled above.
-    hooksconfig=common.hooksconfig(LANGUAGES, {"GtkSpell": "3.0"}, icons=["hicolor"], themes=["Adwaita"]),
+    hooksconfig=common.hooksconfig(
+        LANGUAGES, {"GtkSpell": "3.0"}, icons=["hicolor"], themes=["Adwaita"]
+    ),
     hookspath=[str(ROOT / "devsupport" / "packaging" / "pyinstaller-hooks")],
     runtime_hooks=[str(ROOT / "devsupport" / "packaging" / "linux" / "pyi_rth_appimage.py")],
     excludes=common.EXCLUDES,
@@ -155,12 +189,16 @@ shutil.rmtree(SCHEMAS, ignore_errors=True)
 SCHEMAS.mkdir(parents=True)
 for _schema in Path("/usr/share/glib-2.0/schemas").glob("org.gtk.Settings.*.gschema.xml"):
     shutil.copy(_schema, SCHEMAS)
-subprocess.run([str(_required(ARCH_LIBDIR / "glib-2.0" / "glib-compile-schemas")), str(SCHEMAS)], check=True)
+subprocess.run(
+    [str(_required(ARCH_LIBDIR / "glib-2.0" / "glib-compile-schemas")), str(SCHEMAS)], check=True
+)
 _compiled = "share/glib-2.0/schemas/gschemas.compiled"
 if not any(dest == _compiled for dest, _src, _kind in a.datas):
     raise SystemExit("PyInstaller bundled no %s" % _compiled)
-a.datas = [(dest, str(SCHEMAS / "gschemas.compiled") if dest == _compiled else src, kind)
-           for dest, src, kind in a.datas]
+a.datas = [
+    (dest, str(SCHEMAS / "gschemas.compiled") if dest == _compiled else src, kind)
+    for dest, src, kind in a.datas
+]
 
 # gtkspell3's enchant must be the relocatable one, not Ubuntu's.
 _enchant_sources = [src for dest, src, _kind in a.binaries if dest == "libenchant-2.so.2"]
@@ -174,7 +212,9 @@ if not any(dest.endswith("GtkSpell-3.0.typelib") for dest, _src, _kind in a.data
     raise SystemExit("GtkSpell-3.0.typelib isn't bundled")
 
 common.check_catalogs(a.datas, mo_files, LANGUAGES)
-_missing = language_packs.missing(LANGUAGES, [os.path.normpath(dest) for dest, _src, _kind in a.datas])
+_missing = language_packs.missing(
+    LANGUAGES, [os.path.normpath(dest) for dest, _src, _kind in a.datas]
+)
 if _missing:
     raise SystemExit("Shipped languages missing GTK's or GLib's catalogs: %r" % _missing)
 

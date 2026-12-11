@@ -15,36 +15,42 @@ from virtaal.views.macmenu import (
 )
 
 
-@pytest.mark.parametrize('label, title', [
-    ('파일(_F)', '파일'),                                     # po/ko.po
-    ('ファイル(_F)', 'ファイル'),                              # po/ja.po
-    ('文件(_F)', '文件'),                                      # po/zh_CN.po
-    ('누락된 언어 추가(_A)…', '누락된 언어 추가…'),              # po/ko.po
-    ('添加缺少的语言(_A)...', '添加缺少的语言...'),              # po/zh_CN.po
-    ('অনুপস্থিত ভাষা যোগ করুন…(_A)', 'অনুপস্থিত ভাষা যোগ করুন…'),  # po/bn_IN.po
-    ('ফাইল (_F)', 'ফাইল'),                                     # po/bn_IN.po
-    ('术语文件(_F)：', '术语文件：'),                           # po/zh_CN.po
-    ('文件（_F）', '文件'),
-    ('開く(_O)', '開く'),                                      # GTK's ja stock label
-    ('原文(_S) — %(langname)s', '原文 — %(langname)s'),         # po/ja.po
-    ('移動対象(_a):', '移動対象:'),
-    ('Version (_2) of', 'Version of'),
-    ('용어 추가( _T)…', '용어 추가…'),                          # po/ko.po
-    ('용어 추가(_T )…', '용어 추가…'),
-    ('文件（ _F）', '文件'),
-])
+@pytest.mark.parametrize(
+    'label, title',
+    [
+        ('파일(_F)', '파일'),  # po/ko.po
+        ('ファイル(_F)', 'ファイル'),  # po/ja.po
+        ('文件(_F)', '文件'),  # po/zh_CN.po
+        ('누락된 언어 추가(_A)…', '누락된 언어 추가…'),  # po/ko.po
+        ('添加缺少的语言(_A)...', '添加缺少的语言...'),  # po/zh_CN.po
+        ('অনুপস্থিত ভাষা যোগ করুন…(_A)', 'অনুপস্থিত ভাষা যোগ করুন…'),  # po/bn_IN.po
+        ('ফাইল (_F)', 'ফাইল'),  # po/bn_IN.po
+        ('术语文件(_F)：', '术语文件：'),  # po/zh_CN.po
+        ('文件（_F）', '文件'),
+        ('開く(_O)', '開く'),  # GTK's ja stock label
+        ('原文(_S) — %(langname)s', '原文 — %(langname)s'),  # po/ja.po
+        ('移動対象(_a):', '移動対象:'),
+        ('Version (_2) of', 'Version of'),
+        ('용어 추가( _T)…', '용어 추가…'),  # po/ko.po
+        ('용어 추가(_T )…', '용어 추가…'),
+        ('文件（ _F）', '文件'),
+    ],
+)
 def test_menu_title_drops_a_bracketed_access_key(label, title):
     assert menu_title(label) == title
 
 
-@pytest.mark.parametrize('label', [
-    '_File',
-    'R_edigera',
-    'Properties (beta)',
-    'Copy (__F)',
-    'Copy ( __F)',
-    '(printf)',
-])
+@pytest.mark.parametrize(
+    'label',
+    [
+        '_File',
+        'R_edigera',
+        'Properties (beta)',
+        'Copy (__F)',
+        'Copy ( __F)',
+        '(printf)',
+    ],
+)
 def test_menu_title_keeps_other_labels(label):
     assert menu_title(label) == label
 

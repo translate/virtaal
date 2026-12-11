@@ -20,6 +20,7 @@ SIZES = (2000, 10000, 100000)
 def _pump(seconds=300):
     """Runs the main loop until nothing is pending; returns how long that took."""
     from gi.repository import GLib
+
     context = GLib.MainContext.default()
     start = time.perf_counter()
     while context.pending() and time.perf_counter() - start < seconds:
@@ -29,7 +30,7 @@ def _pump(seconds=300):
 
 def _paste(view, text):
     """Inserts text as a paste does, timing the insert and what it left
-        for the main loop."""
+    for the main loop."""
     buffer = view.get_buffer()
     buffer.set_text('')
     _pump()
@@ -59,12 +60,14 @@ def _type(view, text):
 
 def _marked(view):
     from virtaal.support.enchant_compat import marked_words
+
     return len(marked_words(view.get_buffer()))
 
 
 def _plugin_view(lang):
     """A text view the spell checker plugin checks in lang."""
     import gi
+
     gi.require_version('Gtk', '3.0')
     from gi.repository import GObject, Gtk
 
@@ -73,8 +76,11 @@ def _plugin_view(lang):
     signal = (GObject.SignalFlags.RUN_FIRST, None, (object, object))
 
     class UnitView(GObject.Object):
-        __gsignals__ = {'textview-language-changed': signal, 'sources-created': signal,
-                        'targets-created': signal}
+        __gsignals__ = {
+            'textview-language-changed': signal,
+            'sources-created': signal,
+            'targets-created': signal,
+        }
 
     class LangController(GObject.Object):
         __gsignals__ = {'dictionary-installed': (GObject.SignalFlags.RUN_FIRST, None, (object,))}
@@ -100,8 +106,10 @@ def _plugin_view(lang):
 
 def _gtkspell_view(lang):
     import gi
+
     gi.require_version('GtkSpell', '3.0')
     from gi.repository import Gtk, GtkSpell
+
     view = Gtk.TextView()
     checker = GtkSpell.Checker()
     checker.set_language(lang)
@@ -111,25 +119,37 @@ def _gtkspell_view(lang):
 
 def timings(lang, sizes=SIZES):
     """Report lines: per size, the insert's time and the time until the
-        main loop is idle, through the plugin and through GtkSpell alone;
-        and the longest keystroke typing a sentence with the plugin."""
+    main loop is idle, through the plugin and through GtkSpell alone;
+    and the longest keystroke typing a sentence with the plugin."""
     import gi
+
     gi.require_version('Gtk', '3.0')
     lines = []
     plugin, view = _plugin_view(lang)
-    lines.append('plugin: %s' % ('checking' if getattr(view, 'spell_lang', None) else 'not checking'))
-    lines.append('typing: longest keystroke %.3f s, %d marked' % (_type(view, 'This is a tset of typing'), _marked(view)))
+    lines.append(
+        'plugin: %s' % ('checking' if getattr(view, 'spell_lang', None) else 'not checking')
+    )
+    lines.append(
+        'typing: longest keystroke %.3f s, %d marked'
+        % (_type(view, 'This is a tset of typing'), _marked(view))
+    )
     for size in sizes:
         text = (FILLER * (size // len(FILLER) + 1))[:size]
         inserted, idle = _paste(view, text)
-        lines.append('plugin %d: insert %.3f s, idle %.3f s, %d marked' % (size, inserted, idle, _marked(view)))
+        lines.append(
+            'plugin %d: insert %.3f s, idle %.3f s, %d marked'
+            % (size, inserted, idle, _marked(view))
+        )
     plugin.destroy()
     # GtkSpell alone takes minutes for 100k characters.
     checker, view = _gtkspell_view(lang)
     for size in [s for s in sizes if s <= 10000]:
         text = (FILLER * (size // len(FILLER) + 1))[:size]
         inserted, idle = _paste(view, text)
-        lines.append('gtkspell %d: insert %.3f s, idle %.3f s, %d marked' % (size, inserted, idle, _marked(view)))
+        lines.append(
+            'gtkspell %d: insert %.3f s, idle %.3f s, %d marked'
+            % (size, inserted, idle, _marked(view))
+        )
     checker.detach()
     return '\n'.join(lines) + '\n'
 
@@ -137,6 +157,7 @@ def timings(lang, sizes=SIZES):
 if __name__ == '__main__':
     # The plugin's labels, outside the app.
     import builtins
+
     builtins.__dict__.setdefault('_', str)
     result = timings(sys.argv[1] if len(sys.argv) > 1 else 'en_US')
     if len(sys.argv) > 2:

@@ -40,6 +40,9 @@ def test_packs_exits_on_an_unlisted_language(language_packs):
 
 
 def test_missing_accepts_the_fallback_languages_catalogs(language_packs):
-    bundled = ["share/locale/af/LC_MESSAGES/gtk30.mo", "share/locale/bn/LC_MESSAGES/gtk30.mo",
-               "share/locale/bn/LC_MESSAGES/glib20.mo"]
+    bundled = [
+        "share/locale/af/LC_MESSAGES/gtk30.mo",
+        "share/locale/bn/LC_MESSAGES/gtk30.mo",
+        "share/locale/bn/LC_MESSAGES/glib20.mo",
+    ]
     assert language_packs.missing(["af", "bn_IN", "co"], bundled) == [("af", "glib20")]

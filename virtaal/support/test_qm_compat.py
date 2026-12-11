@@ -51,8 +51,7 @@ def test_qm_utf8_targets_unchanged():
 # An old Latin-1 .qm: the e-acute byte E9 isn't valid UTF-8, so the whole
 # file stays Latin-1, including the bytes C3 A9, which would decode as UTF-8.
 def test_qm_latin1_sources_stay_latin1():
-    assert _sources('qm-latin1-sources.qm') == [
-        'Café menu', 'Lat\u00c3\u00a9 sign']
+    assert _sources('qm-latin1-sources.qm') == ['Café menu', 'Lat\u00c3\u00a9 sign']
 
 
 def test_qm_patch_wraps_the_original_parse_once():

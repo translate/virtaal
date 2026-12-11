@@ -10,28 +10,33 @@ import os
 
 import pytest
 
-PACKAGING_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                             "devsupport", "packaging")
+PACKAGING_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "devsupport", "packaging"
+)
 
 
 @pytest.fixture(scope="module")
 def release_version():
     spec = importlib.util.spec_from_file_location(
-        "release_version", os.path.join(PACKAGING_DIR, "release_version.py"))
+        "release_version", os.path.join(PACKAGING_DIR, "release_version.py")
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-@pytest.mark.parametrize("ver, expected", [
-    ("1.0.0-rc3", (1, 0, 0, 63)),
-    ("1.0.0", (1, 0, 0, 99)),
-    ("1.0.0-beta1", (1, 0, 0, 31)),
-    ("1.1.0-a2", (1, 1, 0, 2)),
-    ("1.0.1-rc1", (1, 0, 1, 61)),
-    ("0.2", (0, 2, 0, 99)),
-    ("1.1.0.dev0", (1, 1, 0, 0)),
-])
+@pytest.mark.parametrize(
+    "ver, expected",
+    [
+        ("1.0.0-rc3", (1, 0, 0, 63)),
+        ("1.0.0", (1, 0, 0, 99)),
+        ("1.0.0-beta1", (1, 0, 0, 31)),
+        ("1.1.0-a2", (1, 1, 0, 2)),
+        ("1.0.1-rc1", (1, 0, 1, 61)),
+        ("0.2", (0, 2, 0, 99)),
+        ("1.1.0.dev0", (1, 1, 0, 0)),
+    ],
+)
 def test_file_version_encodes_the_release_stage(release_version, ver, expected):
     assert release_version.file_version(ver) == expected
 
@@ -45,8 +50,21 @@ def test_beta_below_rc(release_version):
 
 
 def test_file_version_grows_with_every_release(release_version):
-    versions = ["0.7.1", "1.0.0-beta1", "1.0.0-beta3", "1.0.0-rc1", "1.0.0-rc3", "1.0.0",
-                "1.0.1-rc1", "1.0.1", "1.1.0-a1", "1.1.0-b1", "1.1.0-rc1", "1.1.0", "2.0.0"]
+    versions = [
+        "0.7.1",
+        "1.0.0-beta1",
+        "1.0.0-beta3",
+        "1.0.0-rc1",
+        "1.0.0-rc3",
+        "1.0.0",
+        "1.0.1-rc1",
+        "1.0.1",
+        "1.1.0-a1",
+        "1.1.0-b1",
+        "1.1.0-rc1",
+        "1.1.0",
+        "2.0.0",
+    ]
     encoded = [release_version.file_version(v) for v in versions]
     assert all(a < b for a, b in zip(encoded, encoded[1:]))
 

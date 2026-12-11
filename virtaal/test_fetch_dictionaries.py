@@ -12,13 +12,15 @@ import re
 
 import pytest
 
-PACKAGING_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                             "devsupport", "packaging")
+PACKAGING_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "devsupport", "packaging"
+)
 
 
 def _fetch_dictionaries():
     spec = importlib.util.spec_from_file_location(
-        "fetch_dictionaries", os.path.join(PACKAGING_DIR, "fetch_dictionaries.py"))
+        "fetch_dictionaries", os.path.join(PACKAGING_DIR, "fetch_dictionaries.py")
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -37,7 +39,11 @@ def test_fetches_the_pinned_files(tmp_path):
 
     paths = module.fetch(str(tmp_path), ["en_GB"], get=lambda url: urls.append(url) or b"x")
 
-    assert sorted(os.path.basename(p) for p in paths) == ["README_en_GB.txt", "en_GB.aff", "en_GB.dic"]
+    assert sorted(os.path.basename(p) for p in paths) == [
+        "README_en_GB.txt",
+        "en_GB.aff",
+        "en_GB.dic",
+    ]
     assert all(url.startswith(module.RAW) for url in urls) and len(urls) == 3
     assert (tmp_path / "en_GB.dic").read_bytes() == b"x"
 
@@ -49,6 +55,7 @@ def test_keeps_files_already_fetched(tmp_path):
 
     def offline(url):
         raise AssertionError("fetched %s again" % url)
+
     module.fetch(str(tmp_path), ["en_US"], get=offline)
 
 
@@ -63,4 +70,7 @@ def test_refuses_a_changed_file(tmp_path):
 def test_pins_a_commit_not_a_branch():
     module = _fetch_dictionaries()
     assert re.fullmatch('[0-9a-f]{40}', module.COMMIT)
-    assert module.RAW == 'https://raw.githubusercontent.com/LibreOffice/dictionaries/%s/' % module.COMMIT
+    assert (
+        module.RAW
+        == 'https://raw.githubusercontent.com/LibreOffice/dictionaries/%s/' % module.COMMIT
+    )

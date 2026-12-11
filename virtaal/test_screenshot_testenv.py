@@ -13,8 +13,12 @@ import pytest
 
 from virtaal.common import pan_app
 
-TESTENV = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                       "devsupport", "screenshots", "testenv.py")
+TESTENV = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "devsupport",
+    "screenshots",
+    "testenv.py",
+)
 
 
 @pytest.fixture
@@ -37,7 +41,9 @@ def isolated(testenv, monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("is_windows, is_mac", [(True, False), (False, True), (False, False)])
-def test_isolate_home_moves_the_config_dir_off_the_real_one(isolated, monkeypatch, is_windows, is_mac):
+def test_isolate_home_moves_the_config_dir_off_the_real_one(
+    isolated, monkeypatch, is_windows, is_mac
+):
     # Windows reads %APPDATA%, not $HOME (#4917).
     real, fake = isolated
     monkeypatch.setattr(pan_app.platform, "is_windows", is_windows)

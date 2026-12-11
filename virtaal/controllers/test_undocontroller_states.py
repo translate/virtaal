@@ -379,7 +379,6 @@ class _StateUndo(TestScaffolding):
         assert not saved.target
         assert saved.get_state_id() == S.EMPTY
 
-
     # Leaving or saving before the 200 ms state timer fires.
 
     def _hold_state_timers(self, monkeypatch):
@@ -392,9 +391,7 @@ class _StateUndo(TestScaffolding):
             return timer_id
 
         monkeypatch.setattr(unitcontroller_module, 'timeout_add', timeout_add)
-        monkeypatch.setattr(
-            unitcontroller_module, 'source_remove', self.timers.pop, raising=False
-        )
+        monkeypatch.setattr(unitcontroller_module, 'source_remove', self.timers.pop, raising=False)
 
     def _fire_state_timers(self):
         while self.timers:
@@ -440,9 +437,7 @@ class _StateUndo(TestScaffolding):
         assert self._target().get_text() == ''
         self._assert_state(unit, state_n)
 
-    def test_a_typed_unit_left_after_the_state_timer_is_translated(
-        self, empty_source, monkeypatch
-    ):
+    def test_a_typed_unit_left_after_the_state_timer_is_translated(self, empty_source, monkeypatch):
         unit = self._type_before_the_timer(empty_source, monkeypatch)
         self._fire_state_timers()
         self._assert_state(unit, S.UNREVIEWED)

@@ -40,23 +40,34 @@ def test_forall_widgets_visits_parent_then_children():
     assert visited == [box, child]
 
 
-@pytest.mark.parametrize('text, expected', [
-    ('a\r\nb', 'a b'), ('a\rb', 'a b'), ('a\nb', 'a b'), ('a\tb', 'a b'),
-    ('a\n\n\tb', 'a b'), ('a\u2028b', 'a b'), ('a  b', 'a  b'), ('# hash', '# hash'),
-])
+@pytest.mark.parametrize(
+    'text, expected',
+    [
+        ('a\r\nb', 'a b'),
+        ('a\rb', 'a b'),
+        ('a\nb', 'a b'),
+        ('a\tb', 'a b'),
+        ('a\n\n\tb', 'a b'),
+        ('a\u2028b', 'a b'),
+        ('a  b', 'a  b'),
+        ('# hash', '# hash'),
+    ],
+)
 def test_one_line(text, expected):
     assert one_line(text) == expected
 
 
 class _PastingEntry(Gtk.Entry):
     """Pastes 'one\ntwo' as GTK's paste does (insert, place the cursor, then
-        one "changed"), without the real clipboard: tests on other xdist
-        workers share the display's."""
+    one "changed"), without the real clipboard: tests on other xdist
+    workers share the display's."""
 
     def __init__(self):
         super().__init__()
         self._pasting = False
-        self.connect('changed', lambda entry: self._pasting and entry.stop_emission_by_name('changed'))
+        self.connect(
+            'changed', lambda entry: self._pasting and entry.stop_emission_by_name('changed')
+        )
 
     def do_paste_clipboard(self):
         self._pasting = True
@@ -112,7 +123,9 @@ def test_keep_one_line_leaves_plain_text_alone():
         window.destroy()
 
 
-@pytest.mark.parametrize('text, expected', [('  Ann  ', 'Ann'), ('\u00a0', ''), ('\t \n', ''), ('a\nb', 'a b')])
+@pytest.mark.parametrize(
+    'text, expected', [('  Ann  ', 'Ann'), ('\u00a0', ''), ('\t \n', ''), ('a\nb', 'a b')]
+)
 def test_entry_value_is_trimmed_and_on_one_line(text, expected):
     entry = Gtk.Entry()
     entry.set_text(text)

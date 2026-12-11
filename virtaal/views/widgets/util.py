@@ -25,6 +25,7 @@ def get_children(widget):
 def get_children_container(widget):
     return widget.get_children()
 
+
 def forall_widgets(f, widget):
     f(widget)
     for child in get_children(widget):
@@ -38,21 +39,23 @@ def one_line(text):
 
 def keep_one_line(entry):
     """Text that reaches C{entry}, pasted or dropped, stays on one line: its
-        values are saved to ini files, which keep one line (#4346, #4396)."""
+    values are saved to ini files, which keep one line (#4346, #4396)."""
+
     def on_changed(editable):
         text = editable.get_text()
         clean = one_line(text)
         if clean == text:
             return
-        cursor = len(one_line(text[:editable.get_position()]))
+        cursor = len(one_line(text[: editable.get_position()]))
         editable.set_text(clean)
         editable.set_position(cursor)
         # A paste places the cursor after its own change.
         GLib.idle_add(lambda: editable.set_position(cursor) and False)
+
     entry.connect('changed', on_changed)
 
 
 def entry_value(entry):
     """What a one-line dialog field holds: its text without surrounding
-        space, so a value of only spaces is empty."""
+    space, so a value of only spaces is empty."""
     return one_line(entry.get_text()).strip()

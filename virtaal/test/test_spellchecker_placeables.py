@@ -51,6 +51,7 @@ def _misspelled(textbox):
 
 class _UnitView(GObject.Object):
     """A unit view that hasn't made its text boxes yet."""
+
     __gsignals__ = {
         'sources-created': (GObject.SignalFlags.RUN_FIRST, None, (object,)),
         'targets-created': (GObject.SignalFlags.RUN_FIRST, None, (object,)),
@@ -63,8 +64,10 @@ class _UnitView(GObject.Object):
         self.targets = []
 
 
-@pytest.mark.skipif(GtkSpell is None or not enchant.dict_exists('en_US'),
-                    reason='needs GtkSpell and an en_US dictionary')
+@pytest.mark.skipif(
+    GtkSpell is None or not enchant.dict_exists('en_US'),
+    reason='needs GtkSpell and an en_US dictionary',
+)
 class TestSpellCheckerPlaceables(TestScaffolding):
     plugin = checker = None
 
@@ -96,7 +99,8 @@ class TestSpellCheckerPlaceables(TestScaffolding):
     def test_words_in_placeables_are_not_marked(self):
         # #4253
         textbox, self.plugin, self.checker = self._checked_target(
-            '%(couXnt)s files renamd <b>bolld</b> &nbspp; {xyzzy}')
+            '%(couXnt)s files renamd <b>bolld</b> &nbspp; {xyzzy}'
+        )
 
         assert _misspelled(textbox) == ['renamd', 'bolld', 'xyzzy']
 
@@ -110,7 +114,8 @@ class TestSpellCheckerPlaceables(TestScaffolding):
 
     def test_text_inside_a_g_is_still_checked(self):
         textbox, self.plugin, self.checker = self._checked_target(
-            None, store="devsupport/testfiles/placeables.xliff", index=0)
+            None, store="devsupport/testfiles/placeables.xliff", index=0
+        )
         textbox.buffer.place_cursor(textbox.buffer.get_iter_at_offset(8))
         textbox.buffer.insert_interactive_at_cursor('xq', -1, True)
         # GtkSpell leaves the word being typed alone.
@@ -126,7 +131,11 @@ class TestSpellCheckerPlaceables(TestScaffolding):
             # for them to show (see the test below that shows one).
             monkeypatch.setattr(TextBox, 'get_mapped', lambda self: True)
         self.idle = []
-        monkeypatch.setattr(spellchecker.GLib, 'idle_add', lambda func, *args, **kwargs: self.idle.append((func, args)))
+        monkeypatch.setattr(
+            spellchecker.GLib,
+            'idle_add',
+            lambda func, *args, **kwargs: self.idle.append((func, args)),
+        )
         plugin = Plugin('spellchecker', main_controller)
         self._run_idle()
         return plugin
@@ -137,7 +146,9 @@ class TestSpellCheckerPlaceables(TestScaffolding):
             func(*args)
 
     def test_starting_checks_each_text_box_in_its_language(self, monkeypatch):
-        view = self.unit_controller.load_unit(factory.getobject("devsupport/testfiles/placeables.po").getunits()[6])
+        view = self.unit_controller.load_unit(
+            factory.getobject("devsupport/testfiles/placeables.po").getunits()[6]
+        )
         monkeypatch.setattr(self.lang_controller, '_source_lang', SimpleNamespace(code='en'))
         monkeypatch.setattr(self.lang_controller, '_target_lang', SimpleNamespace(code='xx'))
 
@@ -155,7 +166,9 @@ class TestSpellCheckerPlaceables(TestScaffolding):
         assert all(GtkSpell.Checker.get_from_text_view(source) is None for source in view.sources)
 
     def test_a_hidden_text_box_is_checked_once_it_shows(self, monkeypatch):
-        view = self.unit_controller.load_unit(factory.getobject("devsupport/testfiles/placeables.po").getunits()[6])
+        view = self.unit_controller.load_unit(
+            factory.getobject("devsupport/testfiles/placeables.po").getunits()[6]
+        )
         source = view.sources[0]
         monkeypatch.setattr(self.lang_controller, '_source_lang', SimpleNamespace(code='en'))
         monkeypatch.setattr(self.lang_controller, '_target_lang', SimpleNamespace(code='xx'))
@@ -182,11 +195,16 @@ class TestSpellCheckerPlaceables(TestScaffolding):
             window.destroy()
 
     def test_text_boxes_made_after_starting_are_checked(self, monkeypatch):
-        view = self.unit_controller.load_unit(factory.getobject("devsupport/testfiles/placeables.po").getunits()[6])
+        view = self.unit_controller.load_unit(
+            factory.getobject("devsupport/testfiles/placeables.po").getunits()[6]
+        )
         textbox = view.targets[0]
         unit_view = _UnitView()
-        main_controller = SimpleNamespace(unit_controller=SimpleNamespace(view=unit_view), lang_controller=self.lang_controller,
-                                          view=self.main_controller.view)
+        main_controller = SimpleNamespace(
+            unit_controller=SimpleNamespace(view=unit_view),
+            lang_controller=self.lang_controller,
+            view=self.main_controller.view,
+        )
         self.plugin = self._start(monkeypatch, main_controller)
 
         unit_view.emit('targets-created', [textbox])
@@ -199,7 +217,9 @@ class TestSpellCheckerPlaceables(TestScaffolding):
         assert _misspelled(textbox) == ['renamd']
 
     def _english_target(self, monkeypatch):
-        view = self.unit_controller.load_unit(factory.getobject("devsupport/testfiles/placeables.po").getunits()[6])
+        view = self.unit_controller.load_unit(
+            factory.getobject("devsupport/testfiles/placeables.po").getunits()[6]
+        )
         monkeypatch.setattr(self.lang_controller, '_source_lang', SimpleNamespace(code='en'))
         monkeypatch.setattr(self.lang_controller, '_target_lang', SimpleNamespace(code='en'))
         monkeypatch.setitem(theme.current_theme, 'spelling_underline', '#123456')
@@ -212,7 +232,10 @@ class TestSpellCheckerPlaceables(TestScaffolding):
         self.plugin = self._start(monkeypatch, self.main_controller)
         try:
             assert _underline(textbox) == 'rgb(18,52,86)'
-            assert textbox.buffer.get_tag_table().lookup('gtkspell-misspelled').props.underline == Pango.Underline.ERROR
+            assert (
+                textbox.buffer.get_tag_table().lookup('gtkspell-misspelled').props.underline
+                == Pango.Underline.ERROR
+            )
         finally:
             self.plugin.destroy()
             self.plugin = None
@@ -220,8 +243,11 @@ class TestSpellCheckerPlaceables(TestScaffolding):
     def test_text_boxes_made_after_starting_are_underlined_in_the_themes_colour(self, monkeypatch):
         textbox = self._english_target(monkeypatch)
         unit_view = _UnitView()
-        main_controller = SimpleNamespace(unit_controller=SimpleNamespace(view=unit_view), lang_controller=self.lang_controller,
-                                          view=self.main_controller.view)
+        main_controller = SimpleNamespace(
+            unit_controller=SimpleNamespace(view=unit_view),
+            lang_controller=self.lang_controller,
+            view=self.main_controller.view,
+        )
         plugin = self._start(monkeypatch, main_controller)
         try:
             unit_view.targets = [textbox]
@@ -253,7 +279,9 @@ class TestSpellCheckerPlaceables(TestScaffolding):
             main_window.emit(*signal)
 
             palette = theme._inverse_theme if dark else theme._default_theme
-            assert _underline(textbox) == theme.str_to_rgba(palette['spelling_underline']).to_string()
+            assert (
+                _underline(textbox) == theme.str_to_rgba(palette['spelling_underline']).to_string()
+            )
         finally:
             for name, value in zip(self._THEME_SETTINGS, original):
                 settings.set_property(name, value)

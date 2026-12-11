@@ -10,7 +10,10 @@ import re
 
 ISS = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "devsupport", "packaging", "windows", "virtaal.iss",
+    "devsupport",
+    "packaging",
+    "windows",
+    "virtaal.iss",
 )
 
 

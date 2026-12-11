@@ -24,7 +24,7 @@ def uses_desktop_proxy():
 
 def desktop_proxy(url):
     """The proxy for C{url}, '' for a direct connection, or C{None} when
-        the proxy environment variables apply (set, or the lookup failed)."""
+    the proxy environment variables apply (set, or the lookup failed)."""
     if urllib.request.getproxies_environment():
         return None
     # The local TM server, even when the desktop lists no exceptions.
@@ -40,7 +40,9 @@ def desktop_proxy(url):
     except GLib.Error as error:
         # The URL can carry an API key (Google Translate's ?key=) or a
         # user:password@ part.
-        logging.warning('Proxy lookup for %s failed: %s', parse.urlsplit(url).hostname, error.message)
+        logging.warning(
+            'Proxy lookup for %s failed: %s', parse.urlsplit(url).hostname, error.message
+        )
         return None
     proxy = proxies[0] if proxies else 'direct://'
     return '' if proxy == 'direct://' else proxy
@@ -62,4 +64,6 @@ def urlopen(url, timeout):
     if proxy is None or proxy and parse.urlsplit(proxy).scheme not in ('http', 'https'):
         return urllib.request.urlopen(url, timeout=timeout)
     proxies = {parse.urlsplit(url).scheme: proxy} if proxy else {}
-    return urllib.request.build_opener(urllib.request.ProxyHandler(proxies)).open(url, timeout=timeout)
+    return urllib.request.build_opener(urllib.request.ProxyHandler(proxies)).open(
+        url, timeout=timeout
+    )

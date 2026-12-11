@@ -10,8 +10,13 @@ import os
 
 import pytest
 
-SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                      "devsupport", "packaging", "flatpak", "trim_data.py")
+SCRIPT = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "devsupport",
+    "packaging",
+    "flatpak",
+    "trim_data.py",
+)
 
 
 @pytest.fixture
@@ -29,13 +34,21 @@ def _touch(root, *paths):
 
 
 def test_unused_files_are_the_pycountry_files_virtaal_never_reads(trim, tmp_path):
-    _touch(tmp_path, "pycountry/locales/de/LC_MESSAGES/iso639-3.mo", "pycountry/locales/de/LC_MESSAGES/iso3166-2.mo",
-           "pycountry/databases/iso639-3.json", "pycountry/databases/iso4217.json",
-           "pycountry/__init__.py")
+    _touch(
+        tmp_path,
+        "pycountry/locales/de/LC_MESSAGES/iso639-3.mo",
+        "pycountry/locales/de/LC_MESSAGES/iso3166-2.mo",
+        "pycountry/databases/iso639-3.json",
+        "pycountry/databases/iso4217.json",
+        "pycountry/__init__.py",
+    )
 
     unused = [path.relative_to(tmp_path).as_posix() for path in trim.unused_files(tmp_path)]
 
-    assert unused == ["pycountry/databases/iso4217.json", "pycountry/locales/de/LC_MESSAGES/iso3166-2.mo"]
+    assert unused == [
+        "pycountry/databases/iso4217.json",
+        "pycountry/locales/de/LC_MESSAGES/iso3166-2.mo",
+    ]
 
 
 def test_main_refuses_a_pycountry_outside_the_prefix(trim, tmp_path):

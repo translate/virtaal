@@ -68,8 +68,9 @@ class TestUnitViewEnter(TestScaffolding):
 
     @pytest.mark.parametrize('origin', ['translator', 'programmer'])
     @pytest.mark.parametrize('select', [False, True], ids=['focused', 'selected'])
-    @pytest.mark.parametrize('keyval', [Gdk.KEY_Return, Gdk.KEY_KP_Enter],
-                             ids=['return', 'kp-enter'])
+    @pytest.mark.parametrize(
+        'keyval', [Gdk.KEY_Return, Gdk.KEY_KP_Enter], ids=['return', 'kp-enter']
+    )
     def test_enter_in_a_note_moves_to_the_next_unit(self, origin, select, keyval):
         self._focus_note(origin, select)
         self._press(keyval)

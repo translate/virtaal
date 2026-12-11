@@ -21,4 +21,5 @@ _SLOW = '[A-Za-z0-9]+[-a-zA-Z0-9._%]*'
 if _SLOW in general.EmailPlaceable.regex.pattern:
     general.EmailPlaceable.regex = re.compile(
         general.EmailPlaceable.regex.pattern.replace(_SLOW, '[A-Za-z0-9][-a-zA-Z0-9._%]*'),
-        general.EmailPlaceable.regex.flags)
+        general.EmailPlaceable.regex.flags,
+    )

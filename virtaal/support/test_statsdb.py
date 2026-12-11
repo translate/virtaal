@@ -40,6 +40,7 @@ def test_load_file_with_an_empty_source_string(tmp_path):
 
 # wordsinunit() #
 
+
 def test_wordsinunit_counts_every_plural_form():
     # multistring.strings puts the multistring itself first (which
     # counts as its own primary form) followed by the remaining plural
@@ -60,13 +61,15 @@ def test_wordsinunit_counts_every_plural_form():
 
 # transaction() #
 
+
 def test_transaction_rolls_back_and_reraises_on_failure():
     rolled_back = []
     committed = []
 
     class _FakeCache:
-        con = SimpleNamespace(commit=lambda: committed.append(True),
-                               rollback=lambda: rolled_back.append(True))
+        con = SimpleNamespace(
+            commit=lambda: committed.append(True), rollback=lambda: rolled_back.append(True)
+        )
 
         @statsdb.transaction
         def boom(self):
@@ -80,6 +83,7 @@ def test_transaction_rolls_back_and_reraises_on_failure():
 
 
 # FileTotals / emptyfilechecks() #
+
 
 def test_file_totals_delitem_removes_the_row(tmp_path):
     cache = statsdb.StatsCache(str(tmp_path / "stats.db"))
@@ -103,6 +107,7 @@ def test_emptyfiletotals_is_all_zero():
 
 # file_extended_totals() / filetotals(extended=True) #
 
+
 def test_file_extended_totals_breaks_down_by_state(tmp_path):
     po_content = (
         'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n\n'
@@ -124,7 +129,8 @@ def test_filetotals_with_extended_includes_the_breakdown(tmp_path):
     po_file = tmp_path / "test.po"
     po_file.write_text(
         'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n\n'
-        'msgid "Hello"\nmsgstr "Bonjour"\n')
+        'msgid "Hello"\nmsgstr "Bonjour"\n'
+    )
     cache = statsdb.StatsCache(str(tmp_path / "stats.db"))
     store = factory.getobject(str(po_file))
 
@@ -136,8 +142,10 @@ def test_filetotals_with_extended_includes_the_breakdown(tmp_path):
 
 # get_unit_stats() #
 
+
 def test_get_unit_stats_warns_and_returns_empty_for_an_unknown_unit(tmp_path, caplog):
     import logging
+
     cache = statsdb.StatsCache(str(tmp_path / "stats.db"))
 
     with caplog.at_level(logging.WARNING):
@@ -149,11 +157,13 @@ def test_get_unit_stats_warns_and_returns_empty_for_an_unknown_unit(tmp_path, ca
 
 # file_fails_test() #
 
+
 def test_file_fails_test_finds_the_dummy_noerror_entry(tmp_path):
     po_file = tmp_path / "test.po"
     po_file.write_text(
         'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n\n'
-        'msgid "Hello"\nmsgstr "Bonjour"\n')
+        'msgid "Hello"\nmsgstr "Bonjour"\n'
+    )
     cache = statsdb.StatsCache(str(tmp_path / "stats.db"))
     checker = checks.UnitChecker()
 
@@ -163,11 +173,13 @@ def test_file_fails_test_finds_the_dummy_noerror_entry(tmp_path):
 
 # _getfileid()'s remaining branches #
 
+
 def test_getfileid_accepts_a_bytes_filename(tmp_path):
     po_file = tmp_path / "test.po"
     po_file.write_text(
         'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n\n'
-        'msgid "Hello"\nmsgstr "Bonjour"\n')
+        'msgid "Hello"\nmsgstr "Bonjour"\n'
+    )
     cache = statsdb.StatsCache(str(tmp_path / "stats.db"))
 
     fileid = cache._getfileid(str(po_file).encode())
@@ -179,7 +191,8 @@ def test_getfileid_calls_a_callable_store(tmp_path):
     po_file = tmp_path / "test.po"
     po_file.write_text(
         'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n\n'
-        'msgid "Hello"\nmsgstr "Bonjour"\n')
+        'msgid "Hello"\nmsgstr "Bonjour"\n'
+    )
     cache = statsdb.StatsCache(str(tmp_path / "stats.db"))
     calls = []
 
@@ -198,14 +211,17 @@ def test_recaching_a_changed_file_replaces_its_rows(tmp_path):
     checker = checks.UnitChecker()
 
     def row_counts():
-        return [cache.cur.execute("SELECT COUNT(*) FROM %s" % table).fetchone()[0]
-                for table in ("files", "units", "uniterrors", "filetotals")]
+        return [
+            cache.cur.execute("SELECT COUNT(*) FROM %s" % table).fetchone()[0]
+            for table in ("files", "units", "uniterrors", "filetotals")
+        ]
 
     counts = []
     for target in ("", "Bonjour", "Salut"):
         po_file.write_text(
             'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n\n'
-            'msgid "Hello"\nmsgstr "%s"\n\nmsgid "World"\nmsgstr ""\n' % target)
+            'msgid "Hello"\nmsgstr "%s"\n\nmsgid "World"\nmsgstr ""\n' % target
+        )
         os.utime(po_file, (0, len(counts)))
         cache.filechecks(str(po_file), checker)
         counts.append(row_counts())
@@ -231,7 +247,9 @@ def test_a_recache_waits_for_another_process_recaching_the_file(tmp_path, fresh_
     other.execute("DELETE FROM units")
     other.execute("DELETE FROM files")
     other.execute("INSERT INTO files VALUES (NULL, ?, 0, 0, 0)", (os.path.realpath(po_file),))
-    other.execute("INSERT INTO units (unitid, fileid, unitindex, source) VALUES ('x', last_insert_rowid(), 0, 'x')")
+    other.execute(
+        "INSERT INTO units (unitid, fileid, unitindex, source) VALUES ('x', last_insert_rowid(), 0, 'x')"
+    )
     timer = threading.Timer(0.5, other.execute, ("COMMIT",))
     timer.start()
 
@@ -240,7 +258,8 @@ def test_a_recache_waits_for_another_process_recaching_the_file(tmp_path, fresh_
     timer.join()
     other.close()
     orphans = cache.cur.execute(
-        "SELECT COUNT(*) FROM units WHERE fileid NOT IN (SELECT fileid FROM files)").fetchone()[0]
+        "SELECT COUNT(*) FROM units WHERE fileid NOT IN (SELECT fileid FROM files)"
+    ).fetchone()[0]
     assert orphans == 0
 
 
@@ -252,8 +271,14 @@ def _orphaned_cache(tmp_path, fileids):
     cache = statsdb.StatsCache(str(path))
     for fileid in fileids:
         cache.cur.execute("INSERT INTO files VALUES (?, '/old', 0, 0, 0)", (fileid,))
-        cache.cur.execute("INSERT INTO units (unitid, fileid, unitindex, source) VALUES ('x', ?, 0, 'x')", (fileid,))
-        cache.cur.execute("INSERT INTO uniterrors (unitindex, fileid, configid, name) VALUES (0, ?, 1, 'x')", (fileid,))
+        cache.cur.execute(
+            "INSERT INTO units (unitid, fileid, unitindex, source) VALUES ('x', ?, 0, 'x')",
+            (fileid,),
+        )
+        cache.cur.execute(
+            "INSERT INTO uniterrors (unitindex, fileid, configid, name) VALUES (0, ?, 1, 'x')",
+            (fileid,),
+        )
         cache.cur.execute("INSERT INTO filetotals VALUES (?, 0, 0, 0, 0, 0, 0, 0)", (fileid,))
         cache.cur.execute("DELETE FROM files WHERE fileid=?", (fileid,))
     cache.con.commit()
@@ -262,9 +287,12 @@ def _orphaned_cache(tmp_path, fileids):
 
 
 def _orphan_counts(cache):
-    return [cache.cur.execute(
-        "SELECT COUNT(*) FROM %s WHERE fileid NOT IN (SELECT fileid FROM files)" % table).fetchone()[0]
-        for table in ("units", "uniterrors", "filetotals")]
+    return [
+        cache.cur.execute(
+            "SELECT COUNT(*) FROM %s WHERE fileid NOT IN (SELECT fileid FROM files)" % table
+        ).fetchone()[0]
+        for table in ("units", "uniterrors", "filetotals")
+    ]
 
 
 def test_rows_left_by_older_recaches_are_dropped_once(tmp_path, fresh_caches):
@@ -275,7 +303,9 @@ def test_rows_left_by_older_recaches_are_dropped_once(tmp_path, fresh_caches):
     assert _orphan_counts(cache) == [0, 0, 0]
     assert cache.filetotals(str(po_file))['total'] == 1
     assert cache.cur.execute("PRAGMA user_version").fetchone()[0] == statsdb.ORPHANS_DROPPED
-    cache.cur.execute("INSERT INTO units (unitid, fileid, unitindex, source) VALUES ('x', 1, 0, 'x')")
+    cache.cur.execute(
+        "INSERT INTO units (unitid, fileid, unitindex, source) VALUES ('x', 1, 0, 'x')"
+    )
     cache.con.commit()
     assert cache.drop_orphaned_rows() is True
     assert _orphan_counts(cache) == [1, 0, 0]
@@ -309,6 +339,7 @@ def test_dropping_old_rows_from_a_locked_database_is_tried_again(tmp_path, fresh
 
 
 # close() #
+
 
 def test_close_closes_every_cached_connection_and_clears_the_registry(tmp_path):
     # Swap out the real, shared class-level cache pool for the
@@ -380,7 +411,8 @@ def test_a_database_from_an_older_toolkit_is_recreated(tmp_path, fresh_caches):
 
 
 def test_an_out_of_date_database_that_cant_be_deleted_falls_back_to_memory(
-        tmp_path, fresh_caches, monkeypatch, caplog):
+    tmp_path, fresh_caches, monkeypatch, caplog
+):
     # #4870: Windows refuses to delete it while another process has it open.
     path = tmp_path / "stats.db"
     po_file = tmp_path / "af.po"
@@ -401,19 +433,25 @@ def test_an_out_of_date_database_that_cant_be_deleted_falls_back_to_memory(
 
     assert stats['translated'] == [0]
     assert path.exists()
-    assert [r.getMessage().split(',')[0] for r in caplog.records] == ['Keeping statistics in memory']
+    assert [r.getMessage().split(',')[0] for r in caplog.records] == [
+        'Keeping statistics in memory'
+    ]
 
 
 def _write_truncated_database(path):
     statsdb.StatsCache(str(path)).close()
     data = path.read_bytes()
-    path.write_bytes(data[:len(data) // 3])
+    path.write_bytes(data[: len(data) // 3])
 
 
-@pytest.mark.parametrize('corrupt', [
-    lambda path: path.write_text('not a database\n'),
-    _write_truncated_database,
-], ids=['not SQLite', 'truncated'])
+@pytest.mark.parametrize(
+    'corrupt',
+    [
+        lambda path: path.write_text('not a database\n'),
+        _write_truncated_database,
+    ],
+    ids=['not SQLite', 'truncated'],
+)
 def test_a_corrupt_database_is_replaced(tmp_path, fresh_caches, corrupt, caplog):
     # #4430: it's only a cache, so a corrupt one mustn't stop files opening.
     path = tmp_path / "stats.db"
@@ -440,7 +478,9 @@ def test_a_database_path_that_cant_be_opened_falls_back_to_memory(tmp_path, fres
 
     assert stats['translated'] == [0]
     assert (path / "keep").read_text() == 'mine'
-    assert [r.getMessage().split(',')[0] for r in caplog.records] == ['Keeping statistics in memory']
+    assert [r.getMessage().split(',')[0] for r in caplog.records] == [
+        'Keeping statistics in memory'
+    ]
 
 
 def test_an_unusable_database_path_is_only_reported_once(tmp_path, fresh_caches, caplog):
@@ -476,6 +516,7 @@ def test_a_failed_open_is_not_kept_for_the_next_call(tmp_path, fresh_caches, mon
     assert first.con is not None
     assert statsdb.StatsCache(str(path)) is first
 
+
 def test_the_default_database_is_in_the_home_directory(tmp_path, monkeypatch, fresh_caches):
     monkeypatch.setattr(statsdb.StatsCache, 'defaultfile', None)
     monkeypatch.setenv('HOME', str(tmp_path))
@@ -488,8 +529,10 @@ def test_the_default_database_is_in_the_home_directory(tmp_path, monkeypatch, fr
 
 
 def test_a_file_where_the_default_cache_directory_goes_falls_back_to_memory(
-        tmp_path, monkeypatch, fresh_caches):
+    tmp_path, monkeypatch, fresh_caches
+):
     from virtaal.common.platform import platform
+
     monkeypatch.setattr(statsdb.StatsCache, 'defaultfile', None)
     monkeypatch.setattr(platform, 'is_windows', False)
     monkeypatch.setattr(platform, 'is_flatpak', False)
@@ -504,8 +547,11 @@ def test_a_file_where_the_default_cache_directory_goes_falls_back_to_memory(
     assert statsdb.StatsCache.defaultfile in statsdb.StatsCache.unusable_files
 
 
-def test_the_default_database_in_flatpak_is_under_xdg_cache_home(tmp_path, monkeypatch, fresh_caches):
+def test_the_default_database_in_flatpak_is_under_xdg_cache_home(
+    tmp_path, monkeypatch, fresh_caches
+):
     from virtaal.common.platform import platform
+
     monkeypatch.setattr(statsdb.StatsCache, 'defaultfile', None)
     monkeypatch.setattr(platform, 'is_windows', False)
     monkeypatch.setattr(platform, 'is_flatpak', True)
@@ -513,5 +559,6 @@ def test_the_default_database_in_flatpak_is_under_xdg_cache_home(tmp_path, monke
 
     statsdb.StatsCache()
 
-    assert statsdb.StatsCache.defaultfile == \
-        os.path.join(os.path.realpath(str(tmp_path)), 'translate_toolkit', 'stats.db')
+    assert statsdb.StatsCache.defaultfile == os.path.join(
+        os.path.realpath(str(tmp_path)), 'translate_toolkit', 'stats.db'
+    )

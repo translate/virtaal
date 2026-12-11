@@ -58,8 +58,14 @@ def pyproject_dependency_names(text):
     return names
 
 
-MARKER_OPS = {'<': operator.lt, '<=': operator.le, '>': operator.gt,
-              '>=': operator.ge, '==': operator.eq, '!=': operator.ne}
+MARKER_OPS = {
+    '<': operator.lt,
+    '<=': operator.le,
+    '>': operator.gt,
+    '>=': operator.ge,
+    '==': operator.eq,
+    '!=': operator.ne,
+}
 
 
 def version_tuple(version):
@@ -96,8 +102,10 @@ def flatpak_python(text):
     abi3 wheels only give a minimum."""
     tags = set(re.findall(r'-cp3(\d+)-cp3\1-', text))
     if len(tags) != 1:
-        raise ValueError('expected one cp3XY-cp3XY wheel tag in %s, found %s'
-                         % (DEPS_YAML.name, sorted(tags) or 'none'))
+        raise ValueError(
+            'expected one cp3XY-cp3XY wheel tag in %s, found %s'
+            % (DEPS_YAML.name, sorted(tags) or 'none')
+        )
     return (3, int(tags.pop()))
 
 
@@ -114,9 +122,11 @@ def flatpak_versions(text):
 def version_mismatches(pyproject_text, yaml_text):
     pins = pyproject_pins(pyproject_text, flatpak_python(yaml_text))
     versions = flatpak_versions(yaml_text)
-    return [(name, version, sorted(versions.get(key, ())))
-            for key, (name, version) in pins.items()
-            if versions.get(key) != {version}]
+    return [
+        (name, version, sorted(versions.get(key, ())))
+        for key, (name, version) in pins.items()
+        if versions.get(key) != {version}
+    ]
 
 
 def resolution_marker_applies(marker, python):
@@ -128,7 +138,8 @@ def resolution_marker_applies(marker, python):
         for term in clause.split(' and '):
             match = re.fullmatch(
                 r"\s*\(?\s*python(?:_full)?_version\s*(<=|>=|==|!=|<|>)\s*'(\d+\.\d+)(?:\.0)?'\s*\)?\s*",
-                term)
+                term,
+            )
             if not match:
                 raise ValueError('unsupported uv.lock resolution marker: %s' % marker)
             terms.append(MARKER_OPS[match.group(1)](python, version_tuple(match.group(2))))
@@ -144,7 +155,8 @@ def locked_versions(text, python):
     for package in tomllib.loads(text).get('package', []):
         markers = package.get('resolution-markers')
         if 'version' in package and (
-                not markers or any(resolution_marker_applies(m, python) for m in markers)):
+            not markers or any(resolution_marker_applies(m, python) for m in markers)
+        ):
             versions.setdefault(normalize(package['name']), set()).add(package['version'])
     return versions
 
@@ -154,9 +166,11 @@ def lock_mismatches(lock_text, yaml_text):
     at a version uv.lock doesn't have for the Flatpak's Python. Packages
     uv.lock doesn't list are build tools (rapidfuzz's cmake, ninja, ...)."""
     locked = locked_versions(lock_text, flatpak_python(yaml_text))
-    return [(name, sorted(bundled), sorted(locked[name]))
-            for name, bundled in sorted(flatpak_versions(yaml_text).items())
-            if name in locked and not bundled <= locked[name]]
+    return [
+        (name, sorted(bundled), sorted(locked[name]))
+        for name, bundled in sorted(flatpak_versions(yaml_text).items())
+        if name in locked and not bundled <= locked[name]
+    ]
 
 
 def flatpak_module_names(text):
@@ -169,14 +183,16 @@ def flatpak_module_names(text):
 
 def installed_names(app_dir):
     """The packages with metadata in an app's own site-packages.
-        Distribution names in dist-info directories use '_' for '-'."""
-    return {normalize(path.name.split('-', 1)[0])
-            for path in Path(app_dir).glob('lib/python3*/site-packages/*.dist-info')}
+    Distribution names in dist-info directories use '_' for '-'."""
+    return {
+        normalize(path.name.split('-', 1)[0])
+        for path in Path(app_dir).glob('lib/python3*/site-packages/*.dist-info')
+    }
 
 
 def check_installed(app_dir):
     """Every dependency must be in the app itself: pip skips one the SDK
-        already has, and the runtime Platform may not have it."""
+    already has, and the runtime Platform may not have it."""
     deps = dict.fromkeys(pyproject_dependency_names(PYPROJECT.read_text(encoding='utf-8')))
     installed = installed_names(app_dir)
     missing = [dep for dep in deps if normalize(dep) not in installed]
@@ -202,7 +218,7 @@ def main():
     known = set()
     for module in module_names:
         if module.lower().startswith('python3-'):
-            known.add(normalize(module[len('python3-'):]))
+            known.add(normalize(module[len('python3-') :]))
 
     missing = [dep for dep in pyproject_deps if normalize(dep) not in known]
 
@@ -218,8 +234,10 @@ def main():
 
     mismatches = version_mismatches(pyproject_text, yaml_text)
     if mismatches:
-        print('pyproject.toml pins a different version than %s bundles:'
-              % DEPS_YAML.relative_to(REPO_ROOT))
+        print(
+            'pyproject.toml pins a different version than %s bundles:'
+            % DEPS_YAML.relative_to(REPO_ROOT)
+        )
         for name, version, bundled in mismatches:
             print(' - %s==%s (bundled: %s)' % (name, version, ', '.join(bundled) or 'none'))
         print()
@@ -228,17 +246,18 @@ def main():
 
     lock_drift = lock_mismatches(UV_LOCK.read_text(encoding='utf-8'), yaml_text)
     if lock_drift:
-        print('%s bundles a different version than uv.lock has:'
-              % DEPS_YAML.relative_to(REPO_ROOT))
+        print('%s bundles a different version than uv.lock has:' % DEPS_YAML.relative_to(REPO_ROOT))
         for name, bundled, locked in lock_drift:
             print(' - %s %s (uv.lock: %s)' % (name, ', '.join(bundled), ', '.join(locked)))
         print()
         print("Update each package's url and sha256 to uv.lock's version.")
         return 1
 
-    print('All %d pyproject.toml dependencies have a matching flatpak module at the'
-          " pinned version, and every bundled package uv.lock lists is at its version."
-          % len(pyproject_deps))
+    print(
+        'All %d pyproject.toml dependencies have a matching flatpak module at the'
+        " pinned version, and every bundled package uv.lock lists is at its version."
+        % len(pyproject_deps)
+    )
     return 0
 
 

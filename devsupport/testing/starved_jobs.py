@@ -34,21 +34,23 @@ def load_jobs(lines):
 
 def starved(job):
     """Whether no runner ever took the job."""
-    return (job.get('status') == 'completed'
-            and job.get('conclusion') in ('cancelled', 'failure')
-            and not job.get('steps')
-            and not job.get('runner_id'))
+    return (
+        job.get('status') == 'completed'
+        and job.get('conclusion') in ('cancelled', 'failure')
+        and not job.get('steps')
+        and not job.get('runner_id')
+    )
 
 
 def verdict(jobs):
     """("rerun" or "keep", one reason per failed job)."""
     failed = [job for job in jobs if job.get('conclusion') not in PASSED]
     no_runner = [job for job in failed if starved(job)]
-    real = [job for job in failed
-            if not starved(job) and job['name'] not in ENDPOINTS]
+    real = [job for job in failed if not starved(job) and job['name'] not in ENDPOINTS]
     reasons = ['%s: no runner' % job['name'] for job in no_runner]
-    reasons += ['%s: %s' % (job['name'], job.get('conclusion') or job.get('status'))
-                for job in real]
+    reasons += [
+        '%s: %s' % (job['name'], job.get('conclusion') or job.get('status')) for job in real
+    ]
     return ('rerun' if no_runner and not real else 'keep'), reasons
 
 

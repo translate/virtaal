@@ -29,5 +29,6 @@ def test_signal_add_falls_back_when_glibunix_lacks_it(monkeypatch):
 def test_signal_add_falls_back_without_glibunix(monkeypatch):
     def missing(namespace, version):
         raise ValueError('Namespace %s not available' % namespace)
+
     monkeypatch.setattr(gi, 'require_version', missing)
     assert a11y_client.unix_signal_add() == GLib.unix_signal_add

@@ -306,7 +306,7 @@ def test_do_lokalize_tm_import_records_nothing_for_an_empty_database(tmp_path):
     assert plugin.migrated == []
 
 
-def test_do_lokalize_tm_import_closes_the_connection_even_if_the_query_fails(tmp_path):
+def test_do_lokalize_tm_import_closes_the_connection_even_if_the_query_fails(tmp_path, monkeypatch):
     # An older/unexpected schema shouldn't leave the sqlite connection
     # (and its file lock) open behind a raised exception.
     db_path = tmp_path / 'broken.db'
@@ -317,21 +317,20 @@ def test_do_lokalize_tm_import_closes_the_connection_even_if_the_query_fails(tmp
     plugin = _plugin(tmp_path)
     plugin.tmdb = _FakeTMDB()
     plugin.migrated = []
+    opened = []
 
-    try:
+    def connect(filename):
+        opened.append(sqlite3.connect(filename))
+        return opened[-1]
+
+    monkeypatch.setattr(migration, 'dbapi2', SimpleNamespace(connect=connect))
+
+    with pytest.raises(sqlite3.OperationalError):
         plugin.do_lokalize_tm_import(str(db_path))
-        assert False, 'expected the missing-table query to raise'
-    except sqlite3.OperationalError:
-        pass
 
     # A closed connection raises ProgrammingError on any further use.
-    try:
-        connection2 = sqlite3.connect(str(db_path))
-        connection2.close()
-        connection2.execute('SELECT 1')
-        assert False, 'expected use-after-close to raise'
-    except sqlite3.ProgrammingError:
-        pass
+    with pytest.raises(sqlite3.ProgrammingError):
+        opened[0].execute('SELECT 1')
 
 
 # _init_plugin(): the overall migrate-or-stay-silent orchestration.

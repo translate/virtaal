@@ -316,8 +316,7 @@ def test_a_unit_only_viewed_is_saved_unchanged(tmp_path):
     model = StoreModel(str(path), _FakeController())
     model._update_header = lambda ask=True: None
     for unit in model.get_units():
-        unit.rich_source
-        unit.rich_target
+        _ = unit.rich_source, unit.rich_target
     model[1].target = "Autre chose"
 
     model.save_file()

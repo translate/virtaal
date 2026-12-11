@@ -491,10 +491,28 @@ def test_set_virtaal_useragent_marks_a_test_instance(monkeypatch):
     assert client.user_agent.endswith(') Build/source Test/instance')
 
 
-def test_set_virtaal_useragent_reads_the_distro_from_os_release(monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    'contents, expected',
+    [
+        (
+            'PRETTY_NAME="Ubuntu 24.04.1 LTS"\nNAME="Ubuntu"\nVERSION_ID="24.04"\n'
+            'VERSION="24.04.1 LTS (Noble Numbat)"\nVERSION_CODENAME=noble\n',
+            '(linux; Ubuntu 24.04)',
+        ),
+        (
+            'NAME="Fedora Linux"\nVERSION="41 (Workstation Edition)"\nVERSION_ID=41\n'
+            'VERSION_CODENAME=""\n',
+            '(linux; Fedora Linux 41)',
+        ),
+        ('NAME="Arch Linux"\nPRETTY_NAME="Arch Linux"\nBUILD_ID=rolling\n', '(linux; Arch Linux)'),
+    ],
+)
+def test_set_virtaal_useragent_reads_the_distro_from_os_release(
+    monkeypatch, tmp_path, contents, expected
+):
     monkeypatch.setattr(sys, 'platform', 'linux')
     os_release = tmp_path / 'os-release'
-    os_release.write_text('NAME="Ubuntu"\nVERSION="22.04 LTS"\n')
+    os_release.write_text(contents)
     real_open = builtins.open
     monkeypatch.setattr(os.path, 'isfile', lambda path: path == '/etc/os-release')
     monkeypatch.setattr(builtins, 'open', lambda path, *a, **k: real_open(str(os_release)))
@@ -502,8 +520,7 @@ def test_set_virtaal_useragent_reads_the_distro_from_os_release(monkeypatch, tmp
 
     client.set_virtaal_useragent()
 
-    assert 'Ubuntu' in client.user_agent
-    assert '22.04 LTS' in client.user_agent
+    assert expected in client.user_agent
     assert client.user_agent.startswith('Virtaal/')
 
 

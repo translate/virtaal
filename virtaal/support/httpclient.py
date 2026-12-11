@@ -337,16 +337,10 @@ class HTTPClient:
             try:
                 with open('/etc/os-release', encoding='utf-8') as f:
                     lines = f.read().splitlines()
-                distro = None
-                distro_version = None
-                for line in lines:
-                    if line.startswith('NAME'):
-                        distro = line.split('=')[-1]
-                        distro = distro.replace('"', '')
-                    if line.startswith('VERSION'):
-                        distro_version = line.split('=')[-1]
-                        distro_version = distro_version.replace('"', '')
-                platform = '%s; %s %s' % (platform, distro, distro_version)
+                fields = dict(line.split('=', 1) for line in lines if '=' in line)
+                distro = fields.get('NAME', 'Linux').strip('"\'')
+                distro_version = fields.get('VERSION_ID', '').strip('"\'')
+                platform = ('%s; %s %s' % (platform, distro, distro_version)).rstrip()
             except Exception:
                 pass
 

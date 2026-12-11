@@ -238,7 +238,7 @@ class Plugin(BasePlugin):
             # a SystemError without a description. Things seem to work fine
             # anyway, so let's ignore it and hope for the best.
             logging.debug("gtkspell.Checker.get_from_text_view() raised: %s", e)
-        if not spell is None:
+        if spell is not None:
             spell.detach()
         text_view.spell_lang = None
 

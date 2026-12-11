@@ -40,13 +40,9 @@ class TerminologyController(BaseController):
         main_controller.view.main_window.connect('style-updated', self._on_style_set)
         self._on_style_set(main_controller.view.main_window, None)
 
-        if (
-            not (terminology.TerminologyPlaceable, TerminologyGUIInfo)
-            in placeablesguiinfo.element_gui_map
-        ):
-            placeablesguiinfo.element_gui_map.insert(
-                0, (terminology.TerminologyPlaceable, TerminologyGUIInfo)
-            )
+        gui_info = (terminology.TerminologyPlaceable, TerminologyGUIInfo)
+        if gui_info not in placeablesguiinfo.element_gui_map:
+            placeablesguiinfo.element_gui_map.insert(0, gui_info)
 
         self.view = TerminologyView(self)
         self._connect_signals()

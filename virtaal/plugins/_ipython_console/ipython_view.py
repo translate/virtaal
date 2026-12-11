@@ -124,7 +124,9 @@ class IterableIPShell:
             if self.IP.autoindent:
                 self.IP.indent_current_nsp = 0
             self.iter_more = 0
-        except:
+        except BaseException:
+            # Anything else is shown, as IPython's own loop shows it, so
+            # sys.stdout is always restored below.
             self.IP.showtraceback()
         else:
             self.iter_more = self.IP.push(line)

@@ -273,12 +273,39 @@ secrets. Pull requests aren't notarized, and merge-queue runs are
 only when the queued change touches one of those macOS-relevant files
 or its files can't be listed.
 
-This produces a single-architecture build matching whatever
-Python/Homebrew it's built with - Homebrew doesn't ship universal2
-GTK3 bottles, so there's no ``lipo``-style fat binary available here.
+This produces a single-architecture build matching whatever Python
+and package manager it's built with - neither ships universal2 GTK3,
+so there's no ``lipo``-style fat binary available here.
 An arm64-only build won't run on an Intel Mac at all (Rosetta 2 only
 translates x86_64 -> arm64, never the reverse), so CI builds both
 architectures separately (a matrix job - see ``build-macos-app`` in
 ``ci.yml`` for the current runner labels) and uploads them as
 separate artifacts (``Virtaal-macos-app-arm64``/``-x86_64`` and the
 ``.dmg`` equivalents) rather than one universal bundle.
+
+MacPorts
+--------
+
+Homebrew no longer supports Intel Macs, so the Intel app is built with
+MacPorts. GTK has to use Quartz, not X11, and MacPorts has no prebuilt
+Quartz GTK, so the first install compiles it (under an hour on CI's
+Intel runner)::
+
+  echo "-x11 +quartz" | sudo tee -a /opt/local/etc/macports/variants.conf
+  sudo port install python314 py314-gobject3 py314-cairo gtk3 \
+    gtk-osx-application-gtk3 enchant2 gtkspell3 gettext-tools-libs \
+    hunspell groff pkgconfig adwaita-icon-theme librsvg curl-ca-bundle
+  sudo ln -sf /opt/local/lib/gtkmacintegration-gtk3/girepository-1.0/GtkosxApplication-1.0.typelib \
+    /opt/local/lib/girepository-1.0/
+  sudo ln -sf /opt/local/share/gtkmacintegration-gtk3/gir-1.0/GtkosxApplication-1.0.gir \
+    /opt/local/share/gir-1.0/
+  VIRTAAL_BUILD_PYTHON=/opt/local/bin/python3.14 devsupport/packaging/macos/build_standalone.sh
+
+The links put gtk-mac-integration's typelib where PyGObject and
+PyInstaller look for it; without them the app has no native menu bar.
+The scripts use MacPorts when the building Python is MacPorts' one
+(``VIRTAAL_MACOS_PACKAGES=macports`` or ``homebrew`` overrides that).
+To run from source, create the venv with
+``uv venv --system-site-packages --python /opt/local/bin/python3.14``.
+CI pins the MacPorts release and ports tree (``MACPORTS_*`` in
+``build-macos-app``) and caches the installed ``/opt/local``.

@@ -294,15 +294,16 @@ Intel runner)::
   echo "-x11 +quartz" | sudo tee -a /opt/local/etc/macports/variants.conf
   sudo port install python314 py314-gobject3 py314-cairo gtk3 \
     gtk-osx-application-gtk3 enchant2 gtkspell3 gettext-tools-libs \
-    hunspell groff pkgconfig adwaita-icon-theme librsvg curl-ca-bundle
+    hunspell groff pkgconfig adwaita-icon-theme librsvg curl-ca-bundle uv
   sudo ln -sf /opt/local/lib/gtkmacintegration-gtk3/girepository-1.0/GtkosxApplication-1.0.typelib \
     /opt/local/lib/girepository-1.0/
   sudo ln -sf /opt/local/share/gtkmacintegration-gtk3/gir-1.0/GtkosxApplication-1.0.gir \
     /opt/local/share/gir-1.0/
   VIRTAAL_BUILD_PYTHON=/opt/local/bin/python3.14 devsupport/packaging/macos/build_standalone.sh
 
-The links put gtk-mac-integration's typelib where PyGObject and
-PyInstaller look for it; without them the app has no native menu bar.
+The links put gtk-mac-integration's typelib where PyGObject looks for
+it and its ``.gir`` where PyInstaller does; without them the app has
+no native menu bar.
 The scripts use MacPorts when the building Python is MacPorts' one
 (``VIRTAAL_MACOS_PACKAGES=macports`` or ``homebrew`` overrides that).
 To run from source, create the venv with

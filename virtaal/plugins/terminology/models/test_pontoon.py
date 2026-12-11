@@ -169,6 +169,27 @@ def test_a_regional_pontoon_locale_keeps_the_cache_file_name(tmp_path):
     assert model.curr_term_filename == 'en__sv.tbx'
 
 
+def test_the_reply_is_processed_for_the_pair_that_was_requested(tmp_path):
+    callbacks, processed = [], []
+    model = _model(
+        tmp_path,
+        source_lang='en',
+        target_lang='sv',
+        client=SimpleNamespace(
+            get=lambda url, callback, *args, **kwargs: callbacks.append(callback)
+        ),
+    )
+    model._process_header = lambda *args, **kwargs: processed.append((args, kwargs))
+
+    model._check_for_update('en', 'sv')
+    model.target_lang = 'fr'
+    callbacks[0]('request', 'result')
+
+    assert processed == [
+        (('request', 'result'), {'localfile': None, 'srclang': 'en', 'tgtlang': 'sv'})
+    ]
+
+
 # _parse_tbx_basic(): Pontoon's TBX-Basic export, parsed directly since
 # translate-toolkit's own tbx.py targets the older MARTIF-rooted TBX.
 

@@ -51,7 +51,7 @@ def test_get_plugin_class_stays_quiet_when_a_candidate_location_is_missing(monke
 
 
 def test_get_plugin_class_logs_a_plugins_own_missing_dependency(monkeypatch, caplog):
-    # e.g. _ipython_console needing the optional ipython package - a
+    # e.g. a plugin needing an optional package that isn't installed - a
     # real, existing plugin module whose own internal import fails,
     # not "no such plugin".
     pc = _make_controller()
@@ -59,7 +59,7 @@ def test_get_plugin_class_logs_a_plugins_own_missing_dependency(monkeypatch, cap
 
     def fake_import(name, *a, **k):
         if name.startswith('some.candidate.location'):
-            raise ModuleNotFoundError("No module named 'ipython'", name='ipython')
+            raise ModuleNotFoundError("No module named 'optional'", name='optional')
         return real_import(name, *a, **k)
 
     monkeypatch.setattr('builtins.__import__', fake_import)
@@ -274,6 +274,29 @@ def test_load_plugins_queues_only_the_enabled_ones(monkeypatch):
     assert pc.pluginmodules == {}
     assert [name for (_f, name) in idle_calls] == ['a', 'b']
     assert all(f == pc.enable_plugin for f, _name in idle_calls)
+
+
+def test_load_plugins_ignores_a_removed_plugin_in_the_config(monkeypatch, caplog):
+    # A config saved by an older version still names _ipython_console.
+    pc = PluginController(controller=SimpleNamespace())
+    monkeypatch.setattr(
+        plugincontroller.pan_app.settings,
+        'plugin_state',
+        {'_ipython_console': 'enabled', '_helloworld': 'disabled'},
+    )
+    monkeypatch.setattr(plugincontroller.pan_app, 'DEBUG', True)
+    monkeypatch.setattr(plugincontroller.platform, 'is_frozen', False)
+    idle_calls = []
+    monkeypatch.setattr(
+        plugincontroller.GLib, 'idle_add', lambda func, name: idle_calls.append(name)
+    )
+    caplog.set_level(logging.DEBUG)
+
+    pc.load_plugins()
+
+    assert '_python_console' in idle_calls
+    assert '_ipython_console' not in idle_calls
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
 
 # shutdown() #

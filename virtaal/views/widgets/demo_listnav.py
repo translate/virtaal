@@ -12,9 +12,10 @@ python -m virtaal.views.widgets.demo_listnav"""
 import gi
 
 gi.require_version('Gtk', '3.0')
-from gi.repository import Gtk
+# After gi.require_version(), so GTK 3 is the version loaded.
+from gi.repository import Gtk  # noqa: E402
 
-from .listnav import ListNavigator
+from .listnav import ListNavigator  # noqa: E402
 
 
 class _Item:

@@ -5,7 +5,8 @@ import gi
 
 gi.require_version('Gtk', '3.0')
 
-from virtaal.views.baseview import BaseView, _builders
+# After gi.require_version(), so GTK 3 is the version loaded.
+from virtaal.views.baseview import BaseView, _builders  # noqa: E402
 
 
 def test_load_builder_file_translates_translatable_markup(tmp_path, monkeypatch):

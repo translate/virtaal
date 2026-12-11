@@ -30,6 +30,7 @@ import sys
 from glob import glob
 
 from setuptools import setup
+from translate.tools.pocompile import convertmo
 
 SOURCE_DATA_DIR = 'share'
 TARGET_DATA_DIR = 'share'
@@ -39,8 +40,6 @@ TARGET_DATA_DIR = 'share'
 # data_files (below) needs the resulting file list before `setup()` is
 # even called - deferring it cleanly would need a bigger rework of how
 # data_files works here than this packaging cleanup is scoped for.
-from translate.tools.pocompile import convertmo
-
 mo_files = []
 with open(path.join('po', 'LINGUAS'), encoding='utf-8') as linguas:
     langs = linguas.readlines()

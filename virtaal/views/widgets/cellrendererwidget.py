@@ -9,8 +9,9 @@ import gi
 
 gi.require_version('Gtk', '3.0')
 
-from gi.repository import Gtk, Pango
-from gi.repository.GObject import TYPE_PYOBJECT, ParamFlags, SignalFlags
+# After gi.require_version(), so GTK 3 is the version loaded.
+from gi.repository import Gtk, Pango  # noqa: E402
+from gi.repository.GObject import TYPE_PYOBJECT, ParamFlags, SignalFlags  # noqa: E402
 
 PARAM_READWRITE = ParamFlags.READWRITE
 SIGNAL_RUN_FIRST = SignalFlags.RUN_FIRST

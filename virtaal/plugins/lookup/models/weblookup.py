@@ -10,6 +10,13 @@ import re
 from os import path
 from urllib import parse
 
+from gi.repository import GLib, Gtk, Pango
+
+from virtaal.common import pan_app
+from virtaal.plugins.lookup.models.baselookupmodel import BaseLookupModel
+from virtaal.views.baseview import BaseView
+from virtaal.views.widgets.util import entry_value, keep_one_line
+
 _PLACEHOLDER_RE = re.compile(r'%%|%\((query|querylang|nonquerylang|srclang|tgtlang)\)s')
 _LANG_PLACEHOLDERS = ('querylang', 'nonquerylang', 'srclang', 'tgtlang')
 _LANG_CODE_RE = re.compile(r'[A-Za-z0-9_@-]+\Z')
@@ -55,14 +62,6 @@ def is_builtin(urlinfo):
 
 def _without_scheme(url):
     return url.split('://', 1)[-1]
-
-
-from gi.repository import GLib, Gtk, Pango
-
-from virtaal.common import pan_app
-from virtaal.plugins.lookup.models.baselookupmodel import BaseLookupModel
-from virtaal.views.baseview import BaseView
-from virtaal.views.widgets.util import entry_value, keep_one_line
 
 
 class LookupModel(BaseLookupModel):

@@ -27,12 +27,13 @@ import gi
 import pytest
 
 gi.require_version('Gtk', '3.0')
-from gi.repository import Gdk, Gtk
+# After gi.require_version(), so GTK 3 is the version loaded.
+from gi.repository import Gdk, Gtk  # noqa: E402
 
-from virtaal.common import pan_app
-from virtaal.common.platform import platform
-from virtaal.views import baseview, mainview
-from virtaal.views.mainview import MainView
+from virtaal.common import pan_app  # noqa: E402
+from virtaal.common.platform import platform  # noqa: E402
+from virtaal.views import baseview, mainview  # noqa: E402
+from virtaal.views.mainview import MainView  # noqa: E402
 
 # Each test's own virtaal.ui windows are destroyed after it.
 pytestmark = pytest.mark.usefixtures('destroy_ui_windows')

@@ -22,6 +22,8 @@ sys.path.insert(0, os.path.abspath('_ext'))
 sys.path.insert(0, os.path.abspath('.'))
 sys.path.insert(0, os.path.abspath('..'))
 
+from virtaal.__version__ import ver
+
 # -- General configuration ----------------------------------------------------
 
 # If your documentation needs a minimal Sphinx version, state it here.
@@ -56,8 +58,6 @@ copyright = '2013-2026, Translate'
 # The version info for the project you're documenting, acts as replacement for
 # |version| and |release|, also used in various other places throughout the
 # built documents.
-
-from virtaal.__version__ import ver
 
 # The short X.Y version.
 version = '.'.join(ver.split('.')[:2])

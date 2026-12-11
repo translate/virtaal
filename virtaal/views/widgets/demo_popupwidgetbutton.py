@@ -12,9 +12,10 @@ python -m virtaal.views.widgets.demo_popupwidgetbutton"""
 import gi
 
 gi.require_version('Gtk', '3.0')
-from gi.repository import Gtk
+# After gi.require_version(), so GTK 3 is the version loaded.
+from gi.repository import Gtk  # noqa: E402
 
-from .popupwidgetbutton import PopupWidgetButton
+from .popupwidgetbutton import PopupWidgetButton  # noqa: E402
 
 if __name__ == '__main__':
     btn = PopupWidgetButton(label='TestMe', widget=Gtk.Button(label='Click me'))

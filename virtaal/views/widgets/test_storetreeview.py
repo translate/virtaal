@@ -10,15 +10,16 @@ from types import SimpleNamespace
 
 import gi
 import pytest
+from translate.storage import pypo
 
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
-from gi.repository import Gdk, GLib, Gtk
-from translate.storage import pypo
+# After gi.require_version(), so GTK 3 is the version loaded.
+from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
-from virtaal.views.widgets.storecellrenderer import _content_width
-from virtaal.views.widgets.storetreemodel import StoreTreeModel
-from virtaal.views.widgets.storetreeview import StoreTreeView
+from virtaal.views.widgets.storecellrenderer import _content_width  # noqa: E402
+from virtaal.views.widgets.storetreemodel import StoreTreeModel  # noqa: E402
+from virtaal.views.widgets.storetreeview import StoreTreeView  # noqa: E402
 
 # Each test's own virtaal.ui windows are destroyed after it.
 pytestmark = pytest.mark.usefixtures('destroy_ui_windows')

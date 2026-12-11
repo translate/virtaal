@@ -36,7 +36,11 @@ Formatting
 ==========
 
 Python code is formatted with ``ruff format`` (settings in
-``pyproject.toml``); the pre-commit hook runs it.
+``pyproject.toml``); the pre-commit hook runs it. The commit that
+reformatted the whole tree is listed in ``.git-blame-ignore-revs``.
+GitHub's blame view skips it; for ``git blame`` locally, run once::
+
+  git config blame.ignoreRevsFile .git-blame-ignore-revs
 
 Copyright headers
 ===================

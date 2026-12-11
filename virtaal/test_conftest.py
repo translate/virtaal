@@ -339,6 +339,11 @@ def test_a_glib_warning_on_an_xdist_worker_reaches_the_summary(tmp_path):
             "no:cacheprovider",
             "-p",
             "virtaal.conftest",
+            # Else collection walks every level above tmp_path, siblings
+            # too. On Windows it lstats each, and a temp dir another
+            # worker removes meanwhile fails the run.
+            "--confcutdir",
+            str(tmp_path),
             "-n",
             "2",
             str(tmp_path / "test_glib_warning.py"),

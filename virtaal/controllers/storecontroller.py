@@ -386,9 +386,8 @@ class StoreController(BaseController):
         from translate.tools.pocompile import POCompile
 
         compiler = POCompile()
-        binary_output = open(filename, 'wb')
-        binary_output.write(compiler.convertstore(self.store._trans_store))
-        binary_output.close()
+        with open(filename, 'wb') as binary_output:
+            binary_output.write(compiler.convertstore(self.store._trans_store))
 
     def close_file(self):
         del self.project
@@ -555,7 +554,8 @@ def _write_unsaved_copy(store, filename, member, source_lang, target_lang):
     for n in range(1, 1000):
         path = os.path.join(folder, prefix + ('-%d' % n if n > 1 else '') + ext)
         try:
-            copy = open(path, 'xb')
+            # Entered with `with copy:` below once a free name is found.
+            copy = open(path, 'xb')  # noqa: SIM115
         except FileExistsError:
             continue
         break

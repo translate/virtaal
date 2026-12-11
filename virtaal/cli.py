@@ -301,12 +301,12 @@ def _run_profiled(profile_file, startup_file):
     profiler.runcall(run_virtaal, startup_file)
     k_cache_grind = profiling.KCacheGrind(profiler)
     k_cache_grind.output(profile_file)
-    profile_file.close()
 
 
 def _profile_runner(options, parser, startup_file):
     try:
-        _run_profiled(open(options.profile, 'w+', encoding='utf-8'), startup_file)
+        with open(options.profile, 'w+', encoding='utf-8') as profile_file:
+            _run_profiled(profile_file, startup_file)
     except OSError:
         parser.error(
             _("Could not open profile file '%(filename)s'") % {"filename": options.profile}

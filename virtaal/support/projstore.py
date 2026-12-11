@@ -150,9 +150,10 @@ class ProjectStore:
         if ftype not in self.TYPE_INFO["f_prefix"]:
             raise ValueError(f"Invalid file type: {ftype}")
 
-        if isinstance(afile, str) and os.path.isfile(afile) and not fname:
+        open_afile = isinstance(afile, str) and os.path.isfile(afile) and not fname
+        if open_afile:
             # Try and use afile as the file name
-            fname, afile = afile, open(afile, 'rb')
+            fname = afile
 
         # Check if we can get an real file name
         realfname = fname
@@ -175,6 +176,10 @@ class ProjectStore:
             raise ValueError("Could not deduce file name and none given")
         if fname in self._files:
             raise FileExistsInProjectError(fname)
+
+        if open_afile:
+            # Opened once the name is accepted; returned to the caller open.
+            afile = open(afile, 'rb')  # noqa: SIM115
 
         if realfname is not None and os.path.isfile(realfname):
             self._files[fname] = realfname
@@ -247,7 +252,8 @@ class ProjectStore:
 
         rfile = self._files[fname]
         if isinstance(rfile, str):
-            rfile = open(rfile, "rb")
+            # Returned to the caller open.
+            rfile = open(rfile, "rb")  # noqa: SIM115
         # Check that the file is actually open
         if getattr(rfile, "closed", False):
             rfname = fname
@@ -257,7 +263,8 @@ class ProjectStore:
                 rfname = getattr(rfile, "filename", None)
             if not rfname or not os.path.isfile(rfname):
                 raise OSError(f"Could not locate file: {rfile} ({fname})")
-            rfile = open(rfname, mode)  # ty:ignore[no-matching-overload]
+            # Kept in _files and returned to the caller open.
+            rfile = open(rfname, mode)  # noqa: SIM115  # ty:ignore[no-matching-overload]
             self._files[fname] = rfile
 
         return rfile

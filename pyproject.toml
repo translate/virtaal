@@ -165,9 +165,6 @@ ignore = [
     # %-format -> f-string: each call needs checking (escaping,
     # argument shape), not a mechanical rename.
     "UP031",
-    # unused-variable: some are dead, some computed for a side
-    # effect - needs per-site judgement.
-    "F841",
     # zip() without strict=: whether unequal lengths should raise is
     # per-site judgement.
     "B905",

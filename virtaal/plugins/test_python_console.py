@@ -67,6 +67,18 @@ def test_return_evaluates_the_command_and_prints_its_result():
     assert console.history == ['1 + 1', '']
 
 
+def test_consoles_without_a_namespace_do_not_share_one():
+    first = PythonConsole()
+    first.view.get_buffer().insert(first.view.get_buffer().get_end_iter(), "x = 1")
+    _send(first, Gdk.KEY_Return)
+
+    second = PythonConsole()
+
+    assert first.namespace['x'] == 1
+    assert 'x' not in second.namespace
+    assert second.namespace['__history__'] is second.history
+
+
 def test_return_on_an_unfinished_block_command_stays_in_block_mode():
     console = PythonConsole(namespace={})
     console.view.get_buffer().insert(console.view.get_buffer().get_end_iter(), "if True:")

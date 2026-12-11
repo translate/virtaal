@@ -129,7 +129,7 @@ class Plugin(BasePlugin):
             gi.require_version('GtkSpell', '3.0')
             from gi.repository import GtkSpell as gtkspell
         except (ImportError, ValueError) as e:
-            raise PluginUnsupported(str(e))
+            raise PluginUnsupported(str(e)) from e
         enchant = import_enchant()
         if enchant is None:
             raise PluginUnsupported("pyenchant isn't installed")

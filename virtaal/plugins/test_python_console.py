@@ -205,3 +205,14 @@ def test_unhandled_key_falls_through():
     console = PythonConsole(namespace={})
 
     assert _send(console, Gdk.KEY_a) is None
+
+
+def test_writelines_to_stdout_prints_each_line_unchanged():
+    console = PythonConsole(namespace={})
+    console.view.get_buffer().insert(
+        console.view.get_buffer().get_end_iter(), "import sys; sys.stdout.writelines(['a\\n', 'b'])"
+    )
+
+    _send(console, Gdk.KEY_Return)
+
+    assert _text(console) == ">>> import sys; sys.stdout.writelines(['a\\n', 'b'])\na\nb>>> "

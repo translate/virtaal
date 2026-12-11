@@ -330,6 +330,7 @@ class HTTPClient:
 
     def _linux_platform_string(self, platform):
         import os
+        import re
 
         # All systems supporting systemd:
         if os.path.isfile('/etc/os-release'):
@@ -367,8 +368,11 @@ class HTTPClient:
                 with open('/etc/system-release', encoding='utf-8') as f:
                     lines = f.read().splitlines()
                 for line in lines:
-                    distro, dummy, distro_version, codename = line.split()
-                    platform = '%s; %s %s' % (platform, distro, distro_version)
+                    # "<name> release <version> [(<codename>)]"
+                    match = re.match(r'\s*(.+?)\s+release\s+(\S+)', line)
+                    if match:
+                        platform = '%s; %s %s' % (platform, *match.groups())
+                        break
             except Exception:
                 pass
         return platform

@@ -520,6 +520,41 @@ def test_set_virtaal_useragent_survives_a_malformed_release_file(monkeypatch):
     assert client.user_agent.startswith('Virtaal/')
 
 
+@pytest.mark.parametrize(
+    'line, expected',
+    [
+        ('CentOS release 6.10 (Final)', '(linux; CentOS 6.10)'),
+        ('Fedora release 41 (Forty One)', '(linux; Fedora 41)'),
+        ('CentOS Linux release 7.9.2009 (Core)', '(linux; CentOS Linux 7.9.2009)'),
+        (
+            'Red Hat Enterprise Linux release 9.4 (Plow)',
+            '(linux; Red Hat Enterprise Linux 9.4)',
+        ),
+        (
+            'Amazon Linux release 2023.6.20241010 (Amazon Linux)',
+            '(linux; Amazon Linux 2023.6.20241010)',
+        ),
+        ('Amazon Linux AMI release 2018.03', '(linux; Amazon Linux AMI 2018.03)'),
+        ('Mystery Linux 1.0', '(linux)'),
+    ],
+)
+def test_set_virtaal_useragent_reads_the_distro_from_system_release(
+    monkeypatch, tmp_path, line, expected
+):
+    # Only reached on systems without os-release or lsb-release.
+    monkeypatch.setattr(sys, 'platform', 'linux')
+    system_release = tmp_path / 'system-release'
+    system_release.write_text(line + '\n')
+    real_open = builtins.open
+    monkeypatch.setattr(os.path, 'isfile', lambda path: path == '/etc/system-release')
+    monkeypatch.setattr(builtins, 'open', lambda path, *a, **k: real_open(str(system_release)))
+    client = HTTPClient()
+
+    client.set_virtaal_useragent()
+
+    assert expected in client.user_agent
+
+
 def test_set_virtaal_useragent_maps_a_known_windows_version(monkeypatch):
     monkeypatch.setattr(sys, 'platform', 'win32')
     monkeypatch.setattr(sys, 'getwindowsversion', lambda: (10, 0, 19045), raising=False)

@@ -572,14 +572,24 @@ def test_set_virtaal_useragent_reads_the_distro_from_system_release(
     assert expected in client.user_agent
 
 
-def test_set_virtaal_useragent_maps_a_known_windows_version(monkeypatch):
+@pytest.mark.parametrize(
+    'version, expected',
+    [
+        ((6, 1, 7601), '(win32; Windows 7)'),
+        ((10, 0, 19045), '(win32; Windows 10)'),
+        ((10, 0, 21999), '(win32; Windows 10)'),
+        ((10, 0, 22000), '(win32; Windows 11)'),
+        ((10, 0, 22631), '(win32; Windows 11)'),
+    ],
+)
+def test_set_virtaal_useragent_maps_a_known_windows_version(monkeypatch, version, expected):
     monkeypatch.setattr(sys, 'platform', 'win32')
-    monkeypatch.setattr(sys, 'getwindowsversion', lambda: (10, 0, 19045), raising=False)
+    monkeypatch.setattr(sys, 'getwindowsversion', lambda: version, raising=False)
     client = HTTPClient()
 
     client.set_virtaal_useragent()
 
-    assert 'Windows 10' in client.user_agent
+    assert expected in client.user_agent
 
 
 def test_set_virtaal_useragent_on_an_unrecognized_windows_version_omits_the_name(monkeypatch):

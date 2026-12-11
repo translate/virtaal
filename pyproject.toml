@@ -154,12 +154,13 @@ extend-include = ["*.spec"]
 quote-style = "preserve"
 
 [tool.ruff.lint]
-# F (pyflakes), I (isort), UP (pyupgrade), W (pycodestyle warnings,
-# e.g. invalid escape sequences), PGH (blanket noqa, mistyped mock
-# assertions), INT (formatting inside _(), which defeats the catalog
-# lookup), PLE (pylint errors), SIM115 (open() outside a with block)
-# and B (bugbear). Layout is left to ruff format.
-select = ["F", "I", "UP", "W", "PGH", "INT", "PLE", "SIM115", "B"]
+# F (pyflakes), I (isort), UP (pyupgrade), E4/E7/E9 and W (pycodestyle
+# errors and warnings: imports, statements, syntax, invalid escape
+# sequences), PGH (blanket noqa, mistyped mock assertions), INT
+# (formatting inside _(), which defeats the catalog lookup), PLE
+# (pylint errors), SIM115 (open() outside a with block) and B
+# (bugbear). Layout is left to ruff format.
+select = ["F", "I", "UP", "E4", "E7", "E9", "W", "PGH", "INT", "PLE", "SIM115", "B"]
 ignore = [
     # %-format -> f-string: each call needs checking (escaping,
     # argument shape), not a mechanical rename.

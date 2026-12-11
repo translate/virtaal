@@ -41,7 +41,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          version: "0.13.10"
+          version: "0.13.14"
           python-version: ${{ steps.python.outputs.python-version }}
           enable-cache: true
           # Keeps only the wheels uv built (PyGObject, pycairo).

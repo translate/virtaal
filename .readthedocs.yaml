@@ -18,8 +18,8 @@ build:
     python: '3.14'
   commands:
     - asdf plugin add uv
-    - asdf install uv 0.13.10
-    - asdf global uv 0.13.10
+    - asdf install uv 0.13.14
+    - asdf global uv 0.13.14
     - uv sync --locked --no-python-downloads --only-group docs
     - uv run --no-sync make docs
     - mkdir -p $READTHEDOCS_OUTPUT/html

@@ -12,8 +12,10 @@ minimal fake Gdk.Event."""
 
 import warnings
 
+import pytest
 from gi.repository import Gdk
 
+from virtaal.common.platform import platform
 from virtaal.plugins._python_console import PythonConsole
 
 
@@ -197,6 +199,54 @@ def test_shift_home_selects_back_to_the_input_mark():
     result = _send(console, Gdk.KEY_Home, Gdk.ModifierType.SHIFT_MASK)
 
     assert result is True
+    start, end = buf.get_selection_bounds()
+    assert (start.get_offset(), end.get_offset()) == (4, 9)
+
+
+# NumLock (MOD2) and CapsLock (LOCK) are part of the event state while on.
+NOT_MAC = pytest.mark.skipif(platform.is_mac, reason="MOD2 is Command on macOS")
+LOCKS = [
+    pytest.param(Gdk.ModifierType.MOD2_MASK, id='NumLock', marks=NOT_MAC),
+    pytest.param(Gdk.ModifierType.LOCK_MASK, id='CapsLock'),
+]
+
+
+@pytest.mark.parametrize(
+    ('lock', 'keyval'),
+    # CapsLock makes the keyval upper case.
+    [
+        pytest.param(Gdk.ModifierType.MOD2_MASK, Gdk.KEY_d, id='NumLock', marks=NOT_MAC),
+        pytest.param(Gdk.ModifierType.LOCK_MASK, Gdk.KEY_D, id='CapsLock'),
+    ],
+)
+def test_ctrl_d_with_a_lock_on_destroys_the_console(lock, keyval):
+    console = PythonConsole(namespace={})
+    destroyed = []
+    console.destroy_cb = lambda: destroyed.append(True)
+
+    _send(console, keyval, Gdk.ModifierType.CONTROL_MASK | lock)
+
+    assert destroyed == [True]
+
+
+@pytest.mark.parametrize('lock', LOCKS)
+def test_ctrl_return_with_a_lock_on_inserts_a_continuation_line(lock):
+    console = PythonConsole(namespace={})
+    console.view.get_buffer().insert(console.view.get_buffer().get_end_iter(), "x = 1")
+
+    _send(console, Gdk.KEY_Return, Gdk.ModifierType.CONTROL_MASK | lock)
+
+    assert _text(console) == '>>> x = 1\n... '
+
+
+@pytest.mark.parametrize('lock', LOCKS)
+def test_shift_home_with_a_lock_on_selects_back_to_the_input_mark(lock):
+    console = PythonConsole(namespace={})
+    buf = console.view.get_buffer()
+    buf.insert(buf.get_end_iter(), "hello")
+
+    _send(console, Gdk.KEY_Home, Gdk.ModifierType.SHIFT_MASK | lock)
+
     start, end = buf.get_selection_bounds()
     assert (start.get_offset(), end.get_offset()) == (4, 9)
 

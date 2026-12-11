@@ -2656,7 +2656,7 @@ def _ubuntu_appearance(settings, watchers, dark, gdk_first):
         ('org.gnome.desktop.interface', 'icon-theme', theme),
     ):
         gdk = (
-            (lambda: settings.gdk_update('gtk-theme-name', value))
+            (lambda value=value: settings.gdk_update('gtk-theme-name', value))
             if key == 'gtk-theme'
             else (lambda: None)
         )

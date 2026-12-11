@@ -359,3 +359,35 @@ def test_a_glib_warning_on_an_xdist_worker_reaches_the_summary(tmp_path):
     assert "INTERNALERROR" not in output, output
     assert result.returncode == 0, output
     assert 'no emission of signal "notify" to stop' in output, output
+
+
+_UI = """<interface>
+  <object class="GtkWindow" id="window"/>
+  <object class="GtkMenu" id="menu"/>
+</interface>"""
+
+
+def test_destroying_ui_windows_spares_the_shared_builder_cache(tmp_path, monkeypatch):
+    from gi.repository import Gtk
+
+    from virtaal.views import baseview
+
+    ui = tmp_path / "test.ui"
+    ui.write_text(_UI, encoding="utf-8")
+    monkeypatch.setattr(baseview, "_builders", {})
+    monkeypatch.setattr(baseview.pan_app, "get_abs_data_filename", lambda parts: str(ui))
+    destroyed = []
+
+    with conftest.destroying_ui_windows():
+        cached = baseview.BaseView.load_builder_file(["test.ui"])
+        own = Gtk.Builder()
+        own.add_from_file(str(ui))
+        for name, builder in (("cached", cached), ("own", own)):
+            for obj in builder.get_objects():
+                obj.connect("destroy", lambda obj, name=name: destroyed.append(name))
+
+    try:
+        assert destroyed == ["own", "own"]
+    finally:
+        for obj in cached.get_objects():
+            obj.destroy()

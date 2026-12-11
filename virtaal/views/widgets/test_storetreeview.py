@@ -9,6 +9,7 @@ import time
 from types import SimpleNamespace
 
 import gi
+import pytest
 
 gi.require_version('Gtk', '3.0')
 gi.require_version('Gdk', '3.0')
@@ -18,6 +19,9 @@ from translate.storage import pypo
 from virtaal.views.widgets.storecellrenderer import _content_width
 from virtaal.views.widgets.storetreemodel import StoreTreeModel
 from virtaal.views.widgets.storetreeview import StoreTreeView
+
+# Each test's own virtaal.ui windows are destroyed after it.
+pytestmark = pytest.mark.usefixtures('destroy_ui_windows')
 
 
 def _real_storetreeview():

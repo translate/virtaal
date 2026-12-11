@@ -47,6 +47,7 @@ import tempfile
 import time
 import traceback
 import warnings
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -517,6 +518,45 @@ def destroy_new_windows():
     for window in Gtk.Window.list_toplevels():
         if window not in before:
             window.destroy()
+
+
+@contextmanager
+def destroying_ui_windows():
+    """Destroy the windows and menus of the builders loaded inside,
+    except the shared baseview cache's. Each virtaal.ui load makes 18
+    toplevels; left alive, an xdist worker holds over a thousand, and a
+    test changing the text direction or theme restyles them all."""
+    from gi.repository import Gtk
+
+    from virtaal.views import baseview
+
+    shared = baseview._builders
+    built = []
+    add_from_file = Gtk.Builder.add_from_file
+
+    def recording_add_from_file(builder, filename):
+        built.append(builder)
+        return add_from_file(builder, filename)
+
+    try:
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(Gtk.Builder, 'add_from_file', recording_add_from_file)
+            yield
+    finally:
+        cached = {id(builder) for builder in shared.values()}
+        for builder in built:
+            if id(builder) in cached:
+                continue
+            for obj in builder.get_objects():
+                if isinstance(obj, (Gtk.Window, Gtk.Menu)):
+                    obj.destroy()
+
+
+@pytest.fixture
+def destroy_ui_windows():
+    """For tests that build virtaal.ui with their own Gtk.Builder."""
+    with destroying_ui_windows():
+        yield
 
 
 def pytest_sessionfinish(session, exitstatus):

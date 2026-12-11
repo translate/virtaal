@@ -7,9 +7,13 @@
 
 from types import SimpleNamespace
 
+import pytest
 from gi.repository import Gtk
 
 from virtaal.views.checksunitview import ChecksUnitView
+
+# Each test's own virtaal.ui windows are destroyed after it.
+pytestmark = pytest.mark.usefixtures('destroy_ui_windows')
 
 
 def _make_view(store=None):

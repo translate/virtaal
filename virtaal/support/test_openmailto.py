@@ -193,6 +193,12 @@ def test_fix_addresses_raises_a_clear_type_error_for_an_unsupported_value():
         openmailto._fix_addersses(to=12345)
 
 
+def test_fix_addresses_keeps_the_join_error_as_the_cause():
+    with pytest.raises(TypeError, match='list found') as excinfo:
+        openmailto._fix_addersses(to=['a@example.com', 1])
+    assert 'expected str instance' in str(excinfo.value.__cause__)
+
+
 def test_fix_addresses_leaves_unrelated_kwargs_untouched():
     result = openmailto._fix_addersses(subject='Hello', body='World')
 

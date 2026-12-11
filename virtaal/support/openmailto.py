@@ -186,11 +186,11 @@ def _fix_addersses(**kwargs):
 
         except KeyError:
             pass
-        except TypeError:
+        except TypeError as err:
             raise TypeError(
                 'string or sequence expected for "%s", '
                 '%s found' % (headername, type(headervalue).__name__)
-            )
+            ) from err
         else:
             translation_map = {'%': '%25', '&': '%26', '?': '%3F'}
             for char, replacement in translation_map.items():

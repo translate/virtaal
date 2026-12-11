@@ -33,11 +33,17 @@ rm -rf "$VENV"
 "$BASE_PYTHON" -m venv "$VENV"
 PYTHON="$VENV/bin/python3"
 "$BASE_PYTHON" - "$("$PYTHON" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')" <<'EOF'
-import glob, os, sys
+import os, sys
 import cairo, gi
 for mod, dist in ((gi, "PyGObject"), (cairo, "pycairo")):
     site = os.path.dirname(mod.__path__[0])
-    for src in [mod.__path__[0], *glob.glob(os.path.join(site, dist + "-*.dist-info"))]:
+    # Wheel builds (MacPorts) name it pygobject-*.dist-info.
+    meta = [
+        os.path.join(site, name)
+        for name in os.listdir(site)
+        if name.lower().startswith(dist.lower() + "-") and name.endswith(".dist-info")
+    ]
+    for src in [mod.__path__[0], *meta]:
         os.symlink(src, os.path.join(sys.argv[1], os.path.basename(src)))
 EOF
 # uv.lock's versions. setup.py imports translate-toolkit to compile .mo

@@ -15,6 +15,17 @@ from virtaal.views.checksunitview import ChecksUnitView
 # Each test's own virtaal.ui windows are destroyed after it.
 pytestmark = pytest.mark.usefixtures('destroy_ui_windows')
 
+_views = []
+
+
+@pytest.fixture(autouse=True)
+def _hide_the_popups():
+    # A pop-up left showing is taken for one over the TM suggestions by a
+    # later test's Escape.
+    yield
+    while _views:
+        _views.pop().btn_checks.hide_popup()
+
 
 def _make_view(store=None):
     main_window = Gtk.Window()
@@ -28,6 +39,7 @@ def _make_view(store=None):
     )
     controller = SimpleNamespace(main_controller=main_controller, get_check_name=lambda name: name)
     view = ChecksUnitView(controller)
+    _views.append(view)
     main_window.add(view.btn_checks)
     main_window.show_all()
     return view

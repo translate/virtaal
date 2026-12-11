@@ -216,7 +216,9 @@ def test_toggled_inactive_closes_the_menu(monkeypatch):
     button = PopupMenuButton()
     button.set_active(True)
     calls = []
-    monkeypatch.setattr(button, 'popdown', lambda: calls.append('popdown'))
+    popdown = button.popdown
+    # Still closes it: an open menu keeps its grab into later tests.
+    monkeypatch.setattr(button, 'popdown', lambda: calls.append('popdown') or popdown())
 
     button.set_active(False)
 
@@ -251,7 +253,8 @@ def _check_menu():
     menu.show_all()
     close_on_enter(menu)
     cancelled = []
-    menu.cancel = lambda: cancelled.append(True)
+    # Still cancels it: a selected item keeps the menu's grab into later tests.
+    menu.cancel = lambda: cancelled.append(True) or Gtk.Menu.cancel(menu)
     return menu, item, cancelled
 
 

@@ -47,6 +47,7 @@ import tempfile
 import time
 import traceback
 import warnings
+import weakref
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -494,6 +495,16 @@ def _no_stats_cache_fill(monkeypatch):
     from virtaal.support import statsworker
 
     monkeypatch.setattr(statsworker, 'fill_in_background', lambda filename: None)
+
+
+@pytest.fixture(autouse=True)
+def _own_popup_buttons(monkeypatch):
+    """PopupWidgetButton.hide_open_popup() looks through every button made
+    so far: give each test only its own, not ones earlier tests left
+    showing."""
+    module = sys.modules.get('virtaal.views.widgets.popupwidgetbutton')
+    if module is not None:
+        monkeypatch.setattr(module.PopupWidgetButton, '_instances', weakref.WeakSet())
 
 
 @pytest.fixture

@@ -20,8 +20,24 @@ def _make_model(names):
     return lst
 
 
+_navigators = []
+
+
+@pytest.fixture(autouse=True)
+def _hide_the_popups():
+    # A pop-up left showing is taken for one over the TM suggestions by a
+    # later test's Escape.
+    yield
+    while _navigators:
+        button = _navigators.pop().btn_popup
+        button.hide_popup()
+        # Some tests show the pop-up without pressing the button.
+        button.popup.hide()
+
+
 def _make_navigator(names, **kwargs):
     navigator = ListNavigator()
+    _navigators.append(navigator)
     navigator.set_model(_make_model(names), **kwargs)
     return navigator
 

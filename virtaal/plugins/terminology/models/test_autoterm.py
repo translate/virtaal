@@ -9,6 +9,7 @@ import io
 import logging
 import os
 import time
+from pathlib import Path
 
 import pytest
 from translate.storage.placeables.terminology import TerminologyPlaceable
@@ -96,7 +97,7 @@ def test_process_header_saves_a_parseable_response(tmp_path):
     TerminologyModel._process_header(fake_self, _FakeRequest(), GOOD_PO, localfile=localfile)
 
     assert os.path.isfile(localfile)
-    assert open(localfile, 'rb').read() == GOOD_PO
+    assert Path(localfile).read_bytes() == GOOD_PO
 
 
 def test_process_header_discards_an_unparseable_response(tmp_path):
@@ -114,23 +115,23 @@ def test_process_header_discards_an_unparseable_response(tmp_path):
 def test_process_header_keeps_a_previously_cached_file_on_bad_response(tmp_path):
     fake_self = _fake_self()
     localfile = os.path.join(str(tmp_path), 'en__fr.po')
-    open(localfile, 'wb').write(GOOD_PO)
+    Path(localfile).write_bytes(GOOD_PO)
 
     TerminologyModel._process_header(fake_self, _FakeRequest(), SIGNON_PAGE, localfile=localfile)
 
-    assert open(localfile, 'rb').read() == GOOD_PO
+    assert Path(localfile).read_bytes() == GOOD_PO
 
 
 def test_process_header_a_304_leaves_an_existing_file_untouched(tmp_path):
     fake_self = _fake_self()
     localfile = os.path.join(str(tmp_path), 'en__fr.po')
-    open(localfile, 'wb').write(GOOD_PO)
+    Path(localfile).write_bytes(GOOD_PO)
     request = _FakeRequest()
     request.status = 304
 
     TerminologyModel._process_header(fake_self, request, b'', localfile=localfile)
 
-    assert open(localfile, 'rb').read() == GOOD_PO
+    assert Path(localfile).read_bytes() == GOOD_PO
 
 
 def test_process_header_with_no_localfile_derives_the_name_from_the_url(tmp_path):
@@ -142,7 +143,7 @@ def test_process_header_with_no_localfile_derives_the_name_from_the_url(tmp_path
         fake_self, _FakeRequest(effective_url='http://x/terms.po'), GOOD_PO, localfile=None
     )
 
-    assert open(os.path.join(str(tmp_path), 'en__fr.po'), 'rb').read() == GOOD_PO
+    assert Path(tmp_path, 'en__fr.po').read_bytes() == GOOD_PO
 
 
 def test_process_header_with_no_extension_in_the_url_guesses_from_content(tmp_path):
@@ -154,7 +155,7 @@ def test_process_header_with_no_extension_in_the_url_guesses_from_content(tmp_pa
         fake_self, _FakeRequest(effective_url='http://x/download'), GOOD_PO, localfile=None
     )
 
-    assert open(os.path.join(str(tmp_path), 'en__fr.po'), 'rb').read() == GOOD_PO
+    assert Path(tmp_path, 'en__fr.po').read_bytes() == GOOD_PO
 
 
 def test_process_header_defaults_to_po_when_nothing_can_be_guessed(tmp_path):
@@ -187,7 +188,7 @@ def test_process_header_saves_the_etag_from_the_response_headers(tmp_path):
 def test_process_header_an_unhandled_status_keeps_the_cached_terms(tmp_path):
     fake_self = _fake_self()
     localfile = os.path.join(str(tmp_path), 'en__fr.po')
-    open(localfile, 'wb').write(GOOD_PO)
+    Path(localfile).write_bytes(GOOD_PO)
     os.utime(localfile, (1, 1))
     request = _FakeRequest()
     request.status = 404
@@ -196,7 +197,7 @@ def test_process_header_an_unhandled_status_keeps_the_cached_terms(tmp_path):
 
     # A failed refresh leaves the cached terms in use, and doesn't count
     # as a fresh check (#4883).
-    assert open(localfile, 'rb').read() == GOOD_PO
+    assert Path(localfile).read_bytes() == GOOD_PO
     assert [unit.target for unit in fake_self.store.getunits()] == ['Bonjour']
     assert os.stat(localfile).st_mtime == 1
 
@@ -207,7 +208,7 @@ OLD_PO = GOOD_PO.replace(b'Bonjour', b'Salut')
 def test_process_header_write_failure_keeps_the_cached_file(tmp_path, monkeypatch, caplog):
     fake_self = _fake_self()
     localfile = os.path.join(str(tmp_path), 'en__fr.po')
-    open(localfile, 'wb').write(OLD_PO)
+    Path(localfile).write_bytes(OLD_PO)
     fail_binary_writes(monkeypatch)
 
     TerminologyModel._process_header(
@@ -216,7 +217,7 @@ def test_process_header_write_failure_keeps_the_cached_file(tmp_path, monkeypatc
 
     monkeypatch.undo()
     assert 'Could not save' in caplog.text
-    assert open(localfile, 'rb').read() == OLD_PO
+    assert Path(localfile).read_bytes() == OLD_PO
     assert os.listdir(str(tmp_path)) == ['en__fr.po']
     assert fake_self.config == {}
     assert [u.target for u in fake_self.store.getunits()] == ['Salut']
@@ -255,7 +256,7 @@ def test_init_matcher_with_no_file_builds_an_empty_store():
 def test_init_matcher_with_a_real_file_loads_it(tmp_path):
     fake_self = _fake_self()
     localfile = os.path.join(str(tmp_path), 'en__fr.po')
-    open(localfile, 'wb').write(GOOD_PO)
+    Path(localfile).write_bytes(GOOD_PO)
 
     TerminologyModel.init_matcher(fake_self, localfile)
 
@@ -374,7 +375,7 @@ def test_update_terms_refetches_a_fresh_file_that_does_not_load(monkeypatch, tmp
     fake_self.source_lang = 'en'
     fake_self.target_lang = 'fr'
     localfile = os.path.join(str(tmp_path), 'en__fr.po')
-    open(localfile, 'wb').write(b'<html>Please log in</html>')
+    Path(localfile).write_bytes(b'<html>Please log in</html>')
     fake_self.config = {'en__fr.po': 'abc'}
     fetched = []
     monkeypatch.setattr(fake_self, '_check_for_update', lambda s, t: fetched.append((s, t)))
@@ -447,7 +448,7 @@ def test_check_for_update_passes_none_as_localfile_when_nothing_cached(tmp_path)
     assert call['etag'] is None
     request = _FakeRequest()
     call['callback'](request, GOOD_PO)  # must not raise - localfile=None path
-    assert open(os.path.join(str(tmp_path), 'en__fr.po'), 'rb').read() == GOOD_PO
+    assert Path(tmp_path, 'en__fr.po').read_bytes() == GOOD_PO
 
 
 def test_check_for_update_adds_an_error_callback_at_debug_level(monkeypatch):

@@ -101,7 +101,8 @@ def format_size(size):
     if size < 1000:
         text = format_unit(size, "digital-byte", "short", locale=locale, numbering_system="default")
     else:
-        for unit in ("kilobyte", "megabyte", "gigabyte", "terabyte"):
+        # unit is read after the loop: the first that keeps size below 1000.
+        for unit in ("kilobyte", "megabyte", "gigabyte", "terabyte"):  # noqa: B007
             size /= 1000
             if size < 1000:
                 break

@@ -600,7 +600,8 @@ class Fuzzer:
         total = sum(weight for weight, _, _ in self.actions)
         pick = self.rng.uniform(0, total)
         upto = 0
-        for weight, name, action in self.actions:
+        # name and action are read after the loop: the one picked.
+        for weight, name, action in self.actions:  # noqa: B007
             upto += weight
             if pick <= upto:
                 break

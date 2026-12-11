@@ -517,7 +517,7 @@ class _PluralStateKeys(_StateKeysScaffolding):
         forms = self._forms()
         self._press(Gdk.ModifierType.CONTROL_MASK, form=0)
         assert self.changes == [1]
-        for form in range(1, forms - 1):
+        for _form in range(1, forms - 1):
             self._press(Gdk.ModifierType.CONTROL_MASK)
         self._assert_in_form(5, forms - 1)
         target = self.view.targets[forms - 1]

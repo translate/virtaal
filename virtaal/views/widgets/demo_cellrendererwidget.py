@@ -12,10 +12,11 @@ python demo_cellrendererwidget.py"""
 import gi
 
 gi.require_version('Gtk', '3.0')
-from gi.repository import Gtk
-from gi.repository.GObject import TYPE_PYOBJECT
+# After gi.require_version(), so GTK 3 is the version loaded.
+from gi.repository import Gtk  # noqa: E402
+from gi.repository.GObject import TYPE_PYOBJECT  # noqa: E402
 
-from .cellrendererwidget import CellRendererWidget
+from .cellrendererwidget import CellRendererWidget  # noqa: E402
 
 
 class Tree(Gtk.TreeView):

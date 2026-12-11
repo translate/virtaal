@@ -18,9 +18,10 @@ from unittest.mock import MagicMock
 import gi
 
 gi.require_version('Gtk', '3.0')
-from gi.repository import Gdk, Gtk
+# After gi.require_version(), so GTK 3 is the version loaded.
+from gi.repository import Gdk, Gtk  # noqa: E402
 
-from virtaal.views.widgets.popupmenubutton import (
+from virtaal.views.widgets.popupmenubutton import (  # noqa: E402
     POS_CENTER_ABOVE,
     POS_CENTER_BELOW,
     POS_NE_SE,

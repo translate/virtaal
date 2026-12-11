@@ -220,19 +220,19 @@ if platform.is_windows and platform.is_frozen:  # pragma: no cover
     _redirect_output_to_logs()
 
 
-# Ok, now we can continue with what we actually wanted to do
+# Imported after the redirect above, so a frozen build logs an error
+# they raise.
+import builtins as __builtin__  # noqa: E402
+import configparser as ConfigParser  # noqa: E402
+import gettext  # noqa: E402
+import locale  # noqa: E402
+import shutil  # noqa: E402
 
-import builtins as __builtin__
-import configparser as ConfigParser
-import gettext
-import locale
-import shutil
+from translate.lang import data  # noqa: E402
+from translate.misc import file_discovery  # noqa: E402
 
-from translate.lang import data
-from translate.misc import file_discovery
-
-from virtaal.__version__ import ver
-from virtaal.support.libi18n.locale import bind_libintl_posix, fix_libintl, fix_locale
+from virtaal.__version__ import ver  # noqa: E402
+from virtaal.support.libi18n.locale import bind_libintl_posix, fix_libintl, fix_locale  # noqa: E402
 
 # fix_locale(lang) sets these unconditionally (LANG/LC_ALL too on
 # Windows) whenever an explicit language is requested below - captured

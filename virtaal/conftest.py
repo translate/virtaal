@@ -84,8 +84,8 @@ def _use_a_scratch_home():
 _use_a_scratch_home()
 
 # Only now: langmodel imports pan_app.
-from virtaal.models import langmodel
-from virtaal.support import statsdb
+from virtaal.models import langmodel  # noqa: E402
+from virtaal.support import statsdb  # noqa: E402
 
 _ALLOWLIST_PATH = (
     Path(__file__).resolve().parent.parent / "devsupport" / "known-deprecation-warnings.txt"

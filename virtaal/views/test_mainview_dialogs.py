@@ -12,9 +12,10 @@ import gi
 import pytest
 
 gi.require_version('Gtk', '3.0')
-from gi.repository import GLib, Gtk
+# After gi.require_version(), so GTK 3 is the version loaded.
+from gi.repository import GLib, Gtk  # noqa: E402
 
-from virtaal.views.mainview import EntryDialog, MainView
+from virtaal.views.mainview import EntryDialog, MainView  # noqa: E402
 
 
 @pytest.fixture

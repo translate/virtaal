@@ -6,13 +6,14 @@
 # the AUTHORS.md file for copyright and authorship information.
 
 import gi
+import pytest
 
 gi.require_version('Gtk', '3.0')
-import pytest
-from gi.repository import Gtk
+# After gi.require_version(), so GTK 3 is the version loaded.
+from gi.repository import Gtk  # noqa: E402
 
-from virtaal.models.langmodel import LanguageModel
-from virtaal.views.widgets.langadddialog import LanguageAddDialog
+from virtaal.models.langmodel import LanguageModel  # noqa: E402
+from virtaal.views.widgets.langadddialog import LanguageAddDialog  # noqa: E402
 
 
 def test_nplurals_spinner_has_a_real_range():

@@ -14,9 +14,10 @@ filename convention alone despite having no assertions.)"""
 import gi
 
 gi.require_version('Gtk', '3.0')
-from gi.repository import Gtk
+# After gi.require_version(), so GTK 3 is the version loaded.
+from gi.repository import Gtk  # noqa: E402
 
-from .selectview import SelectView
+from .selectview import SelectView  # noqa: E402
 
 
 class SelectViewTestWindow(Gtk.Window):

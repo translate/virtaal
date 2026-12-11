@@ -10,12 +10,13 @@ import os
 import gi
 
 gi.require_version('Gtk', '3.0')
-from gi.repository import GLib, GObject, Gtk
+# After gi.require_version(), so GTK 3 is the version loaded.
+from gi.repository import GLib, GObject, Gtk  # noqa: E402
 
-from virtaal.common import GObjectWrapper, pan_app
-from virtaal.views.mainview import MainView
+from virtaal.common import GObjectWrapper, pan_app  # noqa: E402
+from virtaal.views.mainview import MainView  # noqa: E402
 
-from .basecontroller import BaseController
+from .basecontroller import BaseController  # noqa: E402
 
 
 def _one_line(*values):

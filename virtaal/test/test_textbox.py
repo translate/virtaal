@@ -1013,6 +1013,7 @@ class TestTextBox(TestScaffolding):
 
         textbox._on_key_pressed(textbox, _FakeKeyEvent(Gdk.KEY_Escape))
 
+        assert not popup.is_showing()
         assert moved == []
 
     def test_enter_on_the_popup_does_not_reach_the_unit_view(self, monkeypatch):
@@ -1026,6 +1027,7 @@ class TestTextBox(TestScaffolding):
 
         textbox._on_key_pressed(textbox, _FakeKeyEvent(Gdk.KEY_Return))
 
+        assert not popup.is_showing()
         assert 'key-pressed' not in emitted
         assert 'changed' in emitted
         assert textbox.get_text() == '%s files copieddrank'

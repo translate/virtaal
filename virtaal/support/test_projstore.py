@@ -9,6 +9,7 @@ import io
 
 import pytest
 
+from virtaal.support import projstore
 from virtaal.support.projstore import (
     FileExistsInProjectError,
     FileNotInProjectError,
@@ -103,6 +104,25 @@ def test_append_file_rejects_a_duplicate_filename():
 
     with pytest.raises(FileExistsInProjectError):
         store.append_file(io.BytesIO(b"b"), "dup.po", ftype="src")
+
+
+def test_append_file_leaves_no_handle_open_for_a_duplicate_path(tmp_path, monkeypatch):
+    path = tmp_path / "dup.po"
+    path.write_bytes(b"a")
+    store = ProjectStore()
+    first, _fname = store.append_file(str(path), None, ftype="src")
+    first.close()
+    opened = []
+
+    def recording_open(*args, **kwargs):
+        opened.append(args)
+        return io.BytesIO(b"a")
+
+    monkeypatch.setattr(projstore, "open", recording_open, raising=False)
+
+    with pytest.raises(FileExistsInProjectError):
+        store.append_file(str(path), None, ftype="src")
+    assert opened == []
 
 
 def test_append_targetfile_and_transfile_delegate_with_the_right_ftype():

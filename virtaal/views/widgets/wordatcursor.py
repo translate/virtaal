@@ -71,12 +71,13 @@ class WordAtCursorSelector:
 
     def selected_text(self, buf):
         """buf's selection, or else the word select_word_at_cursor()
-        selects, stripped; None if neither."""
+        selects, stripped; None if that leaves nothing."""
         if not buf.get_has_selection():
             self.select_word_at_cursor(buf)
         if not buf.get_has_selection():
             return None
-        return buf.get_text(*buf.get_selection_bounds(), include_hidden_chars=False).strip()
+        text = buf.get_text(*buf.get_selection_bounds(), include_hidden_chars=False)
+        return text.strip() or None
 
     def _iter_at_event(self, textbox, event):
         bx, by = textbox.window_to_buffer_coords(

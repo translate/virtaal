@@ -109,7 +109,7 @@ class LocalFileView:
 
     def _on_populate_popup(self, textbox, menu):
         selection = self._word_selector.selected_text(textbox.buffer)
-        if not selection:
+        if selection is None:
             return
 
         label = _('Add Term "%(selection)s"…') % {'selection': selection}

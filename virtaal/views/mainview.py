@@ -502,7 +502,7 @@ class MainView(BaseView):
             self._grey_menus_behind_dialogs()
         except (ImportError, ValueError):
             logging.debug(
-                "GtkosxApplication not found (brew install gtk-mac-integration for native macOS menu-bar integration). Expect zero integration with the Mac desktop."
+                "GtkosxApplication not found (Homebrew: gtk-mac-integration; MacPorts: gtk-osx-application-gtk3, its typelib on GI_TYPELIB_PATH). Expect zero integration with the Mac desktop."
             )
 
     def _setup_osx_help_menu(self, osxapp):

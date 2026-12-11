@@ -3,16 +3,22 @@
 # (Homebrew's enchant has aspell and AppleSpell only):
 #   build_enchant.sh OUT
 # Installs to OUT/opt/virtaal-enchant; skipped when OUT already has this
-# build. Needs Homebrew's glib, hunspell, pkg-config and groff.
+# build. Needs glib, hunspell, pkg-config and groff from Homebrew or
+# MacPorts (package_prefix.py, run with BUILD_PYTHON).
 set -eu
 
 OUT="$1"
 ENCHANT_VERSION=2.8.21
 ENCHANT_SHA256=dd2a762697c463148a8f59867089a5ebf2dd1449d869f93764b76c12bcf8acc0
-PATCH="$(cd "$(dirname "$0")" && pwd)/enchant-library-spelling.patch"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+PATCH="$HERE/enchant-library-spelling.patch"
 PREFIX=/opt/virtaal-enchant
 STAMP="$OUT/built-from"
-want="$ENCHANT_SHA256 $(shasum -a 256 "$PATCH" | cut -c1-64) $(brew list --versions glib hunspell | tr '\n' ' ')"
+PKG_CONFIG_PATH="$("${BUILD_PYTHON:-python3}" "$HERE/package_prefix.py" pkg-config-path glib hunspell)"
+export PKG_CONFIG_PATH
+GLIB_VERSION="$(pkg-config --modversion glib-2.0)"
+HUNSPELL_VERSION="$(pkg-config --modversion hunspell)"
+want="$ENCHANT_SHA256 $(shasum -a 256 "$PATCH" | cut -c1-64) $PKG_CONFIG_PATH glib $GLIB_VERSION hunspell $HUNSPELL_VERSION"
 
 if [ "$(cat "$STAMP" 2>/dev/null)" = "$want" ]; then
     echo "enchant $ENCHANT_VERSION already built in $OUT"
@@ -29,8 +35,7 @@ tar xzf "$OUT/enchant.tar.gz" -C "$OUT/src" --strip-components=1
 (
     cd "$OUT/src"
     patch -p1 < "$PATCH"
-    PKG_CONFIG_PATH="$(brew --prefix hunspell)/lib/pkgconfig:$(brew --prefix glib)/lib/pkgconfig" \
-        CFLAGS="-O2 -w" CXXFLAGS="-O2 -w" OBJCXXFLAGS="-O2 -w" \
+    CFLAGS="-O2 -w" CXXFLAGS="-O2 -w" OBJCXXFLAGS="-O2 -w" \
         ./configure -q --prefix="$PREFIX" --enable-relocatable --disable-static \
         --with-hunspell --without-applespell --without-aspell --without-nuspell \
         --without-hspell --without-voikko --without-zemberek

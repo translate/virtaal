@@ -2,7 +2,7 @@
 # Builds dist/Virtaal.app as a real, self-contained bundle: Python, GTK3/
 # PyGObject's dylibs, and every dependency vendored inside Contents/ via
 # PyInstaller - unlike build.sh's dist/Virtaal.app, this one runs on a
-# machine that never had this checkout, Homebrew, or GTK3 set up at all.
+# machine that never had this checkout, Homebrew, MacPorts or GTK3 set up.
 #
 # This is deliberately a separate script from build.sh, not a replacement
 # for it: build.sh is fast (no build step, just wraps this checkout's
@@ -19,9 +19,9 @@ cd "$(git rev-parse --show-toplevel)"
 
 # A fresh venv, not .venv: PyInstaller bundles whatever an import trace
 # reaches, so a stray package can ship a native library that shadows
-# GTK's (#3871). Only Homebrew's PyGObject and pycairo are linked in, not
-# its whole site-packages, which can hold anything (GitHub's runners ship
-# pydantic and cryptography there).
+# GTK's (#3871). Only the package manager's PyGObject and pycairo are
+# linked in, not its whole site-packages, which can hold anything
+# (GitHub's runners ship pydantic and cryptography there).
 BASE_PYTHON="${VIRTAAL_BUILD_PYTHON:-}"
 if [ -z "$BASE_PYTHON" ]; then
     probe="$PWD/.venv/bin/python3"
@@ -56,7 +56,7 @@ devsupport/packaging/export_constraints.sh "$CONSTRAINTS"
 # enchant with a hunspell provider, and the dictionaries bundled: en_US
 # (the usual source language) and en_GB (checks.po's target language).
 # The rest are downloaded (dictionary_source.py).
-devsupport/packaging/macos/build_enchant.sh "$PWD/build/enchant-macos"
+BUILD_PYTHON="$BASE_PYTHON" devsupport/packaging/macos/build_enchant.sh "$PWD/build/enchant-macos"
 rm -rf build/dictionaries/bundled
 "$PYTHON" devsupport/packaging/fetch_dictionaries.py build/dictionaries/bundled en_US en_GB
 

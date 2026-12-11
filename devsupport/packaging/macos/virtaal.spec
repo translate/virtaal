@@ -179,6 +179,19 @@ if "enchant.checker" not in {entry[0] for entry in a.pure}:
 if not any(dest.endswith("GtkSpell-3.0.typelib") for dest, _src, _kind in a.datas + a.binaries):
     raise SystemExit("GtkSpell-3.0.typelib isn't bundled")
 
+# Nothing from another package manager's libraries: a machine can have
+# Homebrew and MacPorts both.
+_allowed = PACKAGES.library_roots + (str(ROOT) + "/", "/usr/lib/", "/System/")
+_foreign = sorted(
+    {
+        os.path.realpath(src)
+        for _dest, src, _kind in a.binaries
+        if not os.path.realpath(src).startswith(_allowed)
+    }
+)
+if _foreign:
+    raise SystemExit("Bundled libraries from outside %s: %r" % (PACKAGES.name, _foreign))
+
 # gtkmac_mo_files are among the copies Virtaal's own catalogs must beat.
 common.check_catalogs(a.datas, mo_files, LANGUAGES)
 

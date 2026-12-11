@@ -157,9 +157,9 @@ quote-style = "preserve"
 # F (pyflakes), I (isort), UP (pyupgrade), W (pycodestyle warnings,
 # e.g. invalid escape sequences), PGH (blanket noqa, mistyped mock
 # assertions), INT (formatting inside _(), which defeats the catalog
-# lookup), PLE (pylint errors) and SIM115 (open() outside a with
-# block). Layout is left to ruff format.
-select = ["F", "I", "UP", "W", "PGH", "INT", "PLE", "SIM115"]
+# lookup), PLE (pylint errors), SIM115 (open() outside a with block)
+# and B (bugbear). Layout is left to ruff format.
+select = ["F", "I", "UP", "W", "PGH", "INT", "PLE", "SIM115", "B"]
 ignore = [
     # %-format -> f-string: each call needs checking (escaping,
     # argument shape), not a mechanical rename.
@@ -167,7 +167,14 @@ ignore = [
     # unused-variable: some are dead, some computed for a side
     # effect - needs per-site judgement.
     "F841",
+    # zip() without strict=: whether unequal lengths should raise is
+    # per-site judgement.
+    "B905",
 ]
+
+[tool.ruff.lint.flake8-bugbear]
+# Flag values, safe as argument defaults.
+extend-immutable-calls = ["gi.repository.Gdk.ModifierType"]
 
 [tool.coverage.run]
 # Dev tooling that only ever runs by a developer invoking it directly

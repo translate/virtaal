@@ -104,6 +104,21 @@ def test_selected_text_is_none_for_a_blank_selection():
     assert selector.selected_text(buf) is None
 
 
+def test_selected_text_drops_a_click_the_selection_made_unneeded():
+    # Otherwise a later Menu-key popup with no selection would pick the
+    # word at that old click instead of at the caret.
+    selector = WordAtCursorSelector()
+    buf = Gtk.TextBuffer()
+    buf.set_text('The quick brown fox')
+    buf.select_range(buf.get_iter_at_offset(4), buf.get_iter_at_offset(9))
+    selector._pending_click_iter = buf.get_iter_at_offset(12)
+
+    assert selector.selected_text(buf) == 'quick'
+
+    buf.place_cursor(buf.get_iter_at_offset(17))
+    assert selector.selected_text(buf) == 'fox'
+
+
 def test_selected_text_falls_back_to_the_word_at_the_cursor():
     selector = WordAtCursorSelector()
     buf = Gtk.TextBuffer()

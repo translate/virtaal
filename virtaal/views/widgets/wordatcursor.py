@@ -72,7 +72,9 @@ class WordAtCursorSelector:
     def selected_text(self, buf):
         """buf's selection, or else the word select_word_at_cursor()
         selects, stripped; None if that leaves nothing."""
-        if not buf.get_has_selection():
+        if buf.get_has_selection():
+            self._pending_click_iter = None
+        else:
             self.select_word_at_cursor(buf)
         if not buf.get_has_selection():
             return None

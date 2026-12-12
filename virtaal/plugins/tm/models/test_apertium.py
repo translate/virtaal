@@ -364,3 +364,55 @@ def test_query_sends_nothing_when_no_apy_pair_matches():
     model.query(None, SimpleNamespace(source='The house is big.'))
 
     assert model.client.added == []
+
+
+# Preloads (#3953): one request per string, and a reply goes only into
+# the cache of the languages it was asked for.
+
+
+def _sending_model():
+    model = _model()
+    model.controller = None
+    model.client = FakeHTTPClient()
+    return model
+
+
+def _reply(text):
+    return json.dumps({'responseStatus': 200, 'responseData': {'translatedText': text}})
+
+
+def test_a_query_already_on_its_way_is_not_sent_again():
+    model = _sending_model()
+
+    model.prefetch(SimpleNamespace(source='hello'))
+    model.query(None, SimpleNamespace(source='hello'))
+
+    assert len(model.client.added) == 1
+    assert model.has_cached('hello')
+
+
+@pytest.mark.parametrize(
+    'signal, result', [('http-failed', 'timeout'), ('http-server-error', 503), ('http-success', '')]
+)
+def test_a_query_that_got_no_answer_can_be_sent_again(signal, result):
+    model = _sending_model()
+    model.query(None, SimpleNamespace(source='hello'))
+
+    model.client.added[0].emit(signal, result)
+    model.query(None, SimpleNamespace(source='hello'))
+
+    assert len(model.client.added) == 2
+
+
+def test_a_reply_after_a_language_change_is_dropped():
+    model = _sending_model()
+    emitted = []
+    model.connect('match-found', lambda m, q, r: emitted.append(q))
+    model.prefetch(SimpleNamespace(source='hello'))
+
+    model._set_target_lang(None, 'zu')
+    model.client.added[0].emit('http-success', _reply('Hallo'))
+
+    assert model.cache == {}
+    assert emitted == []
+    assert not model.has_cached('hello')

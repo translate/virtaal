@@ -38,7 +38,9 @@ class TMModel(BaseTMModel):
     # l10n: The name of Google Translate in your language (translated in most languages). See http://translate.google.com/
     display_name = _('Google Translate')
     description = _("Unreviewed machine translations from Google's translation service")
-    default_config = {'api_key': ''}
+    # Billed per character: off unless turned on.
+    PREFETCH_MAX = 2
+    default_config = {'api_key': '', 'prefetch': 0}
 
     translate_url = "https://www.googleapis.com/language/translate/v2?key=%(key)s&q=%(message)s&source=%(from)s&target=%(to)s"
     languages_url = "https://www.googleapis.com/language/translate/v2/languages?key=%(key)s"
@@ -57,7 +59,7 @@ class TMModel(BaseTMModel):
         langreq = RESTRequest(self.languages_url % {'key': self.config['api_key']}, '')
         self.client.add(langreq)
         langreq.connect('http-success', lambda langreq, response: self.got_languages(response))
-        for signal in ('http-client-error', 'http-server-error'):
+        for signal in ('http-client-error', 'http-server-error', 'http-failed'):
             langreq.connect(signal, lambda langreq, status: self.got_error(status, None))
 
     # METHODS #
@@ -66,9 +68,6 @@ class TMModel(BaseTMModel):
             return
 
         query_str = unit.source
-        # Google's Terms of Service says the whole URL must be less than "2K"
-        # characters.
-        query_str = query_str[: 2000 - len(self.translate_url)]
         source_lang = code_translation.get(self.source_lang, self.source_lang).replace('_', '-')
         target_lang = code_translation.get(self.target_lang, self.target_lang).replace('_', '-')
         if source_lang not in self._languages or target_lang not in self._languages:
@@ -77,20 +76,29 @@ class TMModel(BaseTMModel):
 
         if query_str in self.cache:
             self.emit('match-found', query_str, self.cache[query_str])
-        else:
+        elif not self._awaiting(query_str):
             real_url = self.translate_url % {
                 'key': self.config['api_key'],
                 'message': quote_plus(query_str.encode('utf-8')),
                 'from': source_lang,
                 'to': target_lang,
             }
+            # Google's Terms of Service says the whole URL must be less than
+            # "2K" characters. A cut text would be translated only in part,
+            # so a longer unit isn't sent: no answer, and nothing billed.
+            if len(real_url) >= 2000:
+                logging.debug('Google Translate: unit too long to send (%d)', len(real_url))
+                self.cache[query_str] = []
+                return
 
             req = RESTRequest(real_url, '')
             self.client.add(req)
             # Google's Terms of Service says we need a proper HTTP referrer
             req.curl.setopt(pycurl.REFERER, virtaal_referrer)
+            cache = self._await_reply(query_str, req)
             req.connect(
-                'http-success', lambda req, response: self.got_translation(response, query_str)
+                'http-success',
+                lambda req, response: self.got_translation(response, query_str, cache),
             )
             req.connect(
                 'http-client-error', lambda req, response: self.got_error(response, query_str)
@@ -99,8 +107,14 @@ class TMModel(BaseTMModel):
                 'http-server-error', lambda req, response: self.got_error(response, query_str)
             )
 
-    def got_translation(self, val, query_str):
+    def requests_in_flight(self):
+        client = getattr(self, 'client', None)
+        return len(client.requests) if client is not None else 0
+
+    def got_translation(self, val, query_str, cache=None):
         """Handle the response from the web service now that it came in."""
+        if cache is None:
+            cache = self.cache
         # In December 2011 version 1 of the API was deprecated, and we had to
         # release code to handle the eminent disappearance of the API. Although
         # version 2 is now supported, the code is a bit more careful (as most
@@ -125,8 +139,10 @@ class TMModel(BaseTMModel):
             # l10n: Try to keep this as short as possible. Feel free to transliterate.
             'tmsource': _('Google'),
         }
-        self.cache[query_str] = [match]
-        self.emit('match-found', query_str, [match])
+        cache[query_str] = [match]
+        # Not for a reply asked for before a language or style change.
+        if cache is self.cache:
+            self.emit('match-found', query_str, [match])
 
     def got_languages(self, val):
         """Handle the response from the web service to set up language pairs."""

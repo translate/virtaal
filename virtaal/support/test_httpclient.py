@@ -112,15 +112,21 @@ def test_handle_result_reports_an_informational_status_as_an_error():
     assert _signal_after_status(101) == ['http-server-error']
 
 
-def test_handle_failure_reports_status_0_as_an_error():
+def test_handle_failure_reports_no_response_with_its_reason():
     req = HTTPRequest('http://example.com')
     fired = []
-    for signal in ('http-success', 'http-redirect', 'http-client-error', 'http-server-error'):
+    for signal in (
+        'http-success',
+        'http-redirect',
+        'http-client-error',
+        'http-server-error',
+        'http-failed',
+    ):
         req.connect(signal, lambda r, arg, signal=signal: fired.append((signal, arg)))
 
-    req.handle_failure()
+    req.handle_failure('Could not resolve host')
 
-    assert fired == [('http-server-error', 0)]
+    assert fired == [('http-failed', 'Could not resolve host')]
     assert req.status == 0
 
 
@@ -172,7 +178,7 @@ class _FakeRequest:
         if handle_result is not None:
             self.handle_result = handle_result
 
-    def handle_failure(self):
+    def handle_failure(self, reason=None):
         self.failures += 1
 
 
@@ -184,7 +190,7 @@ def test_add_declines_once_the_queue_is_full(monkeypatch):
     client.requests = {object() for _ in range(16)}
     request = _FakeRequest(curl='handle')
 
-    client.add(request)
+    assert client.add(request) is False
 
     assert request not in client.requests
     assert client.curl.added == []
@@ -203,7 +209,7 @@ def test_add_queues_the_request_and_starts_the_pump(monkeypatch):
     client = _client()
     request = _FakeRequest(curl='handle')
 
-    client.add(request)
+    assert client.add(request) is True
 
     assert request in client.requests
     assert client.curl.added == ['handle']
@@ -646,7 +652,7 @@ def test_a_failed_request_logs_no_api_key(caplog):
     class _Request:
         url = 'https://example.com/v2?api_key=SECRET123'
 
-        def handle_failure(self):
+        def handle_failure(self, reason=None):
             pass
 
     request = _Request()

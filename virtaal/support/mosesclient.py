@@ -93,6 +93,7 @@ class MosesClient(GObject.GObject, HTTPClient):
                 )
 
             request.connect("http-success", call_callback)
+        return request
 
     def _loads_safe(self, response):
         """Does the loading of the XML-RPC response, but handles exceptions."""

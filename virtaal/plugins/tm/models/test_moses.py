@@ -5,6 +5,7 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import logging
 from types import SimpleNamespace
 
 from gi.repository import GObject
@@ -12,6 +13,7 @@ from gi.repository import GObject
 from virtaal.common import pan_app
 from virtaal.plugins.tm._testhelpers import fake_controller
 from virtaal.plugins.tm.models.moses import TMModel
+from virtaal.support.httpclient import HTTPRequest
 
 
 def _model():
@@ -35,6 +37,7 @@ class _FakeMosesClient:
 
     def translate_unit(self, query_str, callback, target_lang):
         self.translated.append((query_str, callback, target_lang))
+        return HTTPRequest(self.server, 'POST', b'')
 
 
 # _init_plugin(): maps "src->tgt" config entries to per-server clients,
@@ -93,6 +96,18 @@ def test_init_plugin_creates_separate_clients_for_different_servers(monkeypatch)
     assert client_de.multilang is False
 
 
+def test_init_plugin_logs_a_key_that_is_not_a_pair(monkeypatch, caplog):
+    model = _model()
+    config = {'fr->en': 'http://a', 'fr-en': 'http://b', 'prefetch': 2}
+
+    with caplog.at_level(logging.DEBUG):
+        _init_plugin(monkeypatch, model, config)
+
+    assert list(model.clients) == ['fr']
+    assert "'fr-en'" in caplog.text
+    assert 'prefetch' not in caplog.text
+
+
 def test_a_mixed_case_pair_is_used_after_a_restart(monkeypatch, tmp_path):
     ini = str(tmp_path / 'tm.ini')
     pan_app.save_config(ini, {'en->pt_BR': 'http://a'}, 'moses')
@@ -103,7 +118,7 @@ def test_a_mixed_case_pair_is_used_after_a_restart(monkeypatch, tmp_path):
     model.query(None, SimpleNamespace(source='hello'))
 
     client = model.clients['en']['pt_br']
-    assert client.translated == [('hello', model._handle_response, 'pt_BR')]
+    assert [(q, t) for q, _callback, t in client.translated] == [('hello', 'pt_BR')]
 
 
 # query() / _handle_response()
@@ -137,7 +152,10 @@ def test_query_delegates_to_the_matching_language_pairs_client():
 
     model.query(None, SimpleNamespace(source='bonjour'))
 
-    assert client.translated == [('bonjour', model._handle_response, 'en')]
+    [(query_str, callback, target_lang)] = client.translated
+    assert (query_str, target_lang) == ('bonjour', 'en')
+    callback('bonjour', 'hello')
+    assert model.cache['bonjour']['target'] == 'hello'
 
 
 def test_handle_response_ignores_an_empty_response():
@@ -157,3 +175,41 @@ def test_handle_response_caches_and_emits_a_translation():
 
     assert model.cache['bonjour'] == {'source': 'bonjour', 'target': 'hello', 'tmsource': 'Moses'}
     assert emitted == [('bonjour', [model.cache['bonjour']])]
+
+
+# Preloads (#3953): one request per string, and a reply goes only into
+# the cache of the languages it was asked for.
+
+
+def _sending_model():
+    model = _model()
+    model.controller = None
+    model.source_lang, model.target_lang = 'fr', 'en'
+    client = _FakeMosesClient('http://a')
+    model.clients = {'fr': {'en': client, 'de': client}}
+    return model, client
+
+
+def test_a_query_already_on_its_way_is_not_sent_again():
+    model, client = _sending_model()
+
+    model.prefetch(SimpleNamespace(source='bonjour'))
+    model.query(None, SimpleNamespace(source='bonjour'))
+
+    assert len(client.translated) == 1
+    assert model.has_cached('bonjour')
+
+
+def test_a_reply_after_a_language_change_is_dropped():
+    model, client = _sending_model()
+    emitted = []
+    model.connect('match-found', lambda m, q, r: emitted.append(q))
+    model.prefetch(SimpleNamespace(source='bonjour'))
+    [(_query_str, callback, _target_lang)] = client.translated
+
+    model._set_target_lang(None, 'de')
+    callback('bonjour', 'hello')
+
+    assert model.cache == {}
+    assert emitted == []
+    assert not model.has_cached('bonjour')

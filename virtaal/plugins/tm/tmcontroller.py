@@ -6,10 +6,13 @@
 # the AUTHORS.md file for copyright and authorship information.
 
 import logging
+import os
+import time
 
 from gi.repository import GLib, GObject
 from translate.lang.data import normalize
 
+from virtaal.common import pan_app
 from virtaal.controllers.basecontroller import BaseController
 from virtaal.support.translate_compat import forceunicode
 
@@ -23,6 +26,19 @@ class TMController(BaseController):
     QUERY_DELAY = 300
     """The delay after a unit is selected (C{Cursor}'s "cursor-changed" event)
         before the TM is queried."""
+
+    TAP_GRACE = 150
+    """After a navigation key is let go, how long another tap may follow
+        before the TM is queried."""
+
+    # A key move this soon after the last, with no key let go between,
+    # is a held key's repeat. From the desktop's key repeat timing.
+    burst_threshold = QUERY_DELAY
+    tap_grace = TAP_GRACE
+
+    PREFETCH_BUSY = 4
+    """Preload nothing for a backend with more requests than this
+        unanswered, so a preload never crowds out a real query."""
 
     # INITIALIZERS #
     def __init__(self, main_controller, config=None):
@@ -44,6 +60,7 @@ class TMController(BaseController):
 
         self.storecursor = None
         self.view = TMView(self, self.max_matches)
+        self._load_timing()
         self._load_models()
 
         self._connect_plugin()
@@ -67,12 +84,42 @@ class TMController(BaseController):
                 'context-selected', self._on_context_selected
             )
 
+        # How a unit was reached decides when its suggestions show.
+        window = getattr(getattr(self.main_controller, 'view', None), 'main_window', None)
+        if window is not None:
+            self._release_ids = [
+                window.connect(signal, self._on_release)
+                for signal in ('key-release-event', 'button-release-event')
+            ]
+
         lang_controller = getattr(self.main_controller, 'lang_controller', None)
         if lang_controller is not None:
             self._lang_changed_ids = [
                 lang_controller.connect(signal, self._on_lang_changed)
                 for signal in ('source-lang-changed', 'target-lang-changed')
             ]
+
+    def _load_timing(self):
+        """Read the burst threshold (from the desktop's key repeat timing)
+        and tap grace, either set in tm.ini's [suggestions]."""
+        from virtaal.support import keyrepeat
+
+        config_file = os.path.join(pan_app.get_config_dir(), 'tm.ini')
+        config = pan_app.load_config(config_file, 'suggestions')
+        timing = keyrepeat.repeat_timing()
+        burst = sum(timing) if timing else self.QUERY_DELAY
+        self.burst_threshold = pan_app.config_int(
+            config.get('burst_threshold', burst), burst, 0, 5000, 'burst_threshold'
+        )
+        self.tap_grace = pan_app.config_int(
+            config.get('tap_grace', self.TAP_GRACE), self.TAP_GRACE, 0, 5000, 'tap_grace'
+        )
+        logging.debug(
+            'TM: key repeat %s; bursts within %d ms, tap grace %d ms',
+            timing,
+            self.burst_threshold,
+            self.tap_grace,
+        )
 
     def _load_models(self):
         from virtaal.controllers.plugincontroller import PluginController
@@ -184,6 +231,8 @@ class TMController(BaseController):
                 self.main_controller.unit_controller.view.disconnect(self._target_focused_id)
             for signal_id in getattr(self, '_lang_changed_ids', []):
                 self.main_controller.lang_controller.disconnect(signal_id)
+            for signal_id in getattr(self, '_release_ids', []):
+                self.main_controller.view.main_window.disconnect(signal_id)
             if getattr(self, '_popup_toggled_id', None):
                 self.main_controller.unit_controller.view.disconnect(self._popup_toggled_id)
         finally:
@@ -208,7 +257,46 @@ class TMController(BaseController):
         self.current_query = self.unit.source
         self.matches = []
         self.view.clear()
+        if getattr(self, '_arrival_pending', False):
+            self._arrival_pending = False
+            logging.debug(
+                'TM: query %d ms after a %s arrival',
+                (time.monotonic() - self._arrived_at) * 1000,
+                self._arrival,
+            )
         self.emit('start-query', self.unit)
+        self._prefetch_upcoming()
+
+    def _prefetching_models(self):
+        plugins = getattr(getattr(self, 'plugin_controller', None), 'plugins', {})
+        return [(model, model.prefetch_depth()) for model in plugins.values()]
+
+    def _prefetch_upcoming(self):
+        """Look up the units the next moves land on, as far ahead as each
+        backend may."""
+        cursor = getattr(self, 'storecursor', None)
+        models = [(m, depth) for (m, depth) in self._prefetching_models() if depth > 0]
+        if not cursor or not models:
+            return
+        upcoming = cursor.upcoming(max(depth for _m, depth in models))
+        for distance, index in enumerate(upcoming, 1):
+            unit = cursor.model[index]
+            # Translated units get no suggestions unless asked.
+            if unit is None or not self._needs_work(unit):
+                continue
+            for model, depth in models:
+                if depth >= distance and model.requests_in_flight() <= self.PREFETCH_BUSY:
+                    model.prefetch(unit)
+
+    def _answers_ready(self, unit):
+        """Whether every backend that answers over the network has unit's
+        answer, or has it on its way."""
+        plugins = getattr(getattr(self, 'plugin_controller', None), 'plugins', {})
+        return all(
+            model.has_cached(unit.source)
+            for model in plugins.values()
+            if getattr(model, 'PREFETCH_MAX', 0) > 0
+        )
 
     def update_suggestions(self):
         """Query suggestions for the current unit if they are on and it
@@ -277,7 +365,33 @@ class TMController(BaseController):
 
         if self._delay_id:
             GLib.source_remove(self._delay_id)
-        self._delay_id = GLib.timeout_add(self.QUERY_DELAY, start_query)
+        self._start_query = start_query
+        kind = self._arrival if getattr(self, '_arrival_pending', False) else None
+        # The wait now, and the wait from when a key or button is let go.
+        self._release_wait = None
+        if kind == 'commit':
+            wait = 0
+        elif kind == 'step':
+            # A tap can't be told from the start of a held key until it is
+            # let go, or would have repeated.
+            wait, self._release_wait = self.burst_threshold, self.tap_grace
+        elif kind == 'burst':
+            wait, self._release_wait = self.QUERY_DELAY, self.QUERY_DELAY
+        elif kind in ('click', 'jump'):
+            wait, self._release_wait = self.QUERY_DELAY, 0
+        elif kind is None and getattr(self, '_rested', False) and self._answers_ready(self.unit):
+            wait = 0
+        else:
+            wait = self.QUERY_DELAY
+        self._arm(wait)
+
+    def _arm(self, wait):
+        if wait:
+            self._delay_id = GLib.timeout_add(wait, self._start_query)
+        else:
+            # Idle, not now: the unit just left must reach the "This file"
+            # TM first.
+            self._delay_id = GLib.idle_add(self._start_query)
 
     # EVENT HANDLERS #
     def _on_cursor_changed(self, cursor):
@@ -291,6 +405,27 @@ class TMController(BaseController):
         if self.unit is None:
             return
 
+        # Arriving after a rest, not while moving fast.
+        now = time.monotonic()
+        gap = now - getattr(self, '_arrived_at', float('-inf'))
+        self._rested = gap >= self.QUERY_DELAY / 1000
+        self._arrived_at = now
+        main_controller = getattr(self, 'main_controller', None)
+        kind = getattr(getattr(main_controller, 'store_controller', None), 'arrival', None)
+        if kind in ('step', 'commit'):
+            last = getattr(self, '_key_moved_at', None)
+            if (
+                last is not None
+                and not getattr(self, '_released', True)
+                and (now - last) * 1000 < self.burst_threshold
+            ):
+                kind = 'burst'
+            self._key_moved_at = now
+            self._released = False
+        else:
+            self._key_moved_at = None
+        self._arrival, self._arrival_pending = kind, True
+        logging.debug('TM: %s arrival, %.0f ms after the last', kind, gap * 1000)
         self.view.summoned = False
         return self.update_suggestions()
 
@@ -323,6 +458,7 @@ class TMController(BaseController):
             self.storecursor.disconnect(self._cursor_changed_id)
         self.storecursor = None
         self._cursor_changed_id = 0
+        self._arrival_pending, self._release_wait = False, None
         self.view.hide()
 
     def _on_store_loaded(self, storecontroller):
@@ -339,6 +475,18 @@ class TMController(BaseController):
             return False
 
         GLib.idle_add(handle_first_unit)
+
+    def _on_release(self, _widget, event):
+        self._released = True
+        wait = getattr(self, '_release_wait', None)
+        if wait is not None and getattr(self, '_delay_id', None):
+            logging.debug(
+                'TM: let go (keyval %s); query in %d ms', getattr(event, 'keyval', '-'), wait
+            )
+            self._release_wait = None
+            GLib.source_remove(self._delay_id)
+            self._arm(wait)
+        return False
 
     def _on_editor_popup_toggled(self, unit_view, showing):
         if showing:

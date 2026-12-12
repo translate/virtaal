@@ -195,6 +195,28 @@ def test_rows_height_is_known_before_the_window_is_shown():
     tmwindow.destroy()
 
 
+def test_rows_height_counts_the_tm_source_label():
+    # A one-line machine translation's row is as tall as its vertical
+    # source label, not its text (#5298).
+    tmwindow = TMWindow(_fake_view())
+    match = {
+        'quality': 0,
+        'tmsource': 'Apertium',
+        'query_str': 'Open',
+        'source': 'Open',
+        'target': 'Abrir',
+    }
+    tmwindow.liststore.append([match, 'Abrir'])
+    measured = tmwindow.rows_height()
+
+    tmwindow.show_all()
+    _process_events()
+    row = tmwindow.treeview.get_background_area(Gtk.TreePath(0), tmwindow.tvc_match)
+
+    assert measured == row.height
+    tmwindow.destroy()
+
+
 def test_update_geometry_pops_down_when_there_is_room_below():
     window, _source, target = _make_source_and_target('top')
     tmwindow = _make_tmwindow_with_matches()

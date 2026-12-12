@@ -16,6 +16,7 @@ import os
 import sys
 import time
 import urllib.request
+import http
 
 COMMIT = "c0865a85eb67dc377f2cf8e8fe2c4fa9e53f0dcb"
 RAW = "https://raw.githubusercontent.com/LibreOffice/dictionaries/%s/" % COMMIT

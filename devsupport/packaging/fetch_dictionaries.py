@@ -49,7 +49,7 @@ def _get(url):
         try:
             with urllib.request.urlopen(url, timeout=60) as response:
                 return response.read()
-        except OSError:
+        except (OSError, http.client.IncompleteRead):
             if attempt == 3:
                 raise
             time.sleep(5 * (attempt + 1))

@@ -483,6 +483,7 @@ class Settings:
     }
     plugin_state = {
         "_helloworld": "disabled",
+        "_python_console": "disabled",
     }
     undo = {
         "depth": 10000,

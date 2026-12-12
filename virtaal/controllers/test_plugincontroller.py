@@ -282,7 +282,7 @@ def test_load_plugins_ignores_a_removed_plugin_in_the_config(monkeypatch, caplog
     monkeypatch.setattr(
         plugincontroller.pan_app.settings,
         'plugin_state',
-        {'_ipython_console': 'enabled', '_helloworld': 'disabled'},
+        {'_ipython_console': 'enabled', '_helloworld': 'disabled', '_python_console': 'enabled'},
     )
     monkeypatch.setattr(plugincontroller.pan_app, 'DEBUG', True)
     monkeypatch.setattr(plugincontroller.platform, 'is_frozen', False)

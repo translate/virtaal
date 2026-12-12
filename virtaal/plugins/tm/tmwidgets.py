@@ -90,10 +90,16 @@ class TMWindow(Gtk.Window):
         itr = self.liststore.get_iter_first()
         vert_sep = self.treeview.style_get_property('vertical-separator')
         while itr and self.liststore.iter_is_valid(itr):
-            # Measured from the renderer, not get_cell_area(): rows have no
+            # Measured from the renderers, not get_cell_area(): rows have no
             # area until the window is shown, and it must be placed before.
-            self.tvc_match.cell_set_cell_data(self.liststore, itr, False, False)
-            height += self.tvc_match.cell_get_size().height + vert_sep
+            # A row is as tall as its tallest cell.
+            row_height = 0
+            for column in self.treeview.get_columns():
+                if not column.get_visible():
+                    continue
+                column.cell_set_cell_data(self.liststore, itr, False, False)
+                row_height = max(row_height, column.cell_get_size().height)
+            height += row_height + vert_sep
             itr = self.liststore.iter_next(itr)
         # This seems necessary on some themes, but on others (like wimp and the
         # large inverse theme of GNOME, it causes the scrollbar to appear.

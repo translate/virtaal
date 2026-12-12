@@ -6,7 +6,7 @@
 # the AUTHORS.md file for copyright and authorship information.
 
 
-from gi.repository import Gdk, GLib, GObject, Gtk, Pango
+from gi.repository import Gdk, GObject, Gtk, Pango
 
 from virtaal.support.libi18n.numbers import format_percent
 from virtaal.views import markup, rendering
@@ -76,11 +76,13 @@ class TMWindow(Gtk.Window):
             _('TM Source'), self.tm_source_renderer, matchdata=0
         )
         self.tvc_tm_source.set_sizing(Gtk.TreeViewColumnSizing.AUTOSIZE)
+        self.tvc_tm_source.set_cell_data_func(self.tm_source_renderer, self._tm_source_data_func)
 
         treeview.append_column(self.tvc_perc)
         treeview.append_column(self.tvc_match)
         treeview.append_column(self.tvc_tm_source)
-        treeview.set_tooltip_column(1)
+        treeview.set_has_tooltip(True)
+        treeview.connect('query-tooltip', self._on_query_tooltip)
 
         return treeview
 
@@ -212,6 +214,31 @@ class TMWindow(Gtk.Window):
         window.get_toplevel().move_resize(x, y, width, height)
 
     # EVENT HANDLERS #
+    def _on_query_tooltip(self, treeview, x, y, keyboard_mode, tooltip):
+        found, x, y, model, path, itr = treeview.get_tooltip_context(x, y, keyboard_mode)
+        if not found:
+            return False
+        match_data, shortcut = model.get(itr, 0, 1)
+        at_pos = None if keyboard_mode else treeview.get_path_at_pos(x, y)
+        if at_pos and at_pos[1] is self.tvc_tm_source and match_data.get('tmsource'):
+            # The label may be shortened.
+            tooltip.set_text('\n'.join(filter(None, (match_data['tmsource'], shortcut))))
+            treeview.set_tooltip_cell(tooltip, path, self.tvc_tm_source, None)
+            return True
+        if not shortcut:
+            return False
+        tooltip.set_text(shortcut)
+        treeview.set_tooltip_row(tooltip, path)
+        return True
+
+    def _tm_source_data_func(self, column, cell_renderer, tree_model, iter, user_data):
+        # The label may be as long as the rest of the row is tall.
+        self.match_renderer.set_property('matchdata', tree_model.get_value(iter, 0))
+        cell_renderer.max_length = max(
+            renderer.get_preferred_height(self.treeview).natural_size
+            for renderer in (self.perc_renderer, self.match_renderer)
+        )
+
     def _percent_data_func(self, column, cell_renderer, tree_model, iter, user_data):
         match_data = tree_model.get_value(iter, 0)
         if match_data.get('quality', None) is not None:
@@ -240,6 +267,8 @@ class TMSourceColRenderer(Gtk.CellRenderer):
     }
 
     YPAD = 2
+    MIN_CHARS = 15
+    """A name too long for its row is still shown this many characters long."""
 
     # INITIALIZERS #
     def __init__(self, view):
@@ -247,18 +276,15 @@ class TMSourceColRenderer(Gtk.CellRenderer):
 
         self.view = view
         self.matchdata = None
+        self.max_length = 0
+        """The longest the label may be in pixels, or 0 for any length."""
 
     # INTERFACE METHODS #
     def do_get_size(self, widget, cell_area):
         if 'tmsource' not in self.matchdata:
             return 0, 0, 0, 0
-
-        label = Gtk.Label()
-        label.set_markup('<small>%s</small>' % GLib.markup_escape_text(self.matchdata['tmsource']))
-        label.get_pango_context().set_base_gravity(Pango.Gravity.AUTO)
-        label.set_angle(270)
-        size = label.get_layout().get_pixel_size()
-        return 0, 0, size.height, size.width + self.YPAD * 2
+        _layout, box = self._get_layout(widget)
+        return 0, 0, box.width, box.height + self.YPAD * 2
 
     def do_get_property(self, pspec):
         return getattr(self, pspec.name)
@@ -269,24 +295,47 @@ class TMSourceColRenderer(Gtk.CellRenderer):
     def do_render(self, window, widget, _background_area, cell_area, _flags):
         if 'tmsource' not in self.matchdata:
             return
-        x_offset = 0
-        y_offset = 0
+        layout, box = self._get_layout(widget)
+        x = cell_area.x - box.x
+        y = cell_area.y + self.YPAD - box.y
+        Gtk.render_layout(widget.get_style_context(), window, x, y, layout)
 
-        x = cell_area.x + x_offset
-        y = cell_area.y + y_offset + self.YPAD
-
-        label = Gtk.Label()
-        label.set_markup('<small>%s</small>' % GLib.markup_escape_text(self.matchdata['tmsource']))
-        label.get_pango_context().set_base_dir(Pango.Direction.TTB_LTR)
-        if widget.get_direction() == Gtk.TextDirection.RTL:
-            label.set_angle(90)
+    # METHODS #
+    def _get_layout(self, widget):
+        """The name's layout, turned on its side and shortened to fit, and
+        where it lands relative to where it is drawn."""
+        context = widget.create_pango_context()
+        matrix = Pango.Matrix()
+        matrix.xx = matrix.yy = 1.0
+        rtl = widget.get_direction() == Gtk.TextDirection.RTL
+        matrix.rotate(90 if rtl else 270)
+        context.set_matrix(matrix)
+        # As <small> markup would.
+        font = context.get_font_description().copy()
+        if font.get_size_is_absolute():
+            font.set_absolute_size(font.get_size() / 1.2)
         else:
-            label.set_angle(270)
-        label.set_xalign(0.5)
-        label.set_yalign(0.5)
-        layout = label.get_layout()
-        size = layout.get_pixel_size()
-        Gtk.render_layout(widget.get_style_context(), window, x + size.height, y, layout)
+            font.set_size(int(font.get_size() / 1.2))
+
+        layout = Pango.Layout(context)
+        layout.set_font_description(font)
+        # Each line is shortened on its own.
+        layout.set_text(self.matchdata['tmsource'], -1)
+        if self.max_length:
+            char_width = context.get_metrics(font, None).get_approximate_char_width()
+            length = (self.max_length - self.YPAD * 2) * Pango.SCALE
+            layout.set_width(max(length, self.MIN_CHARS * char_width))
+            layout.set_ellipsize(Pango.EllipsizeMode.END)
+
+        # Lines are aligned in the set width: a right-to-left one starts past 0.
+        logical = layout.get_pixel_extents()[1]
+        box = Gdk.Rectangle()
+        box.width, box.height = logical.height, logical.width
+        if rtl:
+            box.x, box.y = logical.y, -(logical.x + logical.width)
+        else:
+            box.x, box.y = -(logical.y + logical.height), logical.x
+        return layout, box
 
 
 class TMMatchRenderer(Gtk.CellRenderer):

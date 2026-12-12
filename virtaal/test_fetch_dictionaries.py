@@ -6,6 +6,7 @@
 # the AUTHORS.md file for copyright and authorship information.
 
 import hashlib
+import http.client
 import importlib.util
 import os
 import re
@@ -74,3 +75,50 @@ def test_pins_a_commit_not_a_branch():
         module.RAW
         == 'https://raw.githubusercontent.com/LibreOffice/dictionaries/%s/' % module.COMMIT
     )
+
+
+class _Response:
+    def __init__(self, read):
+        self.read = read
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _cut_off():
+    raise http.client.IncompleteRead(b"partial", 100)
+
+
+def _urlopen(reads, opened):
+    def urlopen(url, timeout):
+        opened.append(url)
+        return _Response(reads.pop(0))
+
+    return urlopen
+
+
+def test_retries_a_download_cut_off_mid_read(monkeypatch):
+    module = _fetch_dictionaries()
+    opened, sleeps = [], []
+    monkeypatch.setattr(
+        module.urllib.request, "urlopen", _urlopen([_cut_off, lambda: b"data"], opened)
+    )
+    monkeypatch.setattr(module.time, "sleep", sleeps.append)
+
+    assert module._get("https://example.org/a.dic") == b"data"
+    assert len(opened) == 2
+    assert sleeps == [5]
+
+
+def test_gives_up_after_four_cut_off_downloads(monkeypatch):
+    module = _fetch_dictionaries()
+    opened = []
+    monkeypatch.setattr(module.urllib.request, "urlopen", _urlopen([_cut_off] * 4, opened))
+    monkeypatch.setattr(module.time, "sleep", lambda seconds: None)
+
+    with pytest.raises(http.client.IncompleteRead):
+        module._get("https://example.org/a.dic")
+    assert len(opened) == 4

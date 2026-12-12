@@ -301,6 +301,20 @@ def test_settings_keeps_the_ignored_update_version(tmp_path):
     assert pan_app.Settings(str(path)).general['ignored_update_version'] == '1.1.0-beta1'
 
 
+def test_settings_disable_the_python_console_by_default(tmp_path):
+    path = tmp_path / "virtaal.ini"
+    path.write_text("", encoding='utf-8')
+
+    assert pan_app.Settings(str(path)).plugin_state['_python_console'] == 'disabled'
+
+
+def test_settings_keep_an_enabled_python_console(tmp_path):
+    path = tmp_path / "virtaal.ini"
+    path.write_text("[plugin_state]\n_python_console = enabled\n", encoding='utf-8')
+
+    assert pan_app.Settings(str(path)).plugin_state['_python_console'] == 'enabled'
+
+
 def test_save_config_round_trips_non_ascii_values(tmp_path):
     # save_config()'s own file open had no explicit encoding, so it
     # silently used the platform default (cp1252 on Windows) instead

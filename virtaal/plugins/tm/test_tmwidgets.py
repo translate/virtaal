@@ -5,6 +5,7 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import math
 import time
 import tracemalloc
 from types import SimpleNamespace
@@ -609,3 +610,175 @@ def test_a_long_suggestion_fits_in_the_tm_window(target):
         assert shown.endswith('…')
     finally:
         tmwindow.destroy()
+
+
+# #5300: a long TM source name is shortened to what the rest of its row
+# needs, so the row isn't as tall as the name is long.
+
+LONG_TM_SOURCE = 'This file\nApertium machine translation'
+
+
+def _tmwindow_with_tm_source(tmsource, quality=0, show=True):
+    tmwindow = TMWindow(_fake_view())
+    match = {
+        'quality': quality,
+        'tmsource': tmsource,
+        'query_str': 'Open',
+        'source': 'Open' if quality == 0 else 'Opened',
+        'target': 'Abrir',
+    }
+    tmwindow.liststore.append([match, 'Ctrl+1'])
+    if show:
+        tmwindow.show_all()
+        _process_events()
+    return tmwindow
+
+
+def _cell_heights(tmwindow):
+    itr = tmwindow.liststore.get_iter_first()
+    heights = []
+    for column in tmwindow.treeview.get_columns():
+        column.cell_set_cell_data(tmwindow.liststore, itr, False, False)
+        heights.append(column.cell_get_size().height)
+    return heights
+
+
+def _uncapped_height(tmsource, widget):
+    renderer = TMSourceColRenderer(view=None)
+    renderer.matchdata = {'tmsource': tmsource}
+    return renderer.do_get_size(widget, None)[3]
+
+
+@pytest.mark.usefixtures('destroy_new_windows')
+@pytest.mark.parametrize('quality', [0, 90])
+def test_a_long_tm_source_is_shortened_to_what_its_row_needs(quality):
+    tmwindow = _tmwindow_with_tm_source(LONG_TM_SOURCE, quality)
+    perc, match, source = _cell_heights(tmwindow)
+    row = tmwindow.treeview.get_background_area(Gtk.TreePath(0), tmwindow.tvc_match)
+
+    assert source < _uncapped_height(LONG_TM_SOURCE, tmwindow.treeview) * 2 // 3
+    assert tmwindow.rows_height() == row.height
+
+    renderer = tmwindow.tm_source_renderer
+    layout = renderer._get_layout(tmwindow.treeview)[0]
+    metrics = layout.get_context().get_metrics(layout.get_font_description(), None)
+    shortest = math.ceil(renderer.MIN_CHARS * metrics.get_approximate_char_width() / Pango.SCALE)
+    assert layout.is_ellipsized()
+    assert layout.get_width() >= renderer.MIN_CHARS * metrics.get_approximate_char_width()
+    assert source <= max(perc, match, shortest + renderer.YPAD * 2)
+    tmwindow.destroy()
+
+
+@pytest.mark.usefixtures('destroy_new_windows')
+def test_each_line_of_a_tm_source_is_shortened_on_its_own():
+    tmwindow = _tmwindow_with_tm_source(LONG_TM_SOURCE)
+    _cell_heights(tmwindow)
+    renderer = tmwindow.tm_source_renderer
+    layout = renderer._get_layout(tmwindow.treeview)[0]
+    renderer.matchdata = {'tmsource': 'This file'}
+    whole = renderer._get_layout(tmwindow.treeview)[0]
+
+    assert layout.get_line_count() == 2
+    assert not whole.is_ellipsized()
+    first_line = layout.get_line_readonly(0).get_pixel_extents()[1].width
+    assert first_line == whole.get_pixel_size().width
+    tmwindow.destroy()
+
+
+@pytest.mark.usefixtures('destroy_new_windows')
+@pytest.mark.parametrize(
+    'tmsource',
+    ['Amagama', 'amaGama', 'Apertium', 'Google', 'Moses', 'Local TM', 'Remote TM', 'This file'],
+)
+def test_a_short_tm_source_is_shown_whole_beside_a_one_line_suggestion(tmsource):
+    tmwindow = _tmwindow_with_tm_source(tmsource)
+    source = _cell_heights(tmwindow)[2]
+
+    assert not tmwindow.tm_source_renderer._get_layout(tmwindow.treeview)[0].is_ellipsized()
+    assert source == _uncapped_height(tmsource, tmwindow.treeview)
+    tmwindow.destroy()
+
+
+def _tooltip_over(tmwindow, column, monkeypatch):
+    treeview = tmwindow.treeview
+    area = treeview.get_cell_area(Gtk.TreePath(0), column)
+    x, y = treeview.convert_bin_window_to_widget_coords(
+        area.x + area.width // 2, area.y + area.height // 2
+    )
+    shown = []
+    monkeypatch.setattr(Gtk.Tooltip, 'set_text', lambda tooltip, text: shown.append(text))
+    tooltip = GObject.new(Gtk.Tooltip)
+    if not treeview.emit('query-tooltip', x, y, False, tooltip) or not shown:
+        return None
+    return shown[-1]
+
+
+@pytest.mark.usefixtures('destroy_new_windows')
+def test_the_tm_source_tooltip_is_the_whole_name_and_the_shortcut(monkeypatch):
+    tmwindow = _tmwindow_with_tm_source(LONG_TM_SOURCE)
+    source = tmwindow.tvc_tm_source
+
+    assert _tooltip_over(tmwindow, source, monkeypatch) == LONG_TM_SOURCE + '\nCtrl+1'
+    assert _tooltip_over(tmwindow, tmwindow.tvc_match, monkeypatch) == 'Ctrl+1'
+    # Only the first nine suggestions have a shortcut.
+    tmwindow.liststore.set_value(tmwindow.liststore.get_iter_first(), 1, '')
+    assert _tooltip_over(tmwindow, source, monkeypatch) == LONG_TM_SOURCE
+    tmwindow.destroy()
+
+
+def _tm_source_ink(direction, tmsource):
+    """Where a TM source is drawn in a realized view, and its cell there.
+
+    Drawn into GTK's own window: on Windows pycairo has its own cairo, and
+    GTK can't draw text into its surfaces."""
+
+    def render(matchdata):
+        liststore = Gtk.ListStore(GObject.TYPE_PYOBJECT)
+        liststore.append([matchdata])
+        view = Gtk.TreeView(model=liststore)
+        view.set_direction(direction)
+        view.set_headers_visible(False)
+        view.get_selection().set_mode(Gtk.SelectionMode.NONE)
+        # Rows as tall with the name as without it.
+        spacer = Gtk.CellRendererText()
+        spacer.set_fixed_size(-1, 100)
+        filler = Gtk.TreeViewColumn('', spacer)
+        filler.set_expand(True)
+        column = Gtk.TreeViewColumn('', TMSourceColRenderer(view=None), matchdata=0)
+        view.append_column(filler)
+        view.append_column(column)
+        window = Gtk.OffscreenWindow()
+        window.set_size_request(200, 200)
+        window.add(view)
+        window.show_all()
+        _process_events()
+        area = view.get_cell_area(Gtk.TreePath(0), column)
+        area.x, area.y = view.convert_bin_window_to_widget_coords(area.x, area.y)
+        area.x, area.y = view.translate_coordinates(window, area.x, area.y)
+        pixbuf = window.get_pixbuf()
+        window.destroy()
+        return pixbuf, area
+
+    blank, _area = render({})
+    drawn, cell = render({'tmsource': tmsource})
+    stride, channels = drawn.get_rowstride(), drawn.get_n_channels()
+    ink = [
+        (i % stride // channels, i // stride)
+        for i, (a, b) in enumerate(zip(drawn.get_pixels(), blank.get_pixels()))
+        if a != b and i % stride < drawn.get_width() * channels
+    ]
+    return ink, cell
+
+
+@pytest.mark.usefixtures('destroy_new_windows')
+@pytest.mark.parametrize('direction', [Gtk.TextDirection.LTR, Gtk.TextDirection.RTL])
+def test_tm_source_is_drawn_inside_its_cell(direction):
+    # Turned the other way in a right-to-left view, it was drawn above it.
+    ink, cell = _tm_source_ink(direction, 'Apertium')
+
+    xs, ys = [x for x, _ in ink], [y for _, y in ink]
+    assert ink
+    assert cell.x <= min(xs) and max(xs) < cell.x + cell.width
+    assert cell.y <= min(ys) and max(ys) < cell.y + cell.height
+    # On its side.
+    assert max(ys) - min(ys) > max(xs) - min(xs)

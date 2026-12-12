@@ -205,3 +205,68 @@ def test_handle_matches_treats_a_reply_of_another_shape_as_no_matches(reply):
 
     assert model.cache['hello'] is None
     assert emitted == []
+
+
+# Setting the server from Configure… (#1647).
+
+
+def _configured_model(monkeypatch, tmp_path):
+    from virtaal.plugins.tm._testhelpers import fake_controller
+    from virtaal.support import tmclient
+
+    monkeypatch.setattr('virtaal.common.pan_app.get_config_dir', lambda: str(tmp_path))
+    monkeypatch.setattr(tmclient.TMClient, 'set_virtaal_useragent', lambda self: None)
+    return TMModel('remotetm', fake_controller())
+
+
+def test_the_server_can_be_configured(monkeypatch, tmp_path):
+    model = _configured_model(monkeypatch, tmp_path)
+
+    assert model.configure_func == model.configure
+    assert [field.key for field in model.settings] == ['host', 'port']
+    assert model.tmclient.base_url == 'http://localhost:55555/tmserver'
+
+
+def test_a_new_server_is_used_at_once(monkeypatch, tmp_path):
+    model = _configured_model(monkeypatch, tmp_path)
+    model.cache = {'hello': [{'source': 'hello', 'target': 'Hallo'}]}
+
+    model.update_settings({'host': 'tm.example.org', 'port': '8080'})
+
+    assert model.tmclient.base_url == 'http://tm.example.org:8080/tmserver'
+    assert model.cache == {}
+    ini = (tmp_path / 'tm.ini').read_text()
+    assert 'host = tm.example.org' in ini and 'port = 8080' in ini
+
+
+def test_a_reply_from_the_previous_server_is_dropped(monkeypatch, tmp_path):
+    model = _configured_model(monkeypatch, tmp_path)
+    calls = []
+    model.tmclient = SimpleNamespace(translate_unit=lambda *a: calls.append(a))
+    emitted = []
+    model.connect('match-found', lambda m, q, r: emitted.append((q, r)))
+    model.query(None, _unit('hello'))
+
+    model.update_settings({'host': 'tm.example.org', 'port': '8080'})
+    calls[0][3](None, 'hello', [{'source': 'hello', 'target': 'Hallo'}])
+
+    assert emitted == [] and model.cache == {}
+
+
+def test_the_same_server_again_changes_nothing(monkeypatch, tmp_path):
+    model = _configured_model(monkeypatch, tmp_path)
+    client = model.tmclient
+
+    model.update_settings({'host': 'localhost', 'port': '55555'})
+
+    assert model.tmclient is client
+    assert not (tmp_path / 'tm.ini').exists()
+
+
+@pytest.mark.parametrize('name', ['localtm', 'amagama'])
+def test_a_subclass_with_its_own_server_is_not_configurable(name):
+    import importlib
+
+    model = importlib.import_module('virtaal.plugins.tm.models.' + name)
+
+    assert model.TMModel.settings == ()

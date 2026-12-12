@@ -7,6 +7,8 @@
 
 import functools
 
+from virtaal.views.widgets.settingsdialog import PORT, Field
+
 from .basetmmodel import BaseTMModel
 
 
@@ -25,12 +27,20 @@ class TMModel(BaseTMModel):
         # What virtaal.support.tmserver prints when it starts.
         "token": "",
     }
+    settings = (
+        # l10n: The name or IP address of the translation memory server
+        Field('host', _('_Host:'), required=True),
+        Field('port', _('_Port:'), PORT),
+    )
 
     # INITIALIZERS #
     def __init__(self, internal_name, controller):
         super().__init__(controller)
         self.internal_name = internal_name
         self.load_config()
+        self._connect()
+
+    def _connect(self):
         url = "http://%s:%s/tmserver" % (self.config["host"], self.config["port"])
 
         from virtaal.support import tmclient
@@ -39,6 +49,10 @@ class TMModel(BaseTMModel):
         self.tmclient.set_virtaal_useragent()
 
     # METHODS #
+    def apply_settings(self):
+        self.cache = {}
+        self._connect()
+
     def query(self, tmcontroller, unit):
         # We don't want to do lookups in case of misconfigurations like en->en
         if self.source_lang == self.target_lang:
@@ -55,13 +69,17 @@ class TMModel(BaseTMModel):
             if self.checker:
                 params['style'] = self.checker
             # A reply goes into the cache of its query, not one cleared since.
-            callback = functools.partial(self._handle_matches, cache=self.cache)
+            callback = functools.partial(
+                self._handle_matches, cache=self.cache, client=self.tmclient
+            )
             self.tmclient.translate_unit(
                 query_str, self.source_lang, self.target_lang, callback, params
             )
 
-    def _handle_matches(self, widget, query_str, matches, cache=None):
+    def _handle_matches(self, widget, query_str, matches, cache=None, client=None):
         """Handle the matches when returned from self.tmclient."""
+        if client is not None and client is not self.tmclient:
+            return
         if cache is None:
             cache = self.cache
         # A reply of another shape than a list of matches is no matches (#4437).

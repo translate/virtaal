@@ -742,7 +742,7 @@ def test_update_file_saves_first_when_the_user_confirms_the_save_prompt():
     controller = _controller_for_update_file(is_modified=True)
     controller.view.show_save_confirm_dialog = lambda: 'save'
     controller.save_file = lambda: calls.append('saved') or True
-    controller._store_controller.update_file = lambda filename, uri: calls.append(
+    controller._store_controller.update_file = lambda filename: calls.append(
         ('update', filename)
     )
 

@@ -178,7 +178,7 @@ class MainController(BaseController):
     )
 
     # METHODS #
-    def open_file(self, filename=None, uri='', forget_dir=False):
+    def open_file(self, filename=None, forget_dir=False):
         """Open the file given by C{filename}.
         @returns: The filename opened, or C{None} if an error has occurred."""
         # The wait below pumps the main loop, which can re-enter this
@@ -193,11 +193,11 @@ class MainController(BaseController):
             return None
         self._opening_file = True
         try:
-            return self._open_file(filename, uri, forget_dir)
+            return self._open_file(filename, forget_dir)
         finally:
             self._opening_file = False
 
-    def _open_file(self, filename, uri, forget_dir):
+    def _open_file(self, filename, forget_dir):
         # We might be a bit early for some of the other controllers, so
         # let's make it our problem and ensure the last ones are in the
         # main controller. Bounded, not an unconditional while - belt
@@ -239,13 +239,13 @@ class MainController(BaseController):
 
         try:
             with self.view.busy(_("Loading '%s'…") % os.path.basename(filename)):
-                self.store_controller.open_file(filename, uri, forget_dir=forget_dir)
+                self.store_controller.open_file(filename, forget_dir=forget_dir)
                 self.mode_controller.refresh_mode()
             return True
         except Exception as exc:
             import logging
 
-            logging.exception('MainController.open_file(filename="%s", uri="%s")' % (filename, uri))
+            logging.exception('MainController.open_file(filename="%s")' % filename)
             self.last_open_error = str(exc)
             self.show_error(
                 filename
@@ -398,7 +398,7 @@ class MainController(BaseController):
                 % {'error_message': str(exc)}
             )
 
-    def update_file(self, filename, uri=''):
+    def update_file(self, filename):
         """Update the current file using the file given by C{filename} as template.
         @returns: The filename opened, or C{None} if an error has occurred."""
         if self.store_controller.is_modified():
@@ -418,14 +418,14 @@ class MainController(BaseController):
                 return False
 
         try:
-            self.store_controller.update_file(filename, uri)
+            self.store_controller.update_file(filename)
             self.mode_controller.refresh_mode()
             return True
         except Exception as exc:
             import logging
 
             logging.exception(
-                'MainController.update_file(filename="%s", uri="%s")' % (filename, uri)
+                'MainController.update_file(filename="%s")' % filename
             )
             self.show_error(
                 _("Could not open file.\n\n%(error_message)s\n\nTry opening a different file.")

@@ -255,7 +255,7 @@ def test_open_file_with_no_filename_actually_opens_the_chosen_one(monkeypatch):
     opened = []
     controller._store_controller = SimpleNamespace(
         is_modified=lambda: False,
-        open_file=lambda filename, uri, forget_dir=False: opened.append(filename),
+        open_file=lambda filename, forget_dir=False: opened.append(filename),
         store=None,
     )
     controller._mode_controller = SimpleNamespace(refresh_mode=lambda: None)
@@ -551,7 +551,7 @@ def _controller_for_open_file(is_modified=False, store=None):
     controller._store_controller = SimpleNamespace(
         is_modified=lambda: is_modified,
         store=store,
-        open_file=lambda filename, uri, forget_dir=False: None,
+        open_file=lambda filename, forget_dir=False: None,
     )
     controller._mode_controller = SimpleNamespace(refresh_mode=lambda: None)
     controller.view = SimpleNamespace(busy=_not_busy)
@@ -569,7 +569,7 @@ def test_open_file_loads_the_file_while_the_view_shows_it_is_busy():
         calls.append('idle')
 
     controller.view.busy = busy
-    controller._store_controller.open_file = lambda filename, uri, forget_dir=False: calls.append(
+    controller._store_controller.open_file = lambda filename, forget_dir=False: calls.append(
         'opened'
     )
     controller._mode_controller.refresh_mode = lambda: calls.append('refreshed')
@@ -593,7 +593,7 @@ def test_open_file_saves_first_when_the_user_confirms_the_save_prompt():
     controller = _controller_for_open_file(is_modified=True)
     controller.view.show_save_confirm_dialog = lambda: 'save'
     controller.save_file = lambda: calls.append('saved') or True
-    controller._store_controller.open_file = lambda filename, uri, forget_dir=False: calls.append(
+    controller._store_controller.open_file = lambda filename, forget_dir=False: calls.append(
         ('opened', filename)
     )
 
@@ -618,7 +618,7 @@ def test_open_file_returns_false_when_the_save_itself_fails():
 def test_open_file_decodes_a_windows_file_uri():
     opened = []
     controller = _controller_for_open_file()
-    controller._store_controller.open_file = lambda filename, uri, forget_dir=False: opened.append(
+    controller._store_controller.open_file = lambda filename, forget_dir=False: opened.append(
         filename
     )
 
@@ -639,7 +639,7 @@ def test_open_file_decodes_a_windows_file_uri():
 def test_open_file_decodes_a_posix_file_uri(uri, path):
     opened = []
     controller = _controller_for_open_file()
-    controller._store_controller.open_file = lambda filename, uri, forget_dir=False: opened.append(
+    controller._store_controller.open_file = lambda filename, forget_dir=False: opened.append(
         filename
     )
 
@@ -651,7 +651,7 @@ def test_open_file_decodes_a_posix_file_uri(uri, path):
 def test_open_file_never_unquotes_a_plain_path():
     opened = []
     controller = _controller_for_open_file()
-    controller._store_controller.open_file = lambda filename, uri, forget_dir=False: opened.append(
+    controller._store_controller.open_file = lambda filename, forget_dir=False: opened.append(
         filename
     )
 
@@ -671,7 +671,7 @@ def test_open_file_reloads_the_currently_open_file_on_confirmation():
     opened = []
     controller = _controller_for_open_file(store=SimpleNamespace(get_filename=lambda: 'current.po'))
     controller.view.show_prompt_dialog = lambda **kwargs: True
-    controller._store_controller.open_file = lambda filename, uri, forget_dir=False: opened.append(
+    controller._store_controller.open_file = lambda filename, forget_dir=False: opened.append(
         filename
     )
 
@@ -708,7 +708,7 @@ def _controller_for_update_file(is_modified=False, store=None):
     controller._store_controller = SimpleNamespace(
         is_modified=lambda: is_modified,
         store=store,
-        update_file=lambda filename, uri: None,
+        update_file=lambda filename: None,
     )
     controller._mode_controller = SimpleNamespace(refresh_mode=lambda: None)
     controller.view = SimpleNamespace()
@@ -718,13 +718,13 @@ def _controller_for_update_file(is_modified=False, store=None):
 def test_update_file_succeeds_and_refreshes_the_mode():
     calls = []
     controller = _controller_for_update_file()
-    controller._store_controller.update_file = lambda filename, uri: calls.append((filename, uri))
+    controller._store_controller.update_file = lambda filename: calls.append(filename)
     controller._mode_controller.refresh_mode = lambda: calls.append('refreshed')
 
-    result = controller.update_file('template.pot', uri='http://x')
+    result = controller.update_file('template.pot')
 
     assert result is True
-    assert calls == [('template.pot', 'http://x'), 'refreshed']
+    assert calls == ['template.pot', 'refreshed']
 
 
 def test_update_file_returns_false_when_the_user_cancels_the_save_prompt():
@@ -775,7 +775,7 @@ def test_update_file_shows_an_error_on_failure():
     errors = []
     controller.view.show_error_dialog = lambda message, parent=None: errors.append(message)
 
-    def raise_missing(filename, uri):
+    def raise_missing(filename):
         raise OSError('nope')
 
     controller._store_controller.update_file = raise_missing

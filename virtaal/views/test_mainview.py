@@ -2247,7 +2247,7 @@ def test_open_recent_item_opens_an_existing_file():
 def test_open_recent_item_skips_a_missing_file():
     view = SimpleNamespace(
         controller=SimpleNamespace(
-            open_file=lambda display, uri: pytest.fail(
+            open_file=lambda filename: pytest.fail(
                 'should not open a file that no longer exists'
             )
         )

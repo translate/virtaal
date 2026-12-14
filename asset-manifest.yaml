@@ -1,3 +1,271 @@
+apertium:
+  pairs:
+  - - afr
+    - nld
+  - - ara
+    - mlt
+  - - ara
+    - mlt_translit
+  - - arg
+    - cat
+  - - arg
+    - cat_pre2017
+  - - arg
+    - spa
+  - - bel
+    - rus
+  - - bre
+    - fra
+  - - bul
+    - mkd
+  - - cat
+    - arg
+  - - cat
+    - eng
+  - - cat
+    - eng_US
+  - - cat
+    - epo
+  - - cat
+    - fra
+  - - cat
+    - ita
+  - - cat
+    - oci
+  - - cat
+    - oci_aran
+  - - cat
+    - por
+  - - cat
+    - por_BR
+  - - cat
+    - por_PTpre1990
+  - - cat
+    - ron
+  - - cat
+    - spa
+  - - cat
+    - srd
+  - - crh
+    - tur
+  - - cym
+    - eng
+  - - dan
+    - nno
+  - - dan
+    - nob
+  - - dan
+    - swe
+  - - eng
+    - cat
+  - - eng
+    - cat_iec2017
+  - - eng
+    - cat_valencia
+  - - eng
+    - cat_valencia_iec2017
+  - - eng
+    - cat_valencia_uni
+  - - eng
+    - cat_valencia_uni_iec2017
+  - - eng
+    - epo
+  - - eng
+    - glg
+  - - eng
+    - hbs
+  - - eng
+    - hbs_BS
+  - - eng
+    - hbs_HR
+  - - eng
+    - hbs_SR
+  - - eng
+    - spa
+  - - epo
+    - eng
+  - - eus
+    - eng
+  - - eus
+    - spa
+  - - fra
+    - cat
+  - - fra
+    - cat_pre2017
+  - - fra
+    - epo
+  - - fra
+    - frp
+  - - fra
+    - oci
+  - - fra
+    - oci_gascon
+  - - fra
+    - spa
+  - - frp
+    - fra
+  - - glg
+    - eng
+  - - glg
+    - por
+  - - glg
+    - spa
+  - - hbs
+    - eng
+  - - hbs
+    - mkd
+  - - hbs
+    - slv
+  - - hin
+    - urd
+  - - ind
+    - zlm
+  - - isl
+    - eng
+  - - isl
+    - swe
+  - - ita
+    - cat
+  - - ita
+    - cat_pre2017
+  - - ita
+    - spa
+  - - ita
+    - srd
+  - - kaz
+    - tat
+  - - mkd
+    - bul
+  - - mkd
+    - eng
+  - - mkd
+    - hbs_BS
+  - - mkd
+    - hbs_HR
+  - - mkd
+    - hbs_SR
+  - - mlt
+    - ara
+  - - nld
+    - afr
+  - - nno
+    - dan
+  - - nno
+    - nno_e
+  - - nno
+    - nob
+  - - nno
+    - swe
+  - - nno_e
+    - nno
+  - - nob
+    - dan
+  - - nob
+    - nno
+  - - nob
+    - nno_e
+  - - nob
+    - swe
+  - - oci
+    - cat
+  - - oci
+    - fra
+  - - oci
+    - spa
+  - - oci_aran
+    - cat
+  - - oci_aran
+    - spa
+  - - oci_gascon
+    - fra
+  - - pol
+    - szl
+  - - por
+    - cat
+  - - por
+    - cat_pre2017
+  - - por
+    - glg
+  - - por
+    - spa
+  - - ron
+    - cat
+  - - ron
+    - cat_iec2017
+  - - ron
+    - spa
+  - - rus
+    - bel
+  - - rus
+    - ukr
+  - - slv
+    - hbs
+  - - slv
+    - hbs_BS
+  - - slv
+    - hbs_HR
+  - - slv
+    - hbs_SR
+  - - sme
+    - nob
+  - - spa
+    - arg
+  - - spa
+    - ast
+  - - spa
+    - cat
+  - - spa
+    - cat_iec2017
+  - - spa
+    - cat_valencia
+  - - spa
+    - cat_valencia_iec2017
+  - - spa
+    - cat_valencia_uni
+  - - spa
+    - cat_valencia_uni_iec2017
+  - - spa
+    - eng
+  - - spa
+    - eng_US
+  - - spa
+    - epo
+  - - spa
+    - fra
+  - - spa
+    - glg
+  - - spa
+    - ita
+  - - spa
+    - oci
+  - - spa
+    - oci_aran
+  - - spa
+    - por
+  - - spa
+    - por_BR
+  - - srd
+    - ita
+  - - swe
+    - dan
+  - - swe
+    - isl
+  - - swe
+    - nno
+  - - swe
+    - nob
+  - - szl
+    - pol
+  - - tat
+    - kaz
+  - - tur
+    - crh
+  - - ukr
+    - rus
+  - - urd
+    - hin
+  - - zlm
+    - ind
 autocorrect:
   af_ZA:
     files:

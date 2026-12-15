@@ -1620,7 +1620,7 @@ msgstr "అనువాద కోశ సలహాలు"
 
 #. l10n: Try to keep this as short as possible.
 #: virtaal/plugins/tm/models/amagama.py
-msgid "Amagama"
+msgid "amaGama"
 msgstr "అమగమ"
 
 #: virtaal/plugins/tm/models/amagama.py

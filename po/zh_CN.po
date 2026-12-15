@@ -1608,8 +1608,8 @@ msgstr "翻译记忆库建议"
 
 #. l10n: Try to keep this as short as possible.
 #: virtaal/plugins/tm/models/amagama.py
-msgid "Amagama"
-msgstr "Amagama"
+msgid "amaGama"
+msgstr "amaGama"
 
 #: virtaal/plugins/tm/models/amagama.py
 msgid "Previous translations for Free and Open Source Software"

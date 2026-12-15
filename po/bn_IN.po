@@ -1641,7 +1641,7 @@ msgstr "অনুবাদের মেমরি থেকে প্রাপ্
 
 #. l10n: Try to keep this as short as possible.
 #: virtaal/plugins/tm/models/amagama.py
-msgid "Amagama"
+msgid "amaGama"
 msgstr "আমাগামা"
 
 #: virtaal/plugins/tm/models/amagama.py

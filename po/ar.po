@@ -1602,7 +1602,7 @@ msgstr "اقتراحات ذاكرة الترجمة"
 
 #. l10n: Try to keep this as short as possible.
 #: virtaal/plugins/tm/models/amagama.py
-msgid "Amagama"
+msgid "amaGama"
 msgstr "أماجما"
 
 #: virtaal/plugins/tm/models/amagama.py

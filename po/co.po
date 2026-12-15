@@ -1579,7 +1579,8 @@ msgstr "Suggestioni di memoria di traduzzione"
 
 #. l10n: Try to keep this as short as possible.
 #: virtaal/plugins/tm/models/amagama.py
-msgid "Amagama"
+#, fuzzy
+msgid "amaGama"
 msgstr "Omonimu"
 
 #: virtaal/plugins/tm/models/amagama.py

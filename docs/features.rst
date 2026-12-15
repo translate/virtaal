@@ -63,7 +63,7 @@ Virtaal will make you more productive
   - Alternative translations (previous msgid in PO, or alt-trans in XLIFF)
   - Previously saved translations
   - A team / office TM server
-  - :doc:`Amagama <amagama>`
+  - :doc:`amaGama <amagama>`
 
 - Machine translation
 

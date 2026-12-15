@@ -256,7 +256,6 @@ domains:
     - Add Term "%(selection)s"…
     - All Files
     - All Supported Files
-    - Amagama
     - Blank
     - Brackets
     - Choose a Translation File
@@ -327,6 +326,7 @@ domains:
     - _New Language Pair…
     - _Regular expression
     - _Save
+    - amaGama
     - printf()
     '2':
     - '%(language)s - %(endonym)s'

@@ -119,10 +119,10 @@ def test_accept_response_defaults_a_missing_tmsource_to_the_models_display_name(
     controller = _make_controller()
 
     controller.accept_response(
-        _tmmodel('Amagama'), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': 90}]
+        _tmmodel('amaGama'), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': 90}]
     )
 
-    assert controller.matches[0]['tmsource'] == 'Amagama'
+    assert controller.matches[0]['tmsource'] == 'amaGama'
 
 
 def test_accept_response_adds_a_genuinely_new_match_and_displays_it():

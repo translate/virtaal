@@ -13,10 +13,10 @@ class TMModel(remotetm.TMModel):
     """This is the translation memory model."""
 
     __gtype_name__ = 'AmagamaTMModel'
-    display_name = _('Amagama')
+    display_name = _('amaGama')
     description = _('Previous translations for Free and Open Source Software')
     # l10n: Try to keep this as short as possible.
-    shortname = _('Amagama')
+    shortname = _('amaGama')
     online_service = 'amaGama'
 
     default_config = {

@@ -205,6 +205,14 @@ class TMWindow(Gtk.Window):
             else:
                 y = max(geom.y, min(below_y, geom.y + geom.height - height))
 
+        # GTK keeps a window that may show a scroll bar at least as tall as
+        # the scroll bar, which leaves white below a short row: hide it when
+        # all the rows fit, and keep it when the window is cut shorter.
+        fits = height >= rows_height + shadow_border.top + shadow_border.bottom
+        self.scrolled_window.set_policy(
+            Gtk.PolicyType.NEVER, Gtk.PolicyType.EXTERNAL if fits else Gtk.PolicyType.AUTOMATIC
+        )
+
         # logging.debug('TMWindow.update_geometry(%dx%d +%d+%d)' % (width, height, x, y))
         self.move(x, y)
         self.resize(width, height)

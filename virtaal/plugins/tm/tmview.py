@@ -319,7 +319,7 @@ class TMView(BaseView, GObjectWrapper):
             return  # This window is already visible
         if not len(self.tmwindow.liststore):
             return  # Nothing to show
-        if not self._may_show_tmwindow:
+        if not self._may_show_tmwindow or self._dialog_open():
             self._should_show_tmwindow = True
             return
         self._follow_editor()
@@ -332,6 +332,14 @@ class TMView(BaseView, GObjectWrapper):
         self.tmwindow.show_all()
         self.isvisible = True
         self._should_show_tmwindow = False
+
+    @staticmethod
+    def _dialog_open():
+        """Whether a modal dialog, such as Settings, is in front of the
+        main window: macOS can make the main window active under it."""
+        grab = Gtk.grab_get_current()
+        window = grab.get_toplevel() if grab is not None else None
+        return isinstance(window, Gtk.Window) and window.get_modal()
 
     def update_geometry(self):
         """Update the TM window's position and size."""

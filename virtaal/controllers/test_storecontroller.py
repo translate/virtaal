@@ -1088,7 +1088,7 @@ def test_update_file_refuses_when_no_file_is_open():
     controller.open_file = lambda *a, **k: pytest.fail('opened the template as a file')
 
     with pytest.raises(ValueError):
-        controller.update_file("new.pot", uri="file:///new.pot")
+        controller.update_file("new.pot")
 
 
 def test_update_file_replaces_the_cursor_on_an_already_open_store(tmp_path):

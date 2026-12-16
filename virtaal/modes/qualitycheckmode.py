@@ -5,10 +5,9 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
-import locale
-
 from gi.repository import Gtk
 
+from virtaal.common.utils import collation_key
 from virtaal.views.widgets.popupmenubutton import (
     POS_NW_SW,
     PopupMenuButton,
@@ -142,7 +141,7 @@ class QualityCheckMode(BaseMode):
             mi.destroy()
         assert not menu.get_children()
         self._menuitem_checks = {}
-        for check_name, display_name in sorted(self.checks_names.items(), key=lambda x: locale.strxfrm(x[1])):
+        for check_name, display_name in sorted(self.checks_names.items(), key=lambda x: collation_key(x[1])):
             #l10n: %s is the name of the check and must be first. %d is the number of failures
             menuitem = Gtk.CheckMenuItem(label="%s (%d)" % (display_name, len(self.stats.get(check_name, []))))
             menuitem.set_active(check_name in self.filter_checks)

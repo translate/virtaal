@@ -5,12 +5,11 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
-import locale
-
 from gi.repository import Gdk, GLib, Gtk, Pango
 from translate.storage import factory as store_factory
 
 from virtaal.common import SignalTracker
+from virtaal.common.utils import collation_key
 from virtaal.views.baseview import BaseView
 from virtaal.views.theme import current_theme, set_widget_bg_color
 from virtaal.views.widgets.wordatcursor import WordAtCursorSelector
@@ -230,7 +229,7 @@ class FileSelectDialog:
         dlg.add_filter(all_supported_filter)
         supported_files_dict = dict([ (_(name), (extension, mimetype)) for name, extension, mimetype in store_factory.supported_files() ])
         supported_file_names = list(supported_files_dict.keys())
-        supported_file_names.sort(key=locale.strxfrm)
+        supported_file_names.sort(key=collation_key)
         for name in supported_file_names:
             extensions, mimetypes = supported_files_dict[name]
             #XXX: we can't open generic .csv formats, so listing it is probably

@@ -5,12 +5,12 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
-import locale
 import logging
 
 from gi.repository import GLib, Gtk, Pango
 
 from virtaal.common.platform import platform
+from virtaal.common.utils import collation_key
 from virtaal.models.langmodel import LanguageModel
 
 from .baseview import BaseView
@@ -40,7 +40,7 @@ class LanguageView(BaseView):
         from .widgets.langadddialog import LanguageAddDialog
         from .widgets.langselectdialog import LanguageSelectDialog
         langs = [LanguageModel(lc) for lc in LanguageModel.languages]
-        langs.sort(key=lambda x: locale.strxfrm(x.name))
+        langs.sort(key=lambda x: collation_key(x.name))
         self.select_dialog = LanguageSelectDialog(langs, parent=self.controller.main_controller.view.main_window)
         self.select_dialog.btn_add.connect('clicked', self._on_addlang_clicked)
         self.select_dialog.btn_edit.connect('clicked', self._on_editlang_clicked)
@@ -165,7 +165,7 @@ class LanguageView(BaseView):
         # Reload the language data in the selection dialog.
         self.select_dialog.clear_langs()
         langs = [LanguageModel(lc) for lc in LanguageModel.languages]
-        langs.sort(key=lambda x: locale.strxfrm(x.name))
+        langs.sort(key=lambda x: collation_key(x.name))
         self.select_dialog.update_languages(langs)
         self.select_dialog.select_target_lang(code)
 

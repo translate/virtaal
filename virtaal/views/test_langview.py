@@ -229,6 +229,24 @@ def test_create_dialogs_wires_the_add_button_to_on_addlang_clicked(monkeypatch):
     assert len(calls) == 1
 
 
+def test_create_dialogs_lists_a_language_name_with_a_ring(restore_languages, c_collation, strxfrm_fails_on_aring):
+    LanguageModel('en')  # LanguageModel.languages populates lazily on first real use
+    LanguageModel.languages.clear()
+    LanguageModel.languages.update(
+        {
+            'zu': ('Zulu', 2, 'n != 1'),
+            'sv_AX': ('Åländska', 2, 'n != 1'),
+            'af': ('Afrikaans', 2, 'n != 1'),
+        }
+    )
+    view = _make_view()
+
+    view._create_dialogs()
+
+    # Code-point order under the C collation, as strxfrm gave.
+    assert [row[0] for row in view.select_dialog.lst_langs_tgt] == ['Afrikaans', 'Zulu', 'Åländska']
+
+
 # _on_addlang_clicked() #
 
 def _fake_add_dialog(run_result=True, error=None, langname='Klingon', langcode='tlh', nplurals=2, plural='n != 1'):
@@ -289,6 +307,21 @@ def test_on_addlang_clicked_registers_a_new_language():
     finally:
         LanguageModel.languages.clear()
         LanguageModel.languages.update(original_languages)
+
+
+def test_on_addlang_clicked_sorts_a_new_name_with_a_ring(restore_languages, c_collation, strxfrm_fails_on_aring):
+    LanguageModel('en')  # LanguageModel.languages populates lazily on first real use
+    LanguageModel.languages.clear()
+    LanguageModel.languages.update({'zu': ('Zulu', 2, 'n != 1'), 'af': ('Afrikaans', 2, 'n != 1')})
+    view = _make_view()
+    view.add_dialog = _fake_add_dialog(langname='Åländska', langcode='sv_AX')
+    view.select_dialog = _fake_select_dialog()
+    shown = []
+    view.select_dialog.update_languages = shown.extend
+
+    view._on_addlang_clicked(None)
+
+    assert [lang.name for lang in shown] == ['Afrikaans', 'Zulu', 'Åländska']
 
 
 # _on_editlang_clicked() #

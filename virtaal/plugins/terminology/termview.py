@@ -5,9 +5,8 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
-import locale
-
 from virtaal.common import SignalTracker
+from virtaal.common.utils import collation_key
 from virtaal.views.baseview import BaseView
 from virtaal.views.placeablesguiinfo import StringElemGUI
 from virtaal.views.theme import is_inverse
@@ -35,7 +34,7 @@ class TerminologyGUIInfo(StringElemGUI):
     def get_insert_candidates(self):
         if len(self.elem.translations) > 1:
             # translations comes from a set(), so sort for a stable order (#3912).
-            return sorted(self.elem.translations, key=locale.strxfrm)
+            return sorted(self.elem.translations, key=collation_key)
         return None
 
     @classmethod

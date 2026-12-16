@@ -5,6 +5,18 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import functools
+import locale
+
+# Not strxfrm: on macOS it fails (EINVAL) for some letters, such as Å.
+_strcoll_key = functools.cmp_to_key(lambda a, b: locale.strcoll(a, b))
+
+
+def collation_key(text):
+    """Sort key for names shown in a list: the locale's collation."""
+    return _strcoll_key(text)
+
+
 def get_bytes(string):
     if isinstance(string, str):
         return string.encode()

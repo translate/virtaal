@@ -39,11 +39,12 @@ class WordAtCursorSelector:
             signal_tracker.connect(unitview, 'targets-created', connect)
 
     def on_button_press(self, textbox, event):
-        # Only the right-click that's about to open the context menu -
-        # capturing every click would leave a stale position behind
-        # for a later keyboard-triggered menu (Shift+F10/Menu key)
-        # that never involved a click at all.
-        if event.button == 3:
+        # Only the click that's about to open the context menu - a
+        # right-click, or Ctrl-click on macOS (#5337) - capturing every
+        # click would leave a stale position behind for a later
+        # keyboard-triggered menu (Shift+F10/Menu key) that never
+        # involved a click at all.
+        if event.triggers_context_menu():
             self._pending_click_iter = self._iter_at_event(textbox, event)
         return False
 

@@ -1,7 +1,7 @@
 {
  "format": 1,
- "generated": "2026-12-07T08:01:00Z",
- "commit": "8af9b97d297b83bf7676366cbf278c3ba8f5ca99",
+ "generated": "2026-12-16T00:13:31Z",
+ "commit": "2746e5d029a18dcc4d3733d3af461cc56f24e7bf",
  "tolerance": 3,
  "fifty_percent_until": "1.1",
  "libraries": true,
@@ -94,7 +94,7 @@
    "name": "Corsican",
    "endonym": "corsu",
    "core_missing": 0,
-   "rest_missing": 0,
+   "rest_missing": 1,
    "needed": 0,
    "level2_missing": 0,
    "level3_missing": 0,
@@ -475,5 +475,5 @@
    "ships": "50%"
   }
  ],
- "packs": "https://github.com/translate/virtaal/actions/runs/47776048682"
+ "packs": "https://github.com/translate/virtaal/actions/runs/49680834262"
 }

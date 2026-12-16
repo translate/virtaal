@@ -240,6 +240,37 @@ def test_create_dialogs_wires_the_add_button_to_on_addlang_clicked(monkeypatch):
     assert len(calls) == 1
 
 
+def test_create_dialogs_lists_languages_ignoring_case_and_accents(monkeypatch, c_collation):
+    names = {
+        'zu': 'Zulu',
+        'de': 'isi-Jalimani',
+        'af': 'Afrikaans',
+        'xh': 'isiXhosa',
+        'ca': 'Ças',
+        'ceb': 'Cebuano',
+    }
+
+    class FakeLanguageModel(SimpleNamespace):
+        languages = names
+
+        def __init__(self, code):
+            super().__init__(name=names[code], code=code)
+
+    monkeypatch.setattr(langview, 'LanguageModel', FakeLanguageModel)
+    view = _make_view()
+
+    view._create_dialogs()
+
+    assert [row[0] for row in view.select_dialog.lst_langs_tgt] == [
+        'Afrikaans',
+        'Ças',
+        'Cebuano',
+        'isi-Jalimani',
+        'isiXhosa',
+        'Zulu',
+    ]
+
+
 # _on_addlang_clicked() #
 
 

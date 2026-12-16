@@ -103,3 +103,20 @@ def test_select_target_lang_leaves_the_source_list_alone():
     assert dialog.get_selected_target_lang() == 'zu'
     assert dialog.get_selected_source_lang() == ''
     assert dialog.tvw_targetlang.get_cursor()[0].get_indices() == [2]
+
+
+def test_sorting_by_name_ignores_case_and_accents(c_collation):
+    names = ['Zulu', 'isi-Jalimani', 'Afrikaans', 'isiXhosa', 'Ças', 'Cebuano']
+    langs = [SimpleNamespace(name=name, code=str(i)) for i, name in enumerate(names)]
+    dialog = LanguageSelectDialog(languages=langs)
+
+    dialog.lst_langs_tgt.set_sort_column_id(0, Gtk.SortType.ASCENDING)
+
+    assert [row[0] for row in dialog.lst_langs_tgt] == [
+        'Afrikaans',
+        'Ças',
+        'Cebuano',
+        'isi-Jalimani',
+        'isiXhosa',
+        'Zulu',
+    ]

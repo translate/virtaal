@@ -5,6 +5,51 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import functools
+import locale
+import unicodedata
+
+# Not strxfrm: on macOS it fails (EINVAL) for some letters, such as Å.
+_strcoll_key = functools.cmp_to_key(lambda a, b: locale.strcoll(a, b))
+
+
+# The combining accents NFKD splits off Latin, Greek and Cyrillic letters;
+# other marks, such as Indic vowel signs and viramas, are letters' parts.
+_ACCENTS = (
+    (0x0300, 0x036F),
+    (0x1AB0, 0x1AFF),
+    (0x1DC0, 0x1DFF),
+    (0x20D0, 0x20FF),
+    (0xFE20, 0xFE2F),
+)
+
+
+def _is_accent(c):
+    return any(low <= ord(c) <= high for low, high in _ACCENTS)
+
+
+# Letters with a stroke or bar that NFKD doesn't split off their base.
+_STROKED = str.maketrans('øØłŁđĐħĦŧŦƀƗɨ', 'oOlLdDhHtTbIi')
+
+
+def _folded(text):
+    decomposed = unicodedata.normalize('NFKD', text.translate(_STROKED))
+    return ''.join(c for c in decomposed if not _is_accent(c)).casefold()
+
+
+def _is_letter_part(c):
+    return c.isalnum() or unicodedata.category(c).startswith('M')
+
+
+def collation_key(text):
+    """Sort key for names shown in a list: the locale's collation, or
+    under the C locale, where that is code-point order, letters and digits
+    first with case and accents ignored, then punctuation, then case."""
+    if locale.setlocale(locale.LC_COLLATE).split('.')[0] in ('C', 'POSIX'):
+        folded = _folded(text)
+        return (''.join(c for c in folded if _is_letter_part(c)), folded, text)
+    return (_strcoll_key(text), text)
+
 
 def get_bytes(string):
     if isinstance(string, str):

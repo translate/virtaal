@@ -5,12 +5,12 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
-import locale
 import logging
 
 from gi.repository import GLib, Gtk, Pango
 
 from virtaal.common.platform import platform
+from virtaal.common.utils import collation_key
 from virtaal.models.langmodel import LanguageModel
 
 from .baseview import BaseView
@@ -23,6 +23,12 @@ PAIR_WIDTH_CHARS = 60
 def _limit_width(label):
     label.set_ellipsize(Pango.EllipsizeMode.END)
     label.set_max_width_chars(PAIR_WIDTH_CHARS)
+
+
+def _sorted_languages():
+    langs = [LanguageModel(lc) for lc in LanguageModel.languages]
+    langs.sort(key=lambda lang: collation_key(lang.name))
+    return langs
 
 
 class LanguageView(BaseView):
@@ -40,10 +46,8 @@ class LanguageView(BaseView):
         from .widgets.langadddialog import LanguageAddDialog
         from .widgets.langselectdialog import LanguageSelectDialog
 
-        langs = [LanguageModel(lc) for lc in LanguageModel.languages]
-        langs.sort(key=lambda x: locale.strxfrm(x.name))
         self.select_dialog = LanguageSelectDialog(
-            langs, parent=self.controller.main_controller.view.main_window
+            _sorted_languages(), parent=self.controller.main_controller.view.main_window
         )
         self.select_dialog.btn_add.connect('clicked', self._on_addlang_clicked)
         self.select_dialog.btn_edit.connect('clicked', self._on_editlang_clicked)
@@ -167,9 +171,7 @@ class LanguageView(BaseView):
 
         # Reload the language data in the selection dialog.
         self.select_dialog.clear_langs()
-        langs = [LanguageModel(lc) for lc in LanguageModel.languages]
-        langs.sort(key=lambda x: locale.strxfrm(x.name))
-        self.select_dialog.update_languages(langs)
+        self.select_dialog.update_languages(_sorted_languages())
         self.select_dialog.select_target_lang(code)
 
     def _on_editlang_clicked(self, button):

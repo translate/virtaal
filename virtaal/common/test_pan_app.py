@@ -773,6 +773,34 @@ def test_get_available_ui_languages_falls_back_to_the_code_for_an_unknown_langua
     assert langs['zzz'] == 'zzz'
 
 
+def test_get_available_ui_languages_sorts_ignoring_case_and_accents(
+    tmp_path, monkeypatch, c_collation
+):
+    # Zulu names languages in lowercase: German is "isi-Jalimani".
+    names = {
+        'af': 'Afrikaans',
+        'ca': 'Ças',
+        'ceb': 'Cebuano',
+        'de': 'isi-Jalimani',
+        'xh': 'isiXhosa',
+        'zu': 'Zulu',
+    }
+    locale_dir = tmp_path / 'prefix' / 'share' / 'locale'
+    for code in names:
+        (locale_dir / code / 'LC_MESSAGES').mkdir(parents=True)
+        (locale_dir / code / 'LC_MESSAGES' / 'virtaal.mo').write_bytes(b'x')
+    monkeypatch.setattr(pan_app.platform, 'locale_dir', str(locale_dir))
+    monkeypatch.setattr(pan_app, '_repo_root', lambda: str(tmp_path / 'repo'))
+    monkeypatch.setattr(
+        'virtaal.support.translate_compat.tr_lang',
+        lambda langcode=None: lambda name, code: names[code],
+    )
+
+    langs = [name for code, name in pan_app.get_available_ui_languages()]
+
+    assert langs == ['Afrikaans', 'Ças', 'Cebuano', 'isi-Jalimani', 'isiXhosa', 'Zulu']
+
+
 def test_get_available_ui_languages_excludes_pseudo_translations(tmp_path, monkeypatch):
     # devsupport/pseudo-translation's own generated locales - a testing
     # aid, not a real language a user would pick in Preferences.

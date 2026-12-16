@@ -343,8 +343,30 @@ def test_update_geometry_shrinks_below_when_neither_side_fits():
     top, bottom = _popup_span(tmwindow)
     assert top >= _bottom(target)
     assert bottom - top < tmwindow.MAX_HEIGHT
+    assert tmwindow.scrolled_window.get_policy()[1] == Gtk.PolicyType.AUTOMATIC
 
     tmwindow.destroy()
+    window.destroy()
+
+
+@pytest.mark.usefixtures('destroy_new_windows')
+@pytest.mark.parametrize('tmsource', ['DeepL', 'Google', 'Apertium'])
+def test_update_geometry_fits_a_one_line_suggestion_with_a_short_tm_source(tmsource):
+    # The window was never shorter than its scroll bar, leaving a blank
+    # strip below a shorter row.
+    window, _source, target = _make_source_and_target('top')
+    tmwindow = _tmwindow_with_tm_source(tmsource)
+
+    tmwindow.update_geometry(target)
+    for _ in range(20):
+        _process_events()
+        time.sleep(0.01)
+
+    row = tmwindow.treeview.get_background_area(Gtk.TreePath(0), tmwindow.tvc_match)
+    border = tmwindow.scrolled_window.get_style_context().get_border(Gtk.StateFlags.NORMAL)
+    assert tmwindow.rows_height() == row.height
+    assert tmwindow.get_allocated_height() == row.height + border.top + border.bottom
+    assert _cell_heights(tmwindow)[2] == _uncapped_height(tmsource, tmwindow.treeview)
     window.destroy()
 
 

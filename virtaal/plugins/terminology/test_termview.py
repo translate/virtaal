@@ -41,6 +41,13 @@ def test_get_insert_candidates_lists_translations_in_sorted_order():
     assert info.get_insert_candidates() == ['argief', 'dokument', 'lêer']
 
 
+def test_get_insert_candidates_sorts_a_translation_starting_with_a_ring(c_collation, strxfrm_fails_on_aring):
+    # Swedish glossary translations; macOS's strxfrm fails for "Å".
+    info = TerminologyGUIInfo(_term_elem(['Åtgärd', 'Ziffra', 'Aktivitet']), textbox=None)
+
+    assert info.get_insert_candidates() == ['Aktivitet', 'Ziffra', 'Åtgärd']
+
+
 class _FakeStyleContext:
     def __init__(self, found_theme_base):
         self._found_theme_base = found_theme_base

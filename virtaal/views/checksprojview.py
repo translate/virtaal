@@ -5,10 +5,9 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
-import locale
-
 from gi.repository import Gtk
 
+from virtaal.common.utils import collation_key
 from virtaal.views.widgets.popupmenubutton import PopupMenuButton
 
 from .baseview import BaseView
@@ -30,7 +29,7 @@ class ChecksProjectView(BaseView):
         for checkercode in self.controller.checker_info:
             checkername = self.controller._checker_code_to_name[checkercode]
             names.append(checkername)
-        for checkername in sorted(names, key=locale.strxfrm):
+        for checkername in sorted(names, key=collation_key):
             mitem = Gtk.MenuItem(label=checkername)
             mitem.show()
             mitem.connect('activate', self._on_menu_item_activate)

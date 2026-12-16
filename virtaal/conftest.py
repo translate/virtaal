@@ -33,10 +33,12 @@ expect them to show up in _seen_messages.
 """
 
 import builtins
+import errno
 import faulthandler
 import gc
 import gettext
 import json
+import locale
 import os
 import signal
 import subprocess
@@ -447,6 +449,33 @@ def _no_stats_cache_fill(monkeypatch):
     stats cache. test_statsworker.py tests the real one."""
     from virtaal.support import statsworker
     monkeypatch.setattr(statsworker, 'fill_in_background', lambda filename: None)
+
+
+@pytest.fixture
+def c_collation():
+    """The C locale's collation, code-point order, whatever the host's."""
+    saved = locale.setlocale(locale.LC_COLLATE)
+    locale.setlocale(locale.LC_COLLATE, 'C')
+    yield
+    locale.setlocale(locale.LC_COLLATE, saved)
+
+
+@pytest.fixture
+def strxfrm_fails_on_aring(monkeypatch):
+    """locale.strxfrm as macOS has it under a UTF-8 locale: it fails for
+    "Å" (#5314), on any host."""
+    real = locale.strxfrm
+
+    def strxfrm(text):
+        if 'Å' in text:
+            raise OSError(errno.EINVAL, 'Invalid argument')
+        return real(text)
+
+    monkeypatch.setattr(locale, 'strxfrm', strxfrm)
+    # And any `from locale import strxfrm` copy.
+    for name, module in list(sys.modules.items()):
+        if name.startswith('virtaal.') and vars(module).get('strxfrm') is real:
+            monkeypatch.setattr(module, 'strxfrm', strxfrm)
 
 
 @pytest.fixture

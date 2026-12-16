@@ -13,7 +13,13 @@ import sys
 
 import pytest
 
-from virtaal.common.utils import get_bytes, path_from_file_uri, write_file_atomically
+from virtaal.common import utils
+from virtaal.common.utils import (
+    collation_key,
+    get_bytes,
+    path_from_file_uri,
+    write_file_atomically,
+)
 
 
 def fail_binary_writes(monkeypatch, err=errno.ENOSPC):
@@ -194,3 +200,17 @@ def test_write_file_atomically_updates_a_symlinks_target(tmp_path):
 
     assert link.is_symlink()
     assert real.read_bytes() == b'new'
+
+
+def test_collation_key_uses_the_locales_collation(monkeypatch, strxfrm_fails_on_aring):
+    # A Swedish LC_COLLATE puts Å after Z.
+    order = 'AZÅ'
+    monkeypatch.setattr(utils.locale, 'strcoll', lambda a, b: order.index(a[0]) - order.index(b[0]))
+
+    assert sorted(['Åland', 'Zulu', 'Afrikaans'], key=collation_key) == ['Afrikaans', 'Zulu', 'Åland']
+
+
+def test_collation_key_is_code_point_order_under_the_c_locale(c_collation, strxfrm_fails_on_aring):
+    names = ['Åland', 'Zulu', 'afrikaans', 'Afrikaans']
+
+    assert sorted(names, key=collation_key) == sorted(names)

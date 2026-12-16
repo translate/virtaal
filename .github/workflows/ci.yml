@@ -78,7 +78,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          version: "0.13.14"
+          version: "0.13.16"
           python-version: ${{ steps.python.outputs.python-version }}
           enable-cache: false
 
@@ -134,7 +134,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          version: "0.13.14"
+          version: "0.13.16"
           python-version: ${{ steps.python.outputs.python-version }}
           enable-cache: false
 
@@ -204,7 +204,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          version: "0.13.14"
+          version: "0.13.16"
           python-version: ${{ steps.python.outputs.python-version }}
           enable-cache: true
           # Keeps only the wheels uv built (PyGObject, pycairo).
@@ -349,7 +349,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          version: "0.13.14"
+          version: "0.13.16"
           python-version: ${{ steps.python.outputs.python-version }}
           enable-cache: true
           prune-cache: true
@@ -430,7 +430,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          version: "0.13.14"
+          version: "0.13.16"
           python-version: ${{ steps.python.outputs.python-version }}
           enable-cache: false
 
@@ -499,7 +499,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          version: "0.13.14"
+          version: "0.13.16"
           python-version: ${{ steps.python.outputs.python-version }}
           enable-cache: true
           prune-cache: true
@@ -593,7 +593,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          version: "0.13.14"
+          version: "0.13.16"
           enable-cache: false
 
       - name: Create venv with system site-packages
@@ -697,7 +697,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          version: "0.13.14"
+          version: "0.13.16"
           python-version: ${{ steps.python.outputs.python-version }}
           enable-cache: true
           # Keeps only the wheel uv built (PyGObject), which links
@@ -855,7 +855,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          version: "0.13.14"
+          version: "0.13.16"
           python-version: ${{ steps.python.outputs.python-version }}
           enable-cache: true
           cache-suffix: gvsbuild-${{ env.gvsbuild_version }}
@@ -1307,7 +1307,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          version: "0.13.14"
+          version: "0.13.16"
           enable-cache: false
 
       - name: Create venv with system site-packages
@@ -1496,7 +1496,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         # build_standalone.sh and build_dmg.sh take uv.lock's versions.
         with:
-          version: "0.13.14"
+          version: "0.13.16"
           enable-cache: false
 
       - name: Cache pip downloads
@@ -2157,7 +2157,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         if: steps.queue.outputs.tested != 'true'
         with:
-          version: "0.13.14"
+          version: "0.13.16"
           enable-cache: false
 
       - name: Run the tests inside the installed Flatpak
@@ -2255,7 +2255,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
-          version: "0.13.14"
+          version: "0.13.16"
           enable-cache: false
 
       - name: Build the AppImage

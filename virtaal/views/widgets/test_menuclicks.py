@@ -5,10 +5,11 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import time
 from types import SimpleNamespace
 
 import pytest
-from gi.repository import Gdk, Gtk
+from gi.repository import Gdk, GLib, Gtk
 
 from virtaal.views.widgets import menuclicks
 
@@ -16,9 +17,12 @@ from virtaal.views.widgets import menuclicks
 pytestmark = pytest.mark.usefixtures('destroy_new_windows')
 
 
-def _process_events():
-    while Gtk.events_pending():
-        Gtk.main_iteration()
+def _process_events(seconds=0.2):
+    """Runs the main loop for a while: the replay waits on timeouts."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        Gtk.main_iteration_do(False)
+        time.sleep(0.002)
 
 
 def _button_press(button, x_root=110.0, y_root=210.0):
@@ -54,6 +58,11 @@ def menu(monkeypatch):
     monkeypatch.setattr(menuclicks, '_window_under_pointer', lambda event: menu.under_pointer)
     menu.passed_on = []
     monkeypatch.setattr(menuclicks, '_dispatch', menu.passed_on.append)
+    # The click's button: up unless a test holds it; short waits.
+    menu.held = False
+    monkeypatch.setattr(menuclicks, 'mouse_button_held', lambda widget, button: menu.held)
+    monkeypatch.setattr(menuclicks, '_POLL_MS', 5)
+    monkeypatch.setattr(menuclicks, '_RELEASE_GRACE_US', 30_000)
     menuclicks.pass_on_right_clicks(menu, main_window)
     menu.main_window = main_window
     return menu
@@ -133,3 +142,52 @@ def test_a_right_click_on_a_part_of_the_window_gone_since_is_not_passed_on(menu)
     _process_events()
 
     assert menu.passed_on == []
+
+
+def test_the_click_is_replayed_only_once_its_button_is_up(menu, monkeypatch):
+    # Its release would close the new menu (#5339). Driven on a set clock.
+    clock = [0]
+    monkeypatch.setattr(menuclicks, '_now', lambda: clock[0])
+    clicked = menuclicks._window_under_pointer(None)
+    wait = {'up_since': None, 'give_up': 10_000_000}
+
+    def poll(held, at):
+        menu.held, clock[0] = held, at
+        return menuclicks._replay_once_released(menu.main_window, clicked, _button_press(3), wait)
+
+    assert poll(True, 0) == GLib.SOURCE_CONTINUE
+    assert poll(False, 10_000) == GLib.SOURCE_CONTINUE
+    assert poll(False, 10_000 + menuclicks._RELEASE_GRACE_US - 1) == GLib.SOURCE_CONTINUE
+    assert menu.passed_on == []
+    assert poll(False, 10_000 + menuclicks._RELEASE_GRACE_US) == GLib.SOURCE_REMOVE
+    assert len(menu.passed_on) == 1
+
+
+def test_a_button_held_for_long_stops_the_wait(menu, monkeypatch):
+    monkeypatch.setattr(menuclicks, '_GIVE_UP_US', 50_000)
+    menu.held = True
+
+    menu.emit('button-press-event', _button_press(3))
+    _process_events()
+
+    assert len(menu.passed_on) == 1
+
+
+@pytest.mark.parametrize('realized', [False, True], ids=['no window yet', 'realized'])
+def test_no_mouse_button_is_held_over_a_window(realized):
+    window = Gtk.Window()
+    if realized:
+        window.realize()
+
+    assert menuclicks.mouse_button_held(window, 3) is False
+
+
+@pytest.mark.parametrize('button, held', [(1, True), (3, False)], ids=['that one', 'another one'])
+def test_only_the_clicks_own_button_counts(monkeypatch, button, held):
+    # Button 1 is down: a Ctrl-click's (button 1) wait, not a right-click's.
+    down = SimpleNamespace(
+        get_device_position=lambda device: (None, 0, 0, Gdk.ModifierType.BUTTON1_MASK)
+    )
+    monkeypatch.setattr(menuclicks.Gtk.Widget, 'get_window', lambda widget: down)
+
+    assert menuclicks.mouse_button_held(Gtk.Window(), button) is held

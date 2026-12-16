@@ -887,7 +887,7 @@ def _editor_view(text, index=1, laid_out=True):
         view=SimpleNamespace(cursor=SimpleNamespace(index=index)),
         get_children=lambda: [Gtk.Label(), editor],
         get_model=lambda: model,
-        _releases=0,
+        _releases={},
     )
     view._click_released = lambda widget, click: StoreTreeView._click_released(view, widget, click)
     view.editor = editor
@@ -903,14 +903,14 @@ def test_no_mouse_button_is_held_over_a_text_view(realized):
         text_view.realize()
 
     try:
-        assert storetreeview._a_mouse_button_is_held(text_view) is False
+        assert storetreeview.mouse_button_held(text_view, 3) is False
     finally:
         window.destroy()
 
 
 @pytest.fixture
 def _no_mouse_button_held(monkeypatch):
-    monkeypatch.setattr(storetreeview, '_a_mouse_button_is_held', lambda widget: False)
+    monkeypatch.setattr(storetreeview, 'mouse_button_held', lambda widget, button: False)
     # Stands in for the key press: what it ends in.
     monkeypatch.setattr(
         storetreeview, '_press_menu_key', lambda widget, time: widget.emit('popup-menu')
@@ -940,6 +940,7 @@ def _later(seconds=2, released=True):
         'deadline': GLib.get_monotonic_time() + int(seconds * 1_000_000),
         'releases': -1 if released else 0,
         'time': 1234,
+        'button': 3,
         'up_since': None,
     }
 
@@ -979,7 +980,7 @@ def test_the_menu_waits_for_the_editor_to_be_laid_out():
 def test_the_menu_waits_for_the_clicks_release(monkeypatch):
     # A menu opened as from the keyboard closes on the click's release.
     view, textbox = _editor_view('Zorp')
-    monkeypatch.setattr(storetreeview, '_a_mouse_button_is_held', lambda widget: False)
+    monkeypatch.setattr(storetreeview, 'mouse_button_held', lambda widget, button: False)
     monkeypatch.setattr(
         storetreeview, '_press_menu_key', lambda widget, time: widget.emit('popup-menu')
     )
@@ -989,7 +990,7 @@ def test_the_menu_waits_for_the_clicks_release(monkeypatch):
     waiting = StoreTreeView._open_menu_in_editor(
         view, view.get_model(), 1, (_UNIT, 'targets', 'Zorp', 0), click
     )
-    view._releases = 1
+    view._releases = {3: 1}
     done = StoreTreeView._open_menu_in_editor(
         view, view.get_model(), 1, (_UNIT, 'targets', 'Zorp', 0), click
     )
@@ -999,17 +1000,33 @@ def test_the_menu_waits_for_the_clicks_release(monkeypatch):
 
 
 @pytest.mark.parametrize('held', [True, False], ids=['button held', 'button up'])
-def test_with_no_release_event_the_button_must_be_up_for_a_while(monkeypatch, held):
+@pytest.mark.parametrize('button', [3, 1], ids=['right-click', 'Ctrl-click'])
+def test_with_no_release_event_the_button_must_be_up_for_a_while(monkeypatch, held, button):
     # A click replayed after another menu closed has no release to come.
     view, textbox = _editor_view('Zorp')
-    monkeypatch.setattr(storetreeview, '_a_mouse_button_is_held', lambda widget: held)
-    click = _later(released=False)
+    asked = []
+    monkeypatch.setattr(
+        storetreeview, 'mouse_button_held', lambda widget, b: asked.append(b) or held
+    )
+    click = dict(_later(released=False), button=button)
 
     assert StoreTreeView._click_released(view, textbox, click) is False
     if click['up_since'] is not None:
         click['up_since'] -= storetreeview._RELEASE_GRACE_US
 
     assert StoreTreeView._click_released(view, textbox, click) is not held
+    assert set(asked) == {button}
+
+
+def test_another_buttons_release_is_not_the_clicks(monkeypatch):
+    view, textbox = _editor_view('Zorp')
+    monkeypatch.setattr(storetreeview, 'mouse_button_held', lambda widget, button: True)
+    click = _later(released=False)
+    view._releases = {1: 1}
+
+    assert StoreTreeView._click_released(view, textbox, click) is False
+    view._releases[3] = 1
+    assert StoreTreeView._click_released(view, textbox, click) is True
 
 
 @pytest.mark.usefixtures('_no_mouse_button_held')

@@ -13,6 +13,21 @@ right-click (#5325)."""
 
 from gi.repository import Gdk, GLib, Gtk
 
+# How often to look, how long a click's button must be up before it is
+# replayed, and how long to wait for that at most.
+_POLL_MS = 30
+_RELEASE_GRACE_US = 100_000
+_GIVE_UP_US = 10_000_000
+_BUTTON_MASKS = {
+    1: Gdk.ModifierType.BUTTON1_MASK,
+    2: Gdk.ModifierType.BUTTON2_MASK,
+    3: Gdk.ModifierType.BUTTON3_MASK,
+}
+
+
+def _now():
+    return GLib.get_monotonic_time()
+
 
 def point_in(window, event):
     """C{event}'s position in the GdkWindow C{window}, or None if it's
@@ -40,15 +55,46 @@ def _on_menu_button_press(menu, event, toplevel):
         return False
     if point_in(menu.get_toplevel().get_window(), event) is not None:
         return False
-    # Where the click was, not where the pointer is by the time the idle
-    # runs; and the signal's own event is freed by then.
-    GLib.idle_add(
-        _replay_right_click,
+    # Where the click was, not where the pointer is by the time it's
+    # replayed; and the signal's own event is freed by then.
+    GLib.timeout_add(
+        _POLL_MS,
+        _replay_once_released,
         toplevel,
         _window_under_pointer(event),
         Gtk.get_current_event() or event.copy(),
+        {'up_since': None, 'give_up': _now() + _GIVE_UP_US},
     )
     return False
+
+
+def _replay_once_released(toplevel, clicked, event, wait):
+    # macOS can deliver the click's release after the menu has closed,
+    # and a release reaching the new menu closes it (#5339): replay once
+    # the click's button has been up for a moment.
+    now = _now()
+    if now < wait['give_up']:
+        if mouse_button_held(toplevel, event.get_button()[-1]):
+            wait['up_since'] = None
+            return GLib.SOURCE_CONTINUE
+        if wait['up_since'] is None:
+            wait['up_since'] = now
+        if now - wait['up_since'] < _RELEASE_GRACE_US:
+            return GLib.SOURCE_CONTINUE
+    return _replay_right_click(toplevel, clicked, event)
+
+
+def mouse_button_held(widget, button):
+    """Whether mouse button C{button} (1-3) is still down, wherever the
+    pointer is (C{widget}'s window is only what GTK reads it through) -
+    only that button, so that another one held at the same time doesn't
+    count."""
+    # Gtk.Widget's: a TextView's own get_window() wants a window type.
+    window = Gtk.Widget.get_window(widget)
+    pointer = widget.get_display().get_default_seat().get_pointer()
+    if window is None or pointer is None or button not in _BUTTON_MASKS:
+        return False
+    return bool(window.get_device_position(pointer)[-1] & _BUTTON_MASKS[button])
 
 
 def _window_under_pointer(event):

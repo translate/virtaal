@@ -395,6 +395,50 @@ def test_active_notify_mainwindow_reshows_a_pending_window_when_activated():
     assert geometry_calls == ['the-selected-view']
 
 
+def _view_behind_a_dialog(monkeypatch, modal=True):
+    view = _tmview(may_show=False)
+    view.controller.storecursor = _STORECURSOR
+    view._get_selected_unit_view = lambda: None
+    view.tmwindow.liststore.append([{'source': 'a'}, ''])
+    view._should_show_tmwindow = True
+    shown = []
+    view.tmwindow.show_all = lambda: shown.append('shown')
+    dialog = Gtk.Window()
+    dialog.set_modal(modal)
+    monkeypatch.setattr(Gtk, 'grab_get_current', lambda: dialog)
+    return view, shown
+
+
+def test_suggestions_stay_hidden_when_the_main_window_is_activated_behind_a_dialog(monkeypatch):
+    # macOS makes the main window active when one of several stacked
+    # dialogs closes (a source's Configure… over Settings).
+    view, shown = _view_behind_a_dialog(monkeypatch)
+
+    view._on_active_notify_mainwindow(SimpleNamespace(props=SimpleNamespace(is_active=True)), None)
+    view.show()
+
+    assert shown == []
+    assert view._should_show_tmwindow is True
+
+
+def test_suggestions_show_when_the_last_dialog_closes(monkeypatch):
+    view, shown = _view_behind_a_dialog(monkeypatch)
+    view._on_active_notify_mainwindow(SimpleNamespace(props=SimpleNamespace(is_active=True)), None)
+    monkeypatch.setattr(Gtk, 'grab_get_current', lambda: None)
+
+    view._on_grab_notify_mainwindow(None, True)
+
+    assert shown == ['shown']
+
+
+def test_a_window_without_modality_does_not_keep_suggestions_hidden(monkeypatch):
+    view, shown = _view_behind_a_dialog(monkeypatch, modal=False)
+
+    view._on_active_notify_mainwindow(SimpleNamespace(props=SimpleNamespace(is_active=True)), None)
+
+    assert shown == ['shown']
+
+
 # _on_configure_mainwindow(): recompute geometry only for a pending
 # (shadowed-but-should-show) window, not on every window move/resize.
 

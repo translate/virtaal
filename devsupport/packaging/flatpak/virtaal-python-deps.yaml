@@ -46,8 +46,8 @@ modules:
         --prefix=${FLATPAK_DEST} "pycurl" --no-build-isolation
     sources:
       - type: file
-        url: https://files.pythonhosted.org/packages/a6/b3/93b9b8b4ed45f4700b3f9fc40b5daf189e0badd71d0839a6ad09cefa2245/pycurl-7.49.0.tar.gz
-        sha256: d4327da9dea72768f942f831bbaa5a64adca4d7c89f3141da7a833d3c600ab90
+        url: https://files.pythonhosted.org/packages/53/41/6314ccca5560f04b928ef865014f54fd8fe57b14bf2cad94e368076e2754/pycurl-7.49.1.tar.gz
+        sha256: 585a18be40347ac9129efa41dec37e7250fb3f204d88be91cee77284e327a899
   - name: python3-certifi
     buildsystem: simple
     build-commands:

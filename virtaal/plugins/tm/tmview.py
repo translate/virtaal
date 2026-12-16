@@ -12,6 +12,7 @@ from gi.repository import Gdk, GLib, GObject, Gtk
 from virtaal.common import GObjectWrapper, SignalTracker
 from virtaal.support.translate_compat import forceunicode
 from virtaal.views.baseview import BaseView
+from virtaal.views.widgets.menuclicks import point_in as _point_in
 from virtaal.views.widgets.popupwidgetbutton import PopupWidgetButton
 from virtaal.views.widgets.wayland import set_popup_parent
 
@@ -21,20 +22,6 @@ from .tmwidgets import TMWindow
 def _gtk_text(msgid):
     """GTK's own translation of msgid, kept out of virtaal.pot."""
     return GLib.dgettext('gtk30', msgid)
-
-
-def _point_in(window, event):
-    """C{event}'s position in the GdkWindow C{window}, or None if it's
-    outside it."""
-    if window is None:
-        return None
-    # Gdk.Event gives (found, x, y), a signal's Gdk.EventButton just (x, y).
-    x_root, y_root = event.get_root_coords()[-2:]
-    origin_x, origin_y = window.get_origin()[1:]
-    x, y = int(x_root) - origin_x, int(y_root) - origin_y
-    if 0 <= x < window.get_width() and 0 <= y < window.get_height():
-        return x, y
-    return None
 
 
 class TMView(BaseView, GObjectWrapper):

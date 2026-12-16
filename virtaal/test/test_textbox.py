@@ -862,6 +862,20 @@ class TestTextBox(TestScaffolding):
 
         assert textbox.get_input_hints() & Gtk.InputHints.NO_EMOJI
 
+    def test_its_context_menu_reopens_for_a_right_click_on_another_word(self, monkeypatch):
+        textbox = TextBox(self.main_controller)
+        watched = []
+        monkeypatch.setattr(
+            textbox_module.menuclicks,
+            'pass_on_right_clicks',
+            lambda menu, toplevel: watched.append((menu, toplevel)),
+        )
+        menu = Gtk.Menu()
+
+        textbox.emit('populate-popup', menu)
+
+        assert watched == [(menu, textbox.get_toplevel())]
+
     def test_get_stringelem_returns_none_without_an_elem(self):
         textbox = TextBox(self.main_controller)
 

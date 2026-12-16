@@ -16,6 +16,7 @@ from virtaal.common.platform import platform
 from virtaal.support.translate_compat import forceunicode
 from virtaal.views import placeablesguiinfo, theme
 from virtaal.views.theme import current_theme
+from virtaal.views.widgets import menuclicks
 
 
 def colors_equal(a, b):
@@ -220,6 +221,7 @@ class TextBox(Gtk.TextView):
         self.connect('focus-out-event', self._on_event_remove_suggestion)
         self.connect('key-press-event', self._on_key_pressed)
         self.connect('move-cursor', self._on_event_remove_suggestion)
+        self.connect('populate-popup', self._on_populate_popup)
         self.connect('unmap', self._on_event_remove_suggestion)
         self.buffer.connect('insert-text', self._on_insert_text)
         self.buffer.connect_after('insert-text', self._on_insert_text_after)
@@ -1307,6 +1309,12 @@ class TextBox(Gtk.TextView):
                 return True
         popup.dismiss()
         return False
+
+    def _on_populate_popup(self, _textbox, popup):
+        # A right-click on another word while this menu is open opens
+        # that word's menu, not just closes this one (#5325).
+        if isinstance(popup, Gtk.Menu):
+            menuclicks.pass_on_right_clicks(popup, self.get_toplevel())
 
     def _on_event_remove_suggestion(self, *args):
         if self._completion_popup is not None:

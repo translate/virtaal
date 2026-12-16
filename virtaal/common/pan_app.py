@@ -757,6 +757,7 @@ def get_available_ui_languages():
     module is in po/POTFILES.skip (its own _('') probe below would
     otherwise mean gettext isn't set up yet when it runs), so a
     user-facing label belongs in the caller instead."""
+    from virtaal.common.utils import collation_key
     from virtaal.support.translate_compat import tr_lang
 
     codes = set()
@@ -782,7 +783,7 @@ def get_available_ui_languages():
         return translate_name(name, code) if name else code
 
     result = [(code, display_name(code)) for code in codes]
-    result.sort(key=lambda pair: pair[1])
+    result.sort(key=lambda pair: collation_key(pair[1]))
     return result
 
 

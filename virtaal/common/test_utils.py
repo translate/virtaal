@@ -13,7 +13,13 @@ import sys
 
 import pytest
 
-from virtaal.common.utils import get_bytes, path_from_file_uri, write_file_atomically
+from virtaal.common import utils
+from virtaal.common.utils import (
+    collation_key,
+    get_bytes,
+    path_from_file_uri,
+    write_file_atomically,
+)
 
 
 def fail_binary_writes(monkeypatch, err=errno.ENOSPC):
@@ -202,3 +208,62 @@ def test_write_file_atomically_updates_a_symlinks_target(tmp_path):
 
     assert link.is_symlink()
     assert real.read_bytes() == b'new'
+
+
+NAMES = ['Zulu', 'isi-Jalimani', 'Afrikaans', 'isiXhosa', 'Ças', 'Cebuano']
+SORTED_NAMES = ['Afrikaans', 'Ças', 'Cebuano', 'isi-Jalimani', 'isiXhosa', 'Zulu']
+
+
+def test_collation_key_ignores_case_and_accents_under_the_c_locale(c_collation):
+    assert sorted(NAMES, key=collation_key) == SORTED_NAMES
+
+
+def test_collation_key_ignores_punctuation_under_the_c_locale(c_collation):
+    # Zulu: Afrikaans, German, Zulu.
+    names = ['isiZulu', 'isi-Jalimani', 'isiBhunu']
+
+    assert sorted(names, key=collation_key) == ['isiBhunu', 'isi-Jalimani', 'isiZulu']
+
+
+def test_collation_key_orders_names_equal_but_for_case_and_accents(c_collation):
+    assert sorted(['ewe', 'Éwé', 'Ewe'], key=collation_key) == ['Ewe', 'ewe', 'Éwé']
+
+
+def test_collation_key_keeps_indic_vowel_signs_and_viramas_under_the_c_locale(c_collation):
+    # Hindi: "kal", "kaal", "kil", "kla" differ only in signs that aren't accents.
+    names = ['किल', 'कल', 'क्ल', 'काल']
+
+    keys = [collation_key(name)[0] for name in names]
+
+    assert keys == names
+    assert sorted(names, key=collation_key) == sorted(names)
+
+
+def test_collation_key_folds_stroked_letters_under_the_c_locale(c_collation):
+    # Faroese, Polish, Croatian: ø, ł and đ sort with o, l and d.
+    names = ['føroyskt', 'fula', 'fon', 'łaciński', 'lao', 'latviešu', 'đuro', 'dansk', 'dzongkha']
+
+    assert sorted(names, key=collation_key) == [
+        'dansk',
+        'đuro',
+        'dzongkha',
+        'fon',
+        'føroyskt',
+        'fula',
+        'łaciński',
+        'lao',
+        'latviešu',
+    ]
+
+
+def test_collation_key_uses_the_locales_collation(monkeypatch):
+    # A Swedish LC_COLLATE puts Å after Z.
+    order = 'AZÅ'
+    monkeypatch.setattr(utils.locale, 'setlocale', lambda category: 'sv_SE.UTF-8')
+    monkeypatch.setattr(utils.locale, 'strcoll', lambda a, b: order.index(a[0]) - order.index(b[0]))
+
+    assert sorted(['Åland', 'Zulu', 'Afrikaans'], key=collation_key) == [
+        'Afrikaans',
+        'Zulu',
+        'Åland',
+    ]

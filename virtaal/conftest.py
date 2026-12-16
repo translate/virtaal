@@ -38,6 +38,7 @@ import faulthandler
 import gc
 import gettext
 import json
+import locale
 import os
 import shutil
 import signal
@@ -515,6 +516,15 @@ def own_the_theme(monkeypatch):
     from virtaal.views.mainview import MainView
 
     monkeypatch.setattr(MainView, '_apply_appearance', lambda self, detect_is_dark: None)
+
+
+@pytest.fixture
+def c_collation():
+    """The C locale's collation, code-point order, whatever the host's."""
+    saved = locale.setlocale(locale.LC_COLLATE)
+    locale.setlocale(locale.LC_COLLATE, 'C')
+    yield
+    locale.setlocale(locale.LC_COLLATE, saved)
 
 
 @pytest.fixture

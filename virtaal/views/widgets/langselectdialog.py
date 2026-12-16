@@ -5,10 +5,9 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
-import locale
-
 from gi.repository import Gdk, GLib, GObject, Gtk
 
+from virtaal.common.utils import collation_key
 from virtaal.views.baseview import BaseView
 
 
@@ -107,7 +106,9 @@ class LanguageSelectDialog:
         self.tvw_targetlang.append_column(col)
 
         def sortfunc(model, iter1, iter2, col):
-            return locale.strcoll(model.get_value(iter1, col), model.get_value(iter2, col))
+            key1 = collation_key(model.get_value(iter1, col))
+            key2 = collation_key(model.get_value(iter2, col))
+            return (key1 > key2) - (key1 < key2)
 
         self.lst_langs_src.set_sort_func(0, sortfunc, 0)
         self.lst_langs_src.set_sort_func(1, sortfunc, 1)

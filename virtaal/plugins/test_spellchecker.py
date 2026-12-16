@@ -25,7 +25,7 @@ just the instance state each one reads, same as the tests above.
 from types import SimpleNamespace
 
 import pytest
-from gi.repository import GLib, Gtk
+from gi.repository import Gdk, GLib, Gtk
 
 from virtaal.common import SignalTracker
 from virtaal.common.platform import platform
@@ -797,6 +797,19 @@ def test_connect_to_textboxes_wires_populate_popup():
     assert fix_menu_calls[0][0] is textbox
 
 
+def test_connect_to_textboxes_wires_button_press():
+    plugin = Plugin.__new__(Plugin)
+    plugin._signal_tracker = SignalTracker()
+    presses = []
+    plugin._on_button_press = lambda textbox, event: presses.append(textbox) or False
+    textbox = Gtk.TextView()
+
+    plugin._connect_to_textboxes(unitview=None, textboxes=[textbox])
+    textbox.emit('button-press-event', Gdk.Event.new(Gdk.EventType.BUTTON_PRESS))
+
+    assert presses == [textbox]
+
+
 def test_connect_to_textboxes_runs_after_other_populate_popup_handlers():
     # Regression: connected as a normal (before-phase) handler, ours used
     # to run before gtkspell's own populate-popup handler ever added
@@ -815,6 +828,55 @@ def test_connect_to_textboxes_runs_after_other_populate_popup_handlers():
     textbox.emit('populate-popup', Gtk.Menu())
 
     assert order == ['other-plugin', 'spellchecker']
+
+
+@pytest.fixture
+def clicked_text_view():
+    """A shown text view with GtkSpell's click mark at its start, and a
+    stand-in press on "écrrit"."""
+    window, text_view = Gtk.Window(), Gtk.TextView()
+    window.add(text_view)
+    buffer = text_view.get_buffer()
+    buffer.set_text('Ceci est mal écrrit encorre.')
+    buffer.create_mark('gtkspell-click', buffer.get_start_iter(), True)
+    window.show_all()
+    while Gtk.events_pending():
+        Gtk.main_iteration()
+    rect = text_view.get_iter_location(buffer.get_iter_at_offset(14))
+    x, y = text_view.buffer_to_window_coords(Gtk.TextWindowType.TEXT, rect.x + 1, rect.y + 1)
+
+    def press(button, menu):
+        return SimpleNamespace(button=button, x=x, y=y, triggers_context_menu=lambda: menu)
+
+    yield text_view, press
+    window.destroy()
+
+
+def _click_mark_offset(text_view):
+    buffer = text_view.get_buffer()
+    return buffer.get_iter_at_mark(buffer.get_mark('gtkspell-click')).get_offset()
+
+
+@pytest.mark.parametrize(
+    'button, menu, offset',
+    [(1, True, 14), (3, True, 0), (1, False, 0)],
+    ids=['Ctrl-click on macOS', 'right-click: GtkSpell moves it', 'left-click'],
+)
+def test_a_ctrl_click_moves_gtkspells_click_mark(clicked_text_view, button, menu, offset):
+    text_view, press = clicked_text_view
+    plugin = Plugin.__new__(Plugin)
+
+    handled = plugin._on_button_press(text_view, press(button, menu))
+
+    assert handled is False
+    assert _click_mark_offset(text_view) == offset
+
+
+def test_a_ctrl_click_without_gtkspell_does_nothing():
+    plugin = Plugin.__new__(Plugin)
+    press = SimpleNamespace(button=1, x=1.0, y=1.0, triggers_context_menu=lambda: True)
+
+    assert plugin._on_button_press(Gtk.TextView(), press) is False
 
 
 def test_destroy_disconnects_signals_and_disables_every_textview():

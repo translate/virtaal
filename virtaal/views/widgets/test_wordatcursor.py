@@ -7,16 +7,22 @@
 
 from types import SimpleNamespace
 
+import pytest
 from gi.repository import Gtk
 
 from virtaal.views.widgets.wordatcursor import WordAtCursorSelector
 
 
-def test_on_button_press_captures_the_click_position_for_a_right_click():
+def _press(button, menu):
+    return SimpleNamespace(button=button, triggers_context_menu=lambda: menu)
+
+
+@pytest.mark.parametrize('button', [3, 1], ids=['right-click', 'Ctrl-click on macOS'])
+def test_on_button_press_captures_the_click_position_for_a_context_menu_click(button):
     selector = WordAtCursorSelector()
     selector._iter_at_event = lambda textbox, event: 'clicked-here'
 
-    selector.on_button_press(None, SimpleNamespace(button=3))
+    selector.on_button_press(None, _press(button, True))
 
     assert selector._pending_click_iter == 'clicked-here'
 
@@ -29,7 +35,7 @@ def test_on_button_press_ignores_a_left_click():
     selector = WordAtCursorSelector()
     selector._iter_at_event = lambda textbox, event: 'clicked-here'
 
-    selector.on_button_press(None, SimpleNamespace(button=1))
+    selector.on_button_press(None, _press(1, False))
 
     assert selector._pending_click_iter is None
 

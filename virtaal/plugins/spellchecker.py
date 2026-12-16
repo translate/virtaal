@@ -8,7 +8,7 @@
 import logging
 import re
 
-from gi.repository import GLib
+from gi.repository import Gdk, GLib, Gtk
 
 from virtaal.common import SignalTracker
 from virtaal.common.platform import platform
@@ -198,6 +198,7 @@ class Plugin(BasePlugin):
             # same emission - running after them means "Languages" can be
             # removed before the menu is ever shown, instead of shrinking
             # an already-visible popup (which GTK doesn't support cleanly).
+            self._signal_tracker.connect(textbox, 'button-press-event', self._on_button_press)
             self._signal_tracker.connect(textbox, 'populate-popup', self._on_populate_popup_start)
             self._signal_tracker.connect(
                 textbox, 'populate-popup', self._on_populate_popup, after=True
@@ -386,6 +387,23 @@ class Plugin(BasePlugin):
         """Don't mark words in placeables (variables, tags) as misspelled."""
         if tag.props.name == 'gtkspell-misspelled' and _in_placeable(textbox, start, end):
             buffer.stop_emission_by_name('apply-tag')
+
+    def _on_button_press(self, textbox, event):
+        # GtkSpell takes the menu's word from its click mark, which it only
+        # moves to a button-3 click; macOS's Ctrl-click (button 1) opens
+        # the menu too, which then had the word at the mark's old place
+        # (#5337).
+        if event.button == Gdk.BUTTON_SECONDARY or not event.triggers_context_menu():
+            return False
+        buffer = textbox.get_buffer()
+        mark = buffer.get_mark('gtkspell-click')
+        if mark is None:
+            return False
+        x, y = textbox.window_to_buffer_coords(Gtk.TextWindowType.TEXT, int(event.x), int(event.y))
+        found, text_iter = textbox.get_iter_at_location(x, y)
+        if found:
+            buffer.move_mark(mark, text_iter)
+        return False
 
     def _on_populate_popup_start(self, textbox, menu):
         # Runs before gtkspell's own handler builds its items. One filter

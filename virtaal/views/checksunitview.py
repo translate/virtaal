@@ -5,12 +5,11 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
-import locale
-
 from gi.repository import Gdk, Gtk, Pango
 from translate.lang import factory as lang_factory
 
 from virtaal.common.pan_app import ui_language
+from virtaal.common.utils import collation_key
 from virtaal.views.widgets.popupwidgetbutton import POS_SE_NE, PopupWidgetButton
 
 from .baseview import BaseView
@@ -139,7 +138,7 @@ class ChecksUnitView(BaseView):
             name_label.get_parent().destroy()
         self.check_rows = []
         nice_name = self.controller.get_check_name
-        sorted_failures = sorted(failures.items(), key=lambda x: locale.strxfrm(nice_name(x[0])))
+        sorted_failures = sorted(failures.items(), key=lambda x: collation_key(nice_name(x[0])))
         names = []
         for testname, desc in sorted_failures:
             testname = nice_name(testname)

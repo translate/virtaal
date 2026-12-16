@@ -18,6 +18,7 @@ from gi.repository import Gdk, GLib, Gtk
 
 from virtaal.common import pan_app
 from virtaal.common.platform import platform
+from virtaal.common.utils import collation_key
 from virtaal.support.libi18n.locale import rebind_library_domain
 from virtaal.views import rendering, theme
 from virtaal.views.macmenu import (
@@ -639,7 +640,7 @@ class MainView(BaseView):
             ]
         )
         supported_file_names = list(supported_files_dict.keys())
-        supported_file_names.sort(key=locale.strxfrm)
+        supported_file_names.sort(key=collation_key)
         for name in supported_file_names:
             extensions, mimetypes = supported_files_dict[name]
             new_filter = Gtk.FileFilter()

@@ -2439,6 +2439,21 @@ def test_open_chooser_builds_a_real_native_file_chooser():
     assert len(chooser.list_filters()) > 1  # "All Supported Files" + one per format + "All Files"
 
 
+def test_open_chooser_sorts_a_file_type_name_with_a_ring(
+    monkeypatch, c_collation, strxfrm_fails_on_aring
+):
+    from translate.storage import factory
+
+    formats = [('Zulu', ['zu'], []), ('Åland', ['ax'], []), ('Afrikaans', ['af'], [])]
+    monkeypatch.setattr(factory, 'supported_files', lambda: formats)
+    view = MainView.__new__(MainView)
+    view.main_window = Gtk.Window()
+
+    names = [f.get_name() for f in view.open_chooser.list_filters()]
+
+    assert names[1:4] == ['Afrikaans', 'Åland', 'Zulu']
+
+
 def test_save_chooser_builds_a_real_native_file_chooser():
     view = MainView.__new__(MainView)
     view.main_window = Gtk.Window()

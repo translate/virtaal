@@ -46,7 +46,9 @@ class BaseTMModel(BaseModel, Configurable):
                 GObject.TYPE_STRING,
                 GObject.TYPE_PYOBJECT,
             ),
-        )
+        ),
+        # Emitted once changed settings are in use.
+        'settings-changed': (GObject.SignalFlags.RUN_FIRST, None, ()),
     }
 
     CONFIG_FILENAME = "tm.ini"
@@ -129,6 +131,7 @@ class BaseTMModel(BaseModel, Configurable):
         self.config.update(values)
         self.save_config()
         self.apply_settings()
+        self.emit('settings-changed')
 
     def apply_settings(self):
         """Models with settings override this to use changed config."""

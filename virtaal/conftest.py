@@ -546,19 +546,29 @@ def strxfrm_fails_on_aring(monkeypatch):
             monkeypatch.setattr(module, 'strxfrm', strxfrm)
 
 
+@contextmanager
+def destroying_new_windows():
+    """Destroy the windows made inside, except GTK's tooltip windows: a
+    tooltip keeps a bare pointer to its own, which its next event uses."""
+    from gi.repository import Gtk
+
+    before = set(Gtk.Window.list_toplevels())
+    try:
+        yield
+    finally:
+        for window in Gtk.Window.list_toplevels():
+            if window not in before and type(window).__gtype__.name != 'GtkTooltipWindow':
+                window.destroy()
+
+
 @pytest.fixture
 def destroy_new_windows():
     """Destroy the windows a test made. Only for tests with a fresh
     builder cache, whose windows no other test uses. Each leaked
     virtaal.ui build keeps a few MB, enough for xdist workers to be
     OOM-killed in a 2 GB Docker VM (#4555)."""
-    from gi.repository import Gtk
-
-    before = set(Gtk.Window.list_toplevels())
-    yield
-    for window in Gtk.Window.list_toplevels():
-        if window not in before:
-            window.destroy()
+    with destroying_new_windows():
+        yield
 
 
 @contextmanager

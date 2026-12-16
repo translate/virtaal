@@ -290,12 +290,8 @@ def _main_controller():
 
 
 @pytest.fixture
-def main_controller():
-    before = Gtk.Window.list_toplevels()
-    yield _main_controller()
-    for window in Gtk.Window.list_toplevels():
-        if window not in before:
-            window.destroy()
+def main_controller(destroy_new_windows):
+    return _main_controller()
 
 
 def test_disabling_the_plugin_removes_its_window_menu_item_and_shortcut(main_controller):

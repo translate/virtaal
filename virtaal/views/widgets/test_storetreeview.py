@@ -18,6 +18,7 @@ gi.require_version('Gdk', '3.0')
 # After gi.require_version(), so GTK 3 is the version loaded.
 from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
+from virtaal.views.widgets import storetreeview  # noqa: E402
 from virtaal.views.widgets.storecellrenderer import _content_width  # noqa: E402
 from virtaal.views.widgets.storetreemodel import StoreTreeModel  # noqa: E402
 from virtaal.views.widgets.storetreeview import StoreTreeView  # noqa: E402
@@ -728,7 +729,9 @@ def test_on_button_press_ignores_clicks_outside_the_treeviews_own_window():
 
 def test_on_button_press_ignores_a_click_with_no_row_underneath():
     view = _real_storetreeview()
-    event = SimpleNamespace(window=view.get_bin_window(), x=5.0, y=5.0)
+    event = SimpleNamespace(
+        window=view.get_bin_window(), x=5.0, y=5.0, button=1, triggers_context_menu=lambda: False
+    )
 
     assert StoreTreeView._on_button_press(view, view, event) is True
 
@@ -742,7 +745,9 @@ def test_on_button_press_visits_the_clicked_row_staying_in_the_mode():
     view.view.cursor = SimpleNamespace(
         visit=lambda i: visited.append((i, view.view.controller.arrival))
     )
-    event = SimpleNamespace(window=view.get_bin_window(), x=5.0, y=5.0)
+    event = SimpleNamespace(
+        window=view.get_bin_window(), x=5.0, y=5.0, button=1, triggers_context_menu=lambda: False
+    )
     monkeypatch_get_path_at_pos = (Gtk.TreePath((1,)), view.get_columns()[0], 0, 0)
     view.get_path_at_pos = lambda x, y: monkeypatch_get_path_at_pos
     view.get_cursor = lambda: (Gtk.TreePath((0,)), view.get_columns()[0])
@@ -757,7 +762,9 @@ def test_on_button_press_does_nothing_extra_when_the_row_is_unchanged():
     view.set_model(['unit0'])
     visited = []
     view.view.cursor = SimpleNamespace(visit=visited.append)
-    event = SimpleNamespace(window=view.get_bin_window(), x=5.0, y=5.0)
+    event = SimpleNamespace(
+        window=view.get_bin_window(), x=5.0, y=5.0, button=1, triggers_context_menu=lambda: False
+    )
     same_path = Gtk.TreePath((0,))
     view.get_path_at_pos = lambda x, y: (same_path, view.get_columns()[0], 0, 0)
     view.get_cursor = lambda: (same_path, view.get_columns()[0])
@@ -765,6 +772,329 @@ def test_on_button_press_does_nothing_extra_when_the_row_is_unchanged():
     StoreTreeView._on_button_press(view, view, event)
 
     assert visited == []
+
+
+def _process_events():
+    while Gtk.events_pending():
+        Gtk.main_iteration()
+
+
+def _right_click_view(monkeypatch):
+    """A tree view on unit 0, right-clicked on unit 1's row."""
+    view = _real_storetreeview()
+    view.set_model(['unit0', 'unit1'])
+    view.get_model().path_to_store_index = lambda p: p[0]
+    view.view.cursor = SimpleNamespace(index=0)
+    view.view.cursor.visit = lambda i: setattr(view.view.cursor, 'index', i)
+    view.get_path_at_pos = lambda x, y: (Gtk.TreePath((1,)), view.get_columns()[0], 0, 0)
+    view.get_cursor = lambda: (Gtk.TreePath((0,)), view.get_columns()[0])
+    opened = []
+    monkeypatch.setattr(
+        view, '_open_menu_in_editor', lambda *args: opened.append(args[:3]) or False
+    )
+    return view, opened
+
+
+def _click(view, button, menu=None):
+    """A click; C{menu} says whether it asks for a context menu (macOS
+    has Ctrl-click with button 1 do so)."""
+    return SimpleNamespace(
+        window=view.get_bin_window(),
+        x=5.0,
+        y=5.0,
+        button=button,
+        time=1234,
+        triggers_context_menu=lambda: button == 3 if menu is None else menu,
+    )
+
+
+def _run_main_loop(seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        Gtk.main_iteration_do(False)
+        time.sleep(0.005)
+
+
+@pytest.mark.parametrize('button', [3, 1], ids=['right-click', 'Ctrl-click on macOS'])
+def test_a_right_click_on_another_rows_text_opens_its_menu_in_the_editor(monkeypatch, button):
+    view, opened = _right_click_view(monkeypatch)
+    monkeypatch.setattr(view, '_text_at', lambda path, event: (_UNIT, 'targets', 'Zorp now', 1))
+
+    StoreTreeView._on_button_press(view, view, _click(view, button, menu=True))
+    _run_main_loop(0.2)
+
+    assert view.view.cursor.index == 1
+    assert opened == [(view.get_model(), 1, (_UNIT, 'targets', 'Zorp now', 1))]
+
+
+def test_a_right_click_beside_another_rows_text_only_moves_to_it(monkeypatch):
+    view, opened = _right_click_view(monkeypatch)
+    monkeypatch.setattr(view, '_text_at', lambda path, event: None)
+
+    StoreTreeView._on_button_press(view, view, _click(view, 3))
+    _run_main_loop(0.2)
+
+    assert view.view.cursor.index == 1
+    assert opened == []
+
+
+def test_a_left_click_on_another_row_only_moves_to_it(monkeypatch):
+    view, opened = _right_click_view(monkeypatch)
+    monkeypatch.setattr(view, '_text_at', lambda path, event: pytest.fail('looked for text'))
+
+    StoreTreeView._on_button_press(view, view, _click(view, 1))
+    _run_main_loop(0.2)
+
+    assert view.view.cursor.index == 1
+    assert opened == []
+
+
+_UNIT = object()
+
+
+class _FakeTextBox:
+    """The editor's text box, laid out or not yet."""
+
+    def __init__(self, text, laid_out=True):
+        self.buffer = Gtk.TextBuffer()
+        self.buffer.set_text(text)
+        self.laid_out = laid_out
+        self.focused = False
+        self.menus = []
+
+    def get_buffer(self):
+        return self.buffer
+
+    def get_mapped(self):
+        return self.laid_out
+
+    def get_allocated_height(self):
+        return 20 if self.laid_out else 1
+
+    def grab_focus(self):
+        self.focused = True
+
+    def emit(self, signal):
+        cursor = self.buffer.get_iter_at_mark(self.buffer.get_insert())
+        self.menus.append((signal, cursor.get_offset()))
+
+
+def _editor_view(text, index=1, laid_out=True):
+    textbox = _FakeTextBox(text, laid_out)
+    editor = SimpleNamespace(sources=[], targets=[textbox], unit=_UNIT)
+    model = object()
+    view = SimpleNamespace(
+        view=SimpleNamespace(cursor=SimpleNamespace(index=index)),
+        get_children=lambda: [Gtk.Label(), editor],
+        get_model=lambda: model,
+        _releases=0,
+    )
+    view._click_released = lambda widget, click: StoreTreeView._click_released(view, widget, click)
+    view.editor = editor
+    return view, textbox
+
+
+@pytest.mark.parametrize('realized', [False, True], ids=['no window yet', 'realized'])
+def test_no_mouse_button_is_held_over_a_text_view(realized):
+    window, text_view = Gtk.Window(), Gtk.TextView()
+    window.add(text_view)
+    if realized:
+        window.realize()
+        text_view.realize()
+
+    try:
+        assert storetreeview._a_mouse_button_is_held(text_view) is False
+    finally:
+        window.destroy()
+
+
+@pytest.fixture
+def _no_mouse_button_held(monkeypatch):
+    monkeypatch.setattr(storetreeview, '_a_mouse_button_is_held', lambda widget: False)
+    # Stands in for the key press: what it ends in.
+    monkeypatch.setattr(
+        storetreeview, '_press_menu_key', lambda widget, time: widget.emit('popup-menu')
+    )
+
+
+def test_shift_f10_opens_the_focused_text_views_menu():
+    window, text_view = Gtk.Window(), Gtk.TextView()
+    window.add(text_view)
+    window.show_all()
+    window.set_focus(text_view)
+    menus = []
+    # True: no real menu pops up in the test.
+    text_view.connect('popup-menu', lambda widget: menus.append(widget) or True)
+
+    try:
+        storetreeview._press_menu_key(text_view, Gtk.get_current_event_time())
+    finally:
+        window.destroy()
+
+    assert menus == [text_view]
+
+
+def _later(seconds=2, released=True):
+    """A click's state: its editor deadline, and its release handled or not."""
+    return {
+        'deadline': GLib.get_monotonic_time() + int(seconds * 1_000_000),
+        'releases': -1 if released else 0,
+        'time': 1234,
+        'up_since': None,
+    }
+
+
+@pytest.mark.usefixtures('_no_mouse_button_held')
+def test_the_menu_opens_at_the_clicked_character_in_the_editor():
+    view, textbox = _editor_view('one\nZorp')
+    # The row shows the line break as a pilcrow: "Zorp" starts at 5.
+    shown = 'one\u00b6\nZorp'
+
+    done = StoreTreeView._open_menu_in_editor(
+        view, view.get_model(), 1, (_UNIT, 'targets', shown, 6), _later()
+    )
+
+    # "o", the 6th character of the text: the keyboard's menu there.
+    assert done == GLib.SOURCE_REMOVE
+    assert textbox.focused
+    assert textbox.menus == [('popup-menu', 5)]
+
+
+@pytest.mark.usefixtures('_no_mouse_button_held')
+def test_the_menu_waits_for_the_editor_to_be_laid_out():
+    view, textbox = _editor_view('Zorp', laid_out=False)
+
+    waiting = StoreTreeView._open_menu_in_editor(
+        view, view.get_model(), 1, (_UNIT, 'targets', 'Zorp', 0), _later()
+    )
+    textbox.laid_out = True
+    done = StoreTreeView._open_menu_in_editor(
+        view, view.get_model(), 1, (_UNIT, 'targets', 'Zorp', 0), _later()
+    )
+
+    assert (waiting, done) == (GLib.SOURCE_CONTINUE, GLib.SOURCE_REMOVE)
+    assert textbox.menus == [('popup-menu', 0)]
+
+
+def test_the_menu_waits_for_the_clicks_release(monkeypatch):
+    # A menu opened as from the keyboard closes on the click's release.
+    view, textbox = _editor_view('Zorp')
+    monkeypatch.setattr(storetreeview, '_a_mouse_button_is_held', lambda widget: False)
+    monkeypatch.setattr(
+        storetreeview, '_press_menu_key', lambda widget, time: widget.emit('popup-menu')
+    )
+    click = _later(released=False)
+
+    # macOS can say the button is up before the release event comes.
+    waiting = StoreTreeView._open_menu_in_editor(
+        view, view.get_model(), 1, (_UNIT, 'targets', 'Zorp', 0), click
+    )
+    view._releases = 1
+    done = StoreTreeView._open_menu_in_editor(
+        view, view.get_model(), 1, (_UNIT, 'targets', 'Zorp', 0), click
+    )
+
+    assert (waiting, done) == (GLib.SOURCE_CONTINUE, GLib.SOURCE_REMOVE)
+    assert textbox.menus == [('popup-menu', 0)]
+
+
+@pytest.mark.parametrize('held', [True, False], ids=['button held', 'button up'])
+def test_with_no_release_event_the_button_must_be_up_for_a_while(monkeypatch, held):
+    # A click replayed after another menu closed has no release to come.
+    view, textbox = _editor_view('Zorp')
+    monkeypatch.setattr(storetreeview, '_a_mouse_button_is_held', lambda widget: held)
+    click = _later(released=False)
+
+    assert StoreTreeView._click_released(view, textbox, click) is False
+    if click['up_since'] is not None:
+        click['up_since'] -= storetreeview._RELEASE_GRACE_US
+
+    assert StoreTreeView._click_released(view, textbox, click) is not held
+
+
+@pytest.mark.usefixtures('_no_mouse_button_held')
+def test_a_click_just_past_a_word_opens_that_words_menu():
+    view, textbox = _editor_view('Zorp now')
+
+    StoreTreeView._open_menu_in_editor(
+        view, view.get_model(), 1, (_UNIT, 'targets', 'Zorp now', 4), _later()
+    )
+
+    assert textbox.menus == [('popup-menu', 3)]
+
+
+@pytest.mark.usefixtures('_no_mouse_button_held')
+def test_the_menu_waits_for_the_editor_to_have_the_clicked_unit():
+    # The editor is reused: at first it still shows the previous unit.
+    view, textbox = _editor_view('Zorp')
+    view.editor.unit = object()
+
+    waiting = StoreTreeView._open_menu_in_editor(
+        view, view.get_model(), 1, (_UNIT, 'targets', 'Zorp', 0), _later()
+    )
+    view.editor.unit = _UNIT
+    done = StoreTreeView._open_menu_in_editor(
+        view, view.get_model(), 1, (_UNIT, 'targets', 'Zorp', 0), _later()
+    )
+
+    assert (waiting, done) == (GLib.SOURCE_CONTINUE, GLib.SOURCE_REMOVE)
+    assert textbox.menus == [('popup-menu', 0)]
+
+
+@pytest.mark.usefixtures('_no_mouse_button_held')
+def test_the_menu_stops_waiting_after_a_while():
+    view, textbox = _editor_view('Zorp', laid_out=False)
+
+    done = StoreTreeView._open_menu_in_editor(
+        view, view.get_model(), 1, (_UNIT, 'targets', 'Zorp', 0), _later(-1)
+    )
+
+    assert done == GLib.SOURCE_REMOVE
+    assert textbox.menus == []
+
+
+@pytest.mark.usefixtures('_no_mouse_button_held')
+@pytest.mark.parametrize(
+    'cursor_index, same_model, clicked',
+    [
+        (2, True, (_UNIT, 'targets', 'one\u00b6\nZorp', 6)),
+        (1, False, (_UNIT, 'targets', 'one\u00b6\nZorp', 6)),
+        (1, True, (_UNIT, 'targets', 'one\u00b6\nZorp', 3)),
+        (1, True, (_UNIT, 'sources', 'one', 0)),
+    ],
+    ids=['moved on since', 'another file since', 'a pilcrow', 'no such text box'],
+)
+def test_no_menu_opens(cursor_index, same_model, clicked):
+    view, textbox = _editor_view('one\nZorp', index=cursor_index)
+    model = view.get_model() if same_model else object()
+
+    done = StoreTreeView._open_menu_in_editor(view, model, 1, clicked, _later())
+
+    assert done == GLib.SOURCE_REMOVE
+    assert textbox.menus == []
+
+
+@pytest.mark.parametrize(
+    'shown, text, offset, expected',
+    [
+        ('plain', 'plain', 3, 3),
+        ('a\u00b6\nbee', 'a\nbee', 4, 3),
+        ('a\u00b6\nb', 'a\nb', 1, None),
+        ('<b>bold</b> wrod', '\ufffcbold\ufffc wrod', 13, 8),
+        ('wrod and wrod', 'wrod and wrod', 10, 10),
+        ('wrod.', 'wrod.', 4, None),
+    ],
+    ids=[
+        'same text',
+        'after a pilcrow',
+        'on a pilcrow',
+        'after a placeable shown as a widget',
+        'the second of two same words',
+        'not in a word',
+    ],
+)
+def test_map_offset(shown, text, offset, expected):
+    assert storetreeview._map_offset(shown, text, offset) == expected
 
 
 # _on_cell_edited() #

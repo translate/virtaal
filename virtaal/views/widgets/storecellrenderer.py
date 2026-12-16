@@ -443,14 +443,7 @@ class StoreCellRenderer(Gtk.CellRenderer):
             # marked estimated for the revalidation to correct.
             self._compute_exact_height(widget, width)
             self.view._treeview.schedule_revalidate_visible_estimated_rows()
-        x = cell_area.x + x_offset + rendering.UNIT_MARGIN
-        y = cell_area.y + y_offset
-        source_x = x
-        target_x = x
-        if widget.get_direction() == Gtk.TextDirection.LTR:
-            target_x += self._column_width(width) + rendering.UNIT_MARGIN
-        else:
-            source_x += self._column_width(width) + rendering.UNIT_MARGIN
+        source_x, target_x, y = self._layout_origins(widget, cell_area, x_offset, y_offset, width)
         # NORMAL regardless of selection - _paint_state_background_if_selected()
         # already handles the selected-row background, text shouldn't also
         # pick up a "selected" style on top of it.
@@ -462,6 +455,39 @@ class StoreCellRenderer(Gtk.CellRenderer):
         style_context.restore()
 
     # METHODS #
+    def _layout_origins(self, widget, cell_area, x_offset, y_offset, width):
+        """Where do_render() draws the source and target: (source_x,
+        target_x, y)."""
+        x = cell_area.x + x_offset + rendering.UNIT_MARGIN
+        source_x = target_x = x
+        if widget.get_direction() == Gtk.TextDirection.LTR:
+            target_x += self._column_width(width) + rendering.UNIT_MARGIN
+        else:
+            source_x += self._column_width(width) + rendering.UNIT_MARGIN
+        return source_x, target_x, cell_area.y + y_offset
+
+    def text_at(self, widget, cell_area, x, y):
+        """The text of this renderer's (not edited) row under (x, y) in
+        the tree view's bin window: ('sources' or 'targets', the text as
+        shown, the character offset in it), or None."""
+        x_offset, y_offset, width, _height = self.do_get_size(widget, cell_area)
+        self._compute_exact_height(widget, width)
+        source_x, target_x, top = self._layout_origins(widget, cell_area, x_offset, y_offset, width)
+        for side, layout, left in (
+            ('sources', self.source_layout, source_x),
+            ('targets', self.target_layout, target_x),
+        ):
+            layout_width, layout_height = layout.get_pixel_size()
+            if not (left <= x < left + layout_width and top <= y < top + layout_height):
+                continue
+            inside, index, _trailing = layout.xy_to_index(
+                (x - left) * Pango.SCALE, (y - top) * Pango.SCALE
+            )
+            if inside:
+                text = layout.get_text()
+                return side, text, len(text.encode('utf-8')[:index].decode('utf-8'))
+        return None
+
     def _get_pango_layout(self, widget, text, width, font_description):
         '''Gets the Pango layout used in the cell in a TreeView widget.'''
         # We can't use widget.get_pango_context() because we'll end up

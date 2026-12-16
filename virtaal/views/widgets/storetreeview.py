@@ -6,11 +6,19 @@
 # the AUTHORS.md file for copyright and authorship information.
 
 import logging
+import re
 
-from gi.repository import GLib, GObject, Gtk
+from gi.repository import Gdk, GLib, GObject, Gtk
 
 from .storecellrenderer import StoreCellRenderer
 from .storetreemodel import COLUMN_EDITABLE, COLUMN_UNIT, StoreTreeModel
+
+_WORD = re.compile(r'\w+')
+# How often, and how long, to wait for a new editor to be laid out.
+_EDITOR_POLL_MS = 50
+_EDITOR_WAIT_US = 2_000_000
+# How long a button must be reported up when no release event comes.
+_RELEASE_GRACE_US = 300_000
 
 
 class StoreTreeView(Gtk.TreeView):
@@ -75,6 +83,9 @@ class StoreTreeView(Gtk.TreeView):
         self.connect('key-press-event', self._on_key_press)
         self.connect("cursor-changed", self._on_cursor_changed)
         self.connect("button-press-event", self._on_button_press)
+        # Counted for a row right-click's menu: see _open_menu_in_editor().
+        self._releases = 0
+        self.connect("button-release-event", self._on_button_release)
         # Cancel the pending debounce timer on teardown - it would
         # otherwise fire after this widget is destroyed.
         self.connect('destroy', self._on_destroy)
@@ -445,11 +456,103 @@ class StoreTreeView(Gtk.TreeView):
         path, _column, _x, _y = answer
         if old_path != path:
             index = self.get_model().path_to_store_index(path)
+            clicked = None
+            # A right-click, or Ctrl-click on macOS.
+            if event.triggers_context_menu():
+                clicked = self._text_at(path, event)
+                logging.debug(
+                    "storetreeview: right-click at (%d, %d) on row %s: %s",
+                    event.x,
+                    event.y,
+                    path,
+                    clicked and (clicked[1], clicked[2][clicked[3] : clicked[3] + 12]),
+                )
             # A unit outside the mode's list is visited, staying in the mode.
             with self.view.controller.arriving('click'):
                 self.view.cursor.visit(index)
+            if clicked is not None:
+                # Once the editor is in place, with the text laid out
+                # differently: the clicked word's menu opens there (#5326).
+                click = {
+                    'deadline': GLib.get_monotonic_time() + _EDITOR_WAIT_US,
+                    'releases': self._releases,
+                    'time': event.time,
+                    'up_since': None,
+                }
+                GLib.timeout_add(
+                    _EDITOR_POLL_MS,
+                    self._open_menu_in_editor,
+                    self.get_model(),
+                    index,
+                    clicked,
+                    click,
+                )
 
         return True
+
+    def _text_at(self, path, event):
+        """(the row's unit, side, text as shown, offset) under the click."""
+        column = self.get_columns()[0]
+        model = self.get_model()
+        column.cell_set_cell_data(model, model.get_iter(path), False, False)
+        cell_area = self.get_cell_area(path, column)
+        found = self.renderer.text_at(self, cell_area, int(event.x), int(event.y))
+        return found and (self.renderer.unit, *found)
+
+    def _on_button_release(self, _widget, _event):
+        self._releases += 1
+        return False
+
+    def _open_menu_in_editor(self, model, index, clicked, click):
+        unit, side, shown, offset = clicked
+        if self.get_model() is not model or self.view.cursor.index != index:
+            logging.debug("storetreeview: row menu dropped: another file or unit")
+            return GLib.SOURCE_REMOVE
+        editor = next((child for child in self.get_children() if hasattr(child, side)), None)
+        if editor is not None and editor.unit is unit and not getattr(editor, side):
+            return GLib.SOURCE_REMOVE
+        # The one editor is reused: until it has the clicked unit, it
+        # still shows the previous one's text.
+        textbox = getattr(editor, side)[0] if editor is not None and editor.unit is unit else None
+        if textbox is None or not textbox.get_mapped() or textbox.get_allocated_height() <= 1:
+            # Not laid out yet (slower on macOS): try again, for a while.
+            if GLib.get_monotonic_time() < click['deadline']:
+                return GLib.SOURCE_CONTINUE
+            logging.debug("storetreeview: row menu dropped: the editor wasn't ready")
+            return GLib.SOURCE_REMOVE
+        if not self._click_released(textbox, click):
+            # The click's release would close a menu opened from the
+            # keyboard: wait for it, however long it's held.
+            logging.debug("storetreeview: row menu waiting for the click's release")
+            return GLib.SOURCE_CONTINUE
+        if 0 < offset < len(shown) and shown[offset].isspace() and not shown[offset - 1].isspace():
+            # Just past a word's end: that word.
+            offset -= 1
+        buffer = textbox.get_buffer()
+        offset = _map_offset(shown, buffer.get_text(*buffer.get_bounds(), True), offset)
+        logging.debug("storetreeview: row menu at offset %s of %s", offset, side)
+        if offset is not None:
+            # The keyboard's menu: it opens at the cursor, beside the word,
+            # and GtkSpell reads the word there.
+            textbox.grab_focus()
+            buffer.place_cursor(buffer.get_iter_at_offset(offset))
+            _press_menu_key(textbox, click['time'])
+        return GLib.SOURCE_REMOVE
+
+    def _click_released(self, widget, click):
+        """Whether the click's button release has been handled. macOS can
+        report the button up before its release event arrives; a click
+        replayed after another menu closed (#5325) has no release to come,
+        so a button reported up for a while is enough too."""
+        if self._releases > click['releases']:
+            return True
+        if _a_mouse_button_is_held(widget):
+            click['up_since'] = None
+            return False
+        now = GLib.get_monotonic_time()
+        if click['up_since'] is None:
+            click['up_since'] = now
+        return now - click['up_since'] >= _RELEASE_GRACE_US
 
     def _on_cell_edited(self, _cell, _path_string, must_advance, _modified, _model):
         if must_advance:
@@ -576,3 +679,56 @@ class StoreTreeView(Gtk.TreeView):
     def _on_modified(self, _widget):
         self.emit("modified")
         return True
+
+
+_MOUSE_BUTTONS = (
+    Gdk.ModifierType.BUTTON1_MASK | Gdk.ModifierType.BUTTON2_MASK | Gdk.ModifierType.BUTTON3_MASK
+)
+
+
+def _a_mouse_button_is_held(widget):
+    # Gtk.Widget's: a TextView's own get_window() wants a window type.
+    window = Gtk.Widget.get_window(widget)
+    pointer = widget.get_display().get_default_seat().get_pointer()
+    if window is None or pointer is None:
+        return False
+    return bool(window.get_device_position(pointer)[-1] & _MOUSE_BUTTONS)
+
+
+def _press_menu_key(widget, time):
+    """Shift+F10 on C{widget}, which has the focus: its menu opens at its
+    cursor. Pressed rather than emitting popup-menu, so that GTK has an
+    event to open the menu for; at C{time}, the click's, so that the menu
+    ignores the click's release as a real right-click's menu does."""
+    keys = Gdk.Keymap.get_for_display(widget.get_display()).get_entries_for_keyval(Gdk.KEY_F10)
+    window = widget.get_toplevel().get_window()
+    if not keys[0] or window is None:
+        widget.emit('popup-menu')
+        return
+    press = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+    key = press.key
+    key.window = window
+    key.keyval = Gdk.KEY_F10
+    key.hardware_keycode = keys[1][0].keycode
+    key.state = Gdk.ModifierType.SHIFT_MASK
+    key.time = time
+    press.set_device(widget.get_display().get_default_seat().get_keyboard())
+    Gtk.main_do_event(press)
+
+
+def _map_offset(shown, text, offset):
+    """The offset in C{text} of the character at C{offset} in C{shown},
+    the same text as a row shows it, or None if it isn't in a word.
+
+    Matched by word - the same occurrence of the clicked word - since the
+    row and the editor differ around it: a row adds pilcrows, and the
+    editor shows some placeables as widgets (one object character)."""
+    clicked = next((m for m in _WORD.finditer(shown) if m.start() <= offset < m.end()), None)
+    if clicked is None:
+        return None
+    word = clicked.group()
+    nth = sum(1 for m in _WORD.finditer(shown[: clicked.start()]) if m.group() == word)
+    found = [m for m in _WORD.finditer(text) if m.group() == word]
+    if not found:
+        return None
+    return found[min(nth, len(found) - 1)].start() + offset - clicked.start()

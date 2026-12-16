@@ -391,3 +391,24 @@ def test_destroying_ui_windows_spares_the_shared_builder_cache(tmp_path, monkeyp
     finally:
         for obj in cached.get_objects():
             obj.destroy()
+
+
+# Disposing a tooltip whose window was destroyed would use the freed window.
+_tooltips_without_a_window = []
+
+
+def test_destroying_new_windows_spares_gtk_tooltip_windows():
+    from gi.repository import GObject, Gtk
+
+    before = set(Gtk.Window.list_toplevels())
+    destroyed = []
+
+    with conftest.destroying_new_windows():
+        Gtk.Window()
+        tooltip = GObject.new(Gtk.Tooltip)
+        for window in set(Gtk.Window.list_toplevels()) - before:
+            window.connect("destroy", lambda window: destroyed.append(type(window).__gtype__.name))
+
+    if destroyed != ["GtkWindow"]:
+        _tooltips_without_a_window.append(tooltip)
+    assert destroyed == ["GtkWindow"]

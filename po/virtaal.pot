@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.0.1\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-12-16 07:19+0000\n"
+"POT-Creation-Date: 2026-12-16 23:01+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1644,6 +1644,30 @@ msgstr ""
 #. l10n: Try to keep this as short as possible.
 #: virtaal/plugins/tm/models/localtm.py
 msgid "Local TM"
+msgstr ""
+
+#. l10n: The name of Microsoft's translation service. See https://www.microsoft.com/translator
+#: virtaal/plugins/tm/models/microsoft_translator.py
+msgid "Microsoft Translator"
+msgstr ""
+
+#: virtaal/plugins/tm/models/microsoft_translator.py
+msgid "Unreviewed machine translations from Microsoft Translator"
+msgstr ""
+
+#. l10n: The Azure region of the user's Translator resource, such as westeurope
+#: virtaal/plugins/tm/models/microsoft_translator.py
+msgid "_Region:"
+msgstr ""
+
+#. l10n: First in the list of Azure regions: for a Translator resource whose region is Global
+#: virtaal/plugins/tm/models/microsoft_translator.py
+msgid "(Global)"
+msgstr ""
+
+#. l10n: Try to keep this as short as possible. Feel free to transliterate.
+#: virtaal/plugins/tm/models/microsoft_translator.py
+msgid "Microsoft"
 msgstr ""
 
 #. l10n: Try to keep this as short as possible. Feel free to transliterate in CJK languages for vertical display optimization.

@@ -57,6 +57,71 @@ def test_values_are_stripped():
     assert dialog.get_values() == {'host': 'tm.example.org', 'port': '8080'}
 
 
+_REGION = Field('region', '_Region:', choices=(('', '(Global)'), ('eastus', 'eastus')))
+
+
+def test_a_field_with_choices_is_an_editable_list():
+    dialog = SettingsDialog(None, 'Server', (*_SERVER, _REGION), {})
+    combo = dialog.entries['region'].get_ancestor(Gtk.ComboBoxText)
+
+    assert combo.get_has_entry()
+    assert combo.get_wrap_width() == 1
+    assert [row[0] for row in combo.get_model()] == ['(Global)', 'eastus']
+    for key in ('host', 'port'):
+        assert dialog.entries[key].get_ancestor(Gtk.ComboBox) is None
+
+
+@pytest.mark.parametrize(
+    'stored, shown, active, saved',
+    [
+        ('', '(Global)', 0, ''),
+        ('eastus', 'eastus', 1, 'eastus'),
+        (' eastus ', 'eastus', 1, 'eastus'),
+    ]
+    + [('westeurope', 'westeurope', -1, 'westeurope'), ('(Global)', '(Global)', -1, '')],
+)
+def test_a_stored_value_shows_as_its_choice_or_as_typed(stored, shown, active, saved):
+    dialog = SettingsDialog(None, 'Server', (_REGION,), {'region': stored})
+    combo = dialog.entries['region'].get_ancestor(Gtk.ComboBoxText)
+
+    assert dialog.entries['region'].get_text() == shown
+    assert combo.get_active() == active
+    assert dialog.get_values() == {'region': saved}
+
+
+@pytest.mark.parametrize(
+    'typed, value',
+    [('(Global)', ''), (' (Global) ', ''), ('eastus', 'eastus'), (' my-region', 'my-region')],
+)
+def test_a_choice_saves_its_value_and_anything_typed_is_kept(typed, value):
+    dialog = SettingsDialog(None, 'Server', (_REGION,), {'region': 'eastus'})
+
+    dialog.entries['region'].set_text(typed)
+
+    assert dialog.get_values() == {'region': value}
+    assert dialog.btn_ok.get_sensitive()
+
+
+def test_picking_a_choice_saves_its_value():
+    dialog = SettingsDialog(None, 'Server', (_REGION,), {'region': 'eastus'})
+
+    dialog.entries['region'].get_ancestor(Gtk.ComboBoxText).set_active(0)
+
+    assert dialog.entries['region'].get_text() == '(Global)'
+    assert dialog.get_values() == {'region': ''}
+
+
+def test_a_list_takes_its_labels_mnemonic_and_enter_presses_ok():
+    dialog = SettingsDialog(None, 'Server', (*_SERVER, _REGION), {})
+    entry = dialog.entries['region']
+    grid = entry.get_ancestor(Gtk.Grid)
+
+    grid.get_child_at(0, 2).get_mnemonic_widget().mnemonic_activate(False)
+
+    assert entry.is_focus()
+    assert entry.get_activates_default()
+
+
 def _show_button(dialog, key):
     grid = dialog.entries[key].get_parent()
     row = grid.child_get_property(dialog.entries[key], 'top-attach')

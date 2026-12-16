@@ -10,6 +10,7 @@ import re
 
 from gi.repository import Gdk, GLib, GObject, Gtk
 
+from .menuclicks import mouse_button_held
 from .storecellrenderer import StoreCellRenderer
 from .storetreemodel import COLUMN_EDITABLE, COLUMN_UNIT, StoreTreeModel
 
@@ -84,7 +85,7 @@ class StoreTreeView(Gtk.TreeView):
         self.connect("cursor-changed", self._on_cursor_changed)
         self.connect("button-press-event", self._on_button_press)
         # Counted for a row right-click's menu: see _open_menu_in_editor().
-        self._releases = 0
+        self._releases = {}
         self.connect("button-release-event", self._on_button_release)
         # Cancel the pending debounce timer on teardown - it would
         # otherwise fire after this widget is destroyed.
@@ -475,8 +476,9 @@ class StoreTreeView(Gtk.TreeView):
                 # differently: the clicked word's menu opens there (#5326).
                 click = {
                     'deadline': GLib.get_monotonic_time() + _EDITOR_WAIT_US,
-                    'releases': self._releases,
+                    'releases': self._releases.get(event.button, 0),
                     'time': event.time,
+                    'button': event.button,
                     'up_since': None,
                 }
                 GLib.timeout_add(
@@ -499,8 +501,9 @@ class StoreTreeView(Gtk.TreeView):
         found = self.renderer.text_at(self, cell_area, int(event.x), int(event.y))
         return found and (self.renderer.unit, *found)
 
-    def _on_button_release(self, _widget, _event):
-        self._releases += 1
+    def _on_button_release(self, _widget, event):
+        # Per button: another button's release isn't the click's.
+        self._releases[event.button] = self._releases.get(event.button, 0) + 1
         return False
 
     def _open_menu_in_editor(self, model, index, clicked, click):
@@ -544,9 +547,9 @@ class StoreTreeView(Gtk.TreeView):
         report the button up before its release event arrives; a click
         replayed after another menu closed (#5325) has no release to come,
         so a button reported up for a while is enough too."""
-        if self._releases > click['releases']:
+        if self._releases.get(click['button'], 0) > click['releases']:
             return True
-        if _a_mouse_button_is_held(widget):
+        if mouse_button_held(widget, click['button']):
             click['up_since'] = None
             return False
         now = GLib.get_monotonic_time()
@@ -679,20 +682,6 @@ class StoreTreeView(Gtk.TreeView):
     def _on_modified(self, _widget):
         self.emit("modified")
         return True
-
-
-_MOUSE_BUTTONS = (
-    Gdk.ModifierType.BUTTON1_MASK | Gdk.ModifierType.BUTTON2_MASK | Gdk.ModifierType.BUTTON3_MASK
-)
-
-
-def _a_mouse_button_is_held(widget):
-    # Gtk.Widget's: a TextView's own get_window() wants a window type.
-    window = Gtk.Widget.get_window(widget)
-    pointer = widget.get_display().get_default_seat().get_pointer()
-    if window is None or pointer is None:
-        return False
-    return bool(window.get_device_position(pointer)[-1] & _MOUSE_BUTTONS)
 
 
 def _press_menu_key(widget, time):

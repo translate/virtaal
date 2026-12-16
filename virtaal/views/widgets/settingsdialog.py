@@ -14,10 +14,13 @@ from gi.repository import GLib, Gtk
 
 TEXT, SECRET, PORT = 'text', 'secret', 'port'
 
-Field = namedtuple('Field', 'key label kind required show', defaults=(TEXT, False, None))
+Field = namedtuple(
+    'Field', 'key label kind required show choices', defaults=(TEXT, False, None, None)
+)
 """One setting: its config key, its label (with a mnemonic), its kind
 and whether it may be empty. A PORT is always required. A SECRET's show
-labels the check box that shows it."""
+labels the check box that shows it. A TEXT's choices, (value, label)
+pairs, fill a drop-down list that still takes any typed value."""
 
 
 def api_key_field():
@@ -60,21 +63,34 @@ class SettingsDialog:
 
         grid = Gtk.Grid(row_spacing=6, column_spacing=12, border_width=12)
         self.entries = {}
+        self._choices = {}
         row = 0
         for field in self.fields:
             label = Gtk.Label(label=field.label, use_underline=True, xalign=0)
-            entry = Gtk.Entry(
-                text=str(values.get(field.key, '')),
-                activates_default=True,
-                hexpand=True,
-                width_chars=6 if field.kind == PORT else 30,
-            )
+            text = str(values.get(field.key, ''))
+            if field.choices:
+                widget = Gtk.ComboBoxText.new_with_entry()
+                # A list below the combo, not one laid over it from its top.
+                widget.set_wrap_width(1)
+                for i, (value, choice) in enumerate(field.choices):
+                    widget.append_text(choice)
+                    if value == text.strip():
+                        widget.set_active(i)
+                        text = choice
+                entry = widget.get_child()
+                self._choices[field.key] = {choice: value for value, choice in field.choices}
+            else:
+                widget = entry = Gtk.Entry()
+            entry.set_text(text)
+            entry.set_activates_default(True)
+            widget.set_hexpand(True)
+            entry.set_width_chars(6 if field.kind == PORT else 30)
             if field.kind == PORT:
                 entry.set_input_purpose(Gtk.InputPurpose.DIGITS)
             entry.connect('changed', lambda _entry: self._update_ok())
-            label.set_mnemonic_widget(entry)
+            label.set_mnemonic_widget(widget)
             grid.attach(label, 0, row, 1, 1)
-            grid.attach(entry, 1, row, 1, 1)
+            grid.attach(widget, 1, row, 1, 1)
             self.entries[field.key] = entry
             row += 1
             if field.kind == SECRET:
@@ -90,8 +106,13 @@ class SettingsDialog:
         self._update_ok()
 
     def get_values(self):
-        """The fields' stripped text, by config key."""
-        return {key: entry.get_text().strip() for key, entry in self.entries.items()}
+        """The fields' stripped text, or the value of the choice it
+        labels, by config key."""
+        values = {}
+        for key, entry in self.entries.items():
+            text = entry.get_text().strip()
+            values[key] = self._choices.get(key, {}).get(text, text)
+        return values
 
     def is_valid(self):
         values = self.get_values()

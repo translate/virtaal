@@ -27,6 +27,12 @@ SOURCES = [
         'Google',
         'https://cloud.google.com/terms',
     ),
+    (
+        'virtaal.plugins.tm.models.microsoft_translator',
+        'TMModel',
+        'Microsoft',
+        'https://azure.microsoft.com/support/legal/',
+    ),
     # A server the user runs or picks themselves.
     ('virtaal.plugins.tm.models.moses', 'TMModel', None, None),
     ('virtaal.plugins.tm.models.remotetm', 'TMModel', None, None),

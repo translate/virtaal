@@ -133,10 +133,14 @@ class TMController(BaseController):
         self._model_signal_ids = {}
 
         def on_plugin_enabled(plugin_ctrlr, plugin):
-            self._model_signal_ids[plugin] = plugin.connect('match-found', self.accept_response)
+            self._model_signal_ids[plugin] = [
+                plugin.connect('match-found', self.accept_response),
+                plugin.connect('settings-changed', self._on_model_settings_changed),
+            ]
 
         def on_plugin_disabled(plugin_ctrlr, plugin):
-            plugin.disconnect(self._model_signal_ids[plugin])
+            for signal_id in self._model_signal_ids[plugin]:
+                plugin.disconnect(signal_id)
 
         self._signal_ids['plugin-enabled'] = self.plugin_controller.connect(
             'plugin-enabled', on_plugin_enabled
@@ -455,8 +459,9 @@ class TMController(BaseController):
         ):
             self.start_query()
 
-    def _on_lang_changed(self, lang_controller, code):
-        # The suggestions on screen are for the previous language pair.
+    def _requery(self):
+        # The suggestions on screen are from before the change.
+        self.matches = []
         self.view.clear()
         if not self.storecursor:
             return
@@ -464,6 +469,12 @@ class TMController(BaseController):
             self.start_query()
         else:
             self.update_suggestions()
+
+    def _on_lang_changed(self, lang_controller, code):
+        self._requery()
+
+    def _on_model_settings_changed(self, tmmodel):
+        self._requery()
 
     def _on_mode_selected(self, modecontroller, mode):
         self.view.update_geometry()

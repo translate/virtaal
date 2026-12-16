@@ -270,11 +270,15 @@ def test_load_models_on_plugin_enabled_connects_match_found_to_accept_response(m
         ),
     )
     controller._load_models()
-    plugin = _FakePlugin(connect=lambda signal, handler: 'plugin-sig')
+    connected = {}
+    plugin = _FakePlugin(
+        connect=lambda signal, handler: connected.__setitem__(signal, handler) or 'sig-' + signal
+    )
 
     handlers['plugin-enabled'](None, plugin)
 
-    assert controller._model_signal_ids[plugin] == 'plugin-sig'
+    assert connected['match-found'] == controller.accept_response
+    assert controller._model_signal_ids[plugin] == ['sig-match-found', 'sig-settings-changed']
 
 
 def test_load_models_on_plugin_disabled_disconnects_the_model(monkeypatch):
@@ -292,11 +296,43 @@ def test_load_models_on_plugin_disabled_disconnects_the_model(monkeypatch):
     controller._load_models()
     disconnected = []
     plugin = _FakePlugin(disconnect=disconnected.append)
-    controller._model_signal_ids[plugin] = 'plugin-sig'
+    controller._model_signal_ids[plugin] = ['sig-match-found', 'sig-settings-changed']
 
     handlers['plugin-disabled'](None, plugin)
 
-    assert disconnected == ['plugin-sig']
+    assert disconnected == ['sig-match-found', 'sig-settings-changed']
+
+
+@pytest.mark.parametrize('summoned, expected', [(False, 'update'), (True, 'query')])
+def test_a_sources_new_settings_look_the_current_unit_up_again(monkeypatch, summoned, expected):
+    # A key entered in Configure… is used at once, not from the next unit on.
+    controller = _bare_controller(
+        disabled_model_names=[], _signal_ids={}, storecursor=object(), matches=[{'target': 'old'}]
+    )
+    handlers = {}
+    monkeypatch.setattr(
+        'virtaal.controllers.plugincontroller.PluginController.for_backend',
+        lambda *a: SimpleNamespace(
+            connect=lambda signal, handler: handlers.__setitem__(signal, handler),
+            load_plugins=lambda: None,
+        ),
+    )
+    controller._load_models()
+    model_handlers = {}
+    plugin = _FakePlugin(
+        connect=lambda signal, handler: model_handlers.__setitem__(signal, handler) or signal
+    )
+    handlers['plugin-enabled'](None, plugin)
+    calls = []
+    controller.view = SimpleNamespace(summoned=summoned, clear=lambda: calls.append('clear'))
+    controller.start_query = lambda: calls.append('query')
+    controller.update_suggestions = lambda: calls.append('update')
+
+    model_handlers.get('settings-changed', lambda model: None)(plugin)
+
+    assert calls == ['clear', expected]
+    # Not merged with a reply arriving before the new query starts.
+    assert controller.matches == []
 
 
 # _connect_plugin() #

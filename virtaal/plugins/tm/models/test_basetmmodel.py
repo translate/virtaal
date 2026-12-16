@@ -8,6 +8,7 @@
 from types import SimpleNamespace
 
 import pytest
+from gi.repository import GObject
 
 from .basetmmodel import BaseTMModel, unescape_html_entities
 
@@ -61,6 +62,21 @@ def test_configure_saves_only_what_the_dialog_returns(monkeypatch, values):
     BaseTMModel.configure(model, None)
 
     assert updated == ([values] if values else [])
+
+
+def test_new_settings_are_announced_once_in_use():
+    # So the current unit is looked up with them (a new API key).
+    model = _backend({'api_key': 'old'})
+    calls = []
+    model.save_config = lambda: calls.append('saved')
+    model.apply_settings = lambda: calls.append('applied')
+    model.emit = lambda signal, *args: calls.append(signal)
+
+    model.update_settings({'api_key': 'new'})
+    model.update_settings({'api_key': 'new'})
+
+    assert calls == ['saved', 'applied', 'settings-changed']
+    assert GObject.signal_lookup('settings-changed', _Backend)
 
 
 def _backends():

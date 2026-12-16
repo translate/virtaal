@@ -99,6 +99,14 @@ def test_failures_fill_the_popup_and_the_button():
     assert view.lbl_btnchecks.get_text() == 'xmltags'
 
 
+def test_failures_with_a_ring_in_a_name_sort(c_collation, strxfrm_fails_on_aring):
+    view = _make_view()
+
+    _update(view, {'Zulu': 'z', 'Åland': 'å', 'Afrikaans': 'a'})
+
+    assert [name for name, _desc in _rows(view)] == ['Afrikaans', 'Åland', 'Zulu']
+
+
 def test_no_failures_pops_up_nothing_but_keeps_the_button_pressed():
     # Expanded checks with nothing to report show no "No issues" text.
     view = _make_view()

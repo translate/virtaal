@@ -5,12 +5,11 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
-from locale import strxfrm
-
 from gi.repository import Gdk, GLib, GObject, Gtk
 from gi.repository.GObject import TYPE_PYOBJECT
 
 from virtaal.common import GObjectWrapper
+from virtaal.common.utils import collation_key
 from virtaal.views.widgets.cellrendererwidget import CellRendererWidget
 
 __all__ = ['COL_ENABLED', 'COL_NAME', 'COL_DESC', 'COL_DATA', 'COL_WIDGET', 'SelectView']
@@ -270,7 +269,7 @@ class SelectView(Gtk.TreeView, GObjectWrapper):
         else:
             self._model = Gtk.ListStore(bool, str, str, TYPE_PYOBJECT, TYPE_PYOBJECT)
             items = list(items)
-            items.sort(key=lambda x: strxfrm(x.get('name', '')))
+            items.sort(key=lambda x: collation_key(x.get('name', '')))
             # CellRendererWidget.do_get_size() only measures whichever
             # row's widget is assigned to it at query time - measure
             # every row's real widget upfront instead.

@@ -22,6 +22,12 @@ def _make_view():
     )
 
 
+def test_items_with_a_ring_in_a_name_sort(c_collation, strxfrm_fails_on_aring):
+    sview = SelectView(items=[{'name': 'Zulu'}, {'name': 'Åland'}, {'name': 'Afrikaans'}])
+
+    assert [item['name'] for item in sview.get_all_items()] == ['Afrikaans', 'Åland', 'Zulu']
+
+
 def test_selection_change_does_not_start_editing(monkeypatch):
     # Arrow-key navigation changes the selection without activating the
     # row - starting editing here stole focus into the row's embedded

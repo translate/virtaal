@@ -290,6 +290,22 @@ def test_the_add_files_chooser_filters_by_extension_only():
     assert dialog.add_chooser.get_select_multiple()
 
 
+def test_the_add_files_chooser_sorts_a_file_type_name_with_a_ring(
+    monkeypatch, c_collation, strxfrm_fails_on_aring
+):
+    formats = [('Zulu', ['zu'], []), ('Åland', ['ax'], []), ('Afrikaans', ['af'], [])]
+    monkeypatch.setattr(localfileview.store_factory, 'supported_files', lambda: formats)
+    dialog = FileSelectDialog.__new__(FileSelectDialog)
+    dialog.controller = SimpleNamespace(
+        main_controller=SimpleNamespace(view=SimpleNamespace(main_window=None))
+    )
+
+    dialog._init_add_chooser()
+
+    names = [f.get_name() for f in dialog.add_chooser.list_filters()]
+    assert names[1:4] == ['Afrikaans', 'Åland', 'Zulu']
+
+
 def test_add_file_clicked_adds_the_file_on_accept(monkeypatch, tmp_path):
     # GtkFileChooserNative returns ACCEPT on a real accept, never OK -
     # comparing against OK meant a real pick silently did nothing.

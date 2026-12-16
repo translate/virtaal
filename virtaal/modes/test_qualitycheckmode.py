@@ -220,6 +220,21 @@ def test_create_menu_entries_builds_one_item_per_named_check():
     assert mode._menuitem_checks[items[0]][0] == 'brackets'
 
 
+def test_create_menu_entries_sorts_a_check_name_with_a_ring(c_collation, strxfrm_fails_on_aring):
+    mode = _mode(
+        checks_names={'zu': 'Zulu', 'ax': 'Åland', 'af': 'Afrikaans'}, filter_checks=[], stats={}
+    )
+    menu = Gtk.Menu()
+
+    mode._create_menu_entries(menu)
+
+    assert [item.get_label() for item in menu.get_children()] == [
+        'Afrikaans (0)',
+        'Åland (0)',
+        'Zulu (0)',
+    ]
+
+
 def test_create_menu_entries_clears_previous_entries_first():
     mode = _mode(checks_names={}, filter_checks=[], stats={})
     menu = Gtk.Menu()

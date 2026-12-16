@@ -256,7 +256,7 @@ def test_collation_key_folds_stroked_letters_under_the_c_locale(c_collation):
     ]
 
 
-def test_collation_key_uses_the_locales_collation(monkeypatch):
+def test_collation_key_uses_the_locales_collation(monkeypatch, strxfrm_fails_on_aring):
     # A Swedish LC_COLLATE puts Å after Z.
     order = 'AZÅ'
     monkeypatch.setattr(utils.locale, 'setlocale', lambda category: 'sv_SE.UTF-8')

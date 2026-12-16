@@ -371,6 +371,54 @@ def test_compute_cell_height_uses_the_taller_of_source_and_target():
     assert height == target_h + renderer.ROW_PADDING
 
 
+def _gdk_rectangle(x, y, width, height):
+    rectangle = Gdk.Rectangle()
+    rectangle.x, rectangle.y, rectangle.width, rectangle.height = x, y, width, height
+    return rectangle
+
+
+def _text_at(renderer, widget, x, y):
+    renderer.do_get_size = lambda widget, cell_area: (0, 0, 400, 50)
+    cell_area = _gdk_rectangle(0, 100, 400, 50)
+    return renderer.text_at(widget, cell_area, x, y)
+
+
+@pytest.mark.parametrize(
+    'side, text',
+    [('targets', 'Z\u00f6rp now'), ('sources', '\u00d6pen now')],
+    ids=['target', 'source'],
+)
+def test_text_at_finds_the_clicked_character(side, text):
+    # The 6th character, "n", follows a two-byte one.
+    renderer = _renderer_for_unit('\u00d6pen now', 'Z\u00f6rp now')
+    widget = Gtk.TextView()
+    _text_at(renderer, widget, 0, 0)
+    source_x, target_x, top = renderer._layout_origins(
+        widget, _gdk_rectangle(0, 100, 400, 50), 0, 0, 400
+    )
+    left, layout = (
+        (target_x, renderer.target_layout)
+        if side == 'targets'
+        else (source_x, renderer.source_layout)
+    )
+    n = layout.index_to_pos(len(text[:5].encode('utf-8')))
+    x = left + (n.x + n.width // 2) // Pango.SCALE
+    y = top + (n.y + n.height // 2) // Pango.SCALE
+
+    assert _text_at(renderer, widget, x, y) == (side, text, 5)
+
+
+def test_text_at_finds_nothing_beside_the_text():
+    renderer = _renderer_for_unit('Open', 'Zorp')
+    widget = Gtk.TextView()
+    _source_x, _target_x, top = renderer._layout_origins(
+        widget, _gdk_rectangle(0, 100, 400, 50), 0, 0, 400
+    )
+
+    # On the text's line, past its end.
+    assert _text_at(renderer, widget, 399, top + 1) is None
+
+
 def test_compute_cell_height_right_aligns_for_rtl():
     renderer = _renderer_for_unit('source', 'target')
     textview = Gtk.TextView()

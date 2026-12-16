@@ -246,7 +246,7 @@ class StoreController(BaseController):
         .zip, not its extracted temp copy) can't be written to."""
         return os.path.isfile(filename) and not os.access(filename, os.W_OK)
 
-    def open_file(self, filename, uri='', forget_dir=False):
+    def open_file(self, filename, forget_dir=False):
         extension = filename.split(os.extsep)[-1]
         force_saveas = False
         readonly = self._is_readonly(filename)
@@ -432,7 +432,7 @@ class StoreController(BaseController):
     def revert_file(self):
         self.open_file(self.store.filename)
 
-    def update_file(self, filename, uri=''):
+    def update_file(self, filename):
         if not self.store:
             raise ValueError('No file is open to update.')
 

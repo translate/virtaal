@@ -1159,11 +1159,9 @@ class MainView(BaseView):
         return None
 
     def open_file(self):
-        filename_and_uri = self.show_open_dialog()
-        if filename_and_uri:
-            filename, uri = filename_and_uri
-            self._uri = uri
-            return self.controller.open_file(filename, uri=uri)
+        filename = self.show_open_dialog()
+        if filename:
+            return self.controller.open_file(filename)
         return False
 
     def hide(self):
@@ -1270,7 +1268,7 @@ class MainView(BaseView):
         return None
 
     def show_open_dialog(self, title='', chooser=None):
-        """@returns: The selected file name and URI if the OK button was clicked.
+        """@returns: The selected file name if the OK button was clicked.
         C{None} otherwise."""
         if chooser is None:
             chooser = self.open_chooser
@@ -1292,9 +1290,8 @@ class MainView(BaseView):
         if response:
             filename = chooser.get_filename()
             pan_app.settings.general["lastdir"] = os.path.dirname(filename)
-            return (filename, chooser.get_uri())
-        else:
-            return ()
+            return filename
+        return None
 
     def show_error_dialog(self, title='', message='', markup='', parent=None):
         fill_dialog(self.error_dialog, title or _("Error"), message, markup)
@@ -1813,11 +1810,9 @@ class MainView(BaseView):
         self.controller.close_file()
 
     def _on_file_update(self, _widget):
-        filename_and_uri = self.show_open_dialog(chooser=self.template_chooser)
-        if filename_and_uri:
-            filename, uri = filename_and_uri
-            self._uri = uri
-            self.controller.update_file(filename, uri=uri)
+        filename = self.show_open_dialog(chooser=self.template_chooser)
+        if filename:
+            self.controller.update_file(filename)
 
     def _on_file_revert(self, widget=None):
         self.controller.revert_file()
@@ -1926,8 +1921,7 @@ class MainView(BaseView):
         if item.exists():
             # For now we only handle local files, and limited the recent
             # manager to only give us those anyway, so we can get the filename
-            self._uri = item.get_uri()
-            self.controller.open_file(item.get_uri_display(), uri=item.get_uri())
+            self.controller.open_file(item.get_uri_display())
 
     def _on_report_bug(self, _widget=None):
         from virtaal.support import openmailto

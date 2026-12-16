@@ -103,13 +103,13 @@ def _make_view_with_chooser(attr, chooser):
 
 def test_show_open_dialog_returns_filename_on_accept():
     view = _make_view_with_chooser('open_chooser', _FakeChooser(Gtk.ResponseType.ACCEPT))
-    filename, uri = view.show_open_dialog()
+    filename = view.show_open_dialog()
     assert filename == '/tmp/test.po'
 
 
 def test_show_open_dialog_returns_nothing_on_cancel():
     view = _make_view_with_chooser('open_chooser', _FakeChooser(Gtk.ResponseType.CANCEL))
-    assert view.show_open_dialog() == ()
+    assert view.show_open_dialog() is None
 
 
 def test_template_chooser_only_offers_pot_files():
@@ -940,12 +940,8 @@ def test_on_store_loaded_adds_the_bundle_filename_for_a_project(monkeypatch):
     assert added == [_file_uri('/tmp/bundle.zip')]
 
 
-def test_on_store_loaded_adds_the_store_filename_even_with_a_stale_uri_set(monkeypatch):
-    # store_controller.store.filename, not self._uri: some open_file()
-    # callers (the welcome screen's recent-files list, the macOS Dock's
-    # own openFile: event) never set self._uri, leaving it stale from
-    # whatever a *different*, earlier open last set it to - it must
-    # never be trusted here even when it happens to be set (#3863).
+def test_on_store_loaded_adds_the_store_filename(monkeypatch):
+    # The store's own file name, whichever way it was opened (#3863).
     from virtaal.views import recent
 
     added = []
@@ -955,7 +951,6 @@ def test_on_store_loaded_adds_the_store_filename_even_with_a_stale_uri_set(monke
     view = MainView.__new__(MainView)
     view.gui = SimpleNamespace(get_object=lambda name: _FakeSensitiveWidget())
     view.status_bar = _FakeSensitiveWidget()
-    view._uri = 'file:///tmp/stale-from-an-earlier-open.po'
     store_controller = SimpleNamespace(
         can_binary_export=lambda: True,
         project=None,
@@ -2241,21 +2236,18 @@ class _FakeRecentInfo:
 def test_open_recent_item_opens_an_existing_file():
     opened = []
     view = SimpleNamespace(
-        controller=SimpleNamespace(open_file=lambda display, uri: opened.append((display, uri)))
+        controller=SimpleNamespace(open_file=lambda filename: opened.append(filename))
     )
 
     MainView._open_recent_item(view, _FakeRecentInfo('file:///tmp/document.po'))
 
-    assert opened == [('/tmp/document.po', 'file:///tmp/document.po')]
-    assert view._uri == 'file:///tmp/document.po'
+    assert opened == ['/tmp/document.po']
 
 
 def test_open_recent_item_skips_a_missing_file():
     view = SimpleNamespace(
         controller=SimpleNamespace(
-            open_file=lambda display, uri: pytest.fail(
-                'should not open a file that no longer exists'
-            )
+            open_file=lambda filename: pytest.fail('should not open a file that no longer exists')
         )
     )
 
@@ -2298,12 +2290,8 @@ def test_on_store_loaded_notes_the_bundle_filename_on_mac(monkeypatch):
     assert noted == ['/tmp/bundle.zip']
 
 
-def test_on_store_loaded_notes_the_store_filename_even_with_a_dropped_uri_set(monkeypatch):
-    # store_controller.store.filename, not self._uri: some open_file()
-    # callers (the welcome screen's recent-files list, the macOS Dock's
-    # own openFile: event) never set self._uri, leaving it stale from
-    # whatever a *different*, earlier open last set it to - it must
-    # never be trusted here even when it happens to be set.
+def test_on_store_loaded_notes_the_store_filename(monkeypatch):
+    # The store's own file name, whichever way it was opened.
     import os
 
     from virtaal.views import recent
@@ -2315,7 +2303,6 @@ def test_on_store_loaded_notes_the_store_filename_even_with_a_dropped_uri_set(mo
     view = MainView.__new__(MainView)
     view.gui = SimpleNamespace(get_object=lambda name: _FakeSensitiveWidget())
     view.status_bar = _FakeSensitiveWidget()
-    view._uri = 'file:///tmp/stale-from-an-earlier-open.po'
     store_controller = SimpleNamespace(
         can_binary_export=lambda: True,
         project=None,
@@ -2978,23 +2965,20 @@ def test_on_style_set_leaves_no_tooltip_provider_off_windows(monkeypatch):
 # open_file() / hide() / show() #
 
 
-def test_open_file_opens_the_chosen_file_and_records_its_uri():
+def test_open_file_opens_the_chosen_file():
     opened = []
     view = MainView.__new__(MainView)
-    view.show_open_dialog = lambda: ('chosen.po', 'file:///chosen.po')
-    view.controller = SimpleNamespace(
-        open_file=lambda filename, uri=None: opened.append((filename, uri))
-    )
+    view.show_open_dialog = lambda: 'chosen.po'
+    view.controller = SimpleNamespace(open_file=lambda filename: opened.append(filename))
 
     view.open_file()
 
-    assert opened == [('chosen.po', 'file:///chosen.po')]
-    assert view._uri == 'file:///chosen.po'
+    assert opened == ['chosen.po']
 
 
 def test_open_file_returns_false_when_the_chooser_is_cancelled():
     view = MainView.__new__(MainView)
-    view.show_open_dialog = lambda: ()
+    view.show_open_dialog = lambda: None
     view.controller = SimpleNamespace(
         open_file=lambda *a, **k: pytest.fail('must not open anything')
     )
@@ -3551,22 +3535,19 @@ def test_on_file_close_delegates_to_the_controller():
 def test_on_file_update_opens_a_template_and_updates_the_current_file():
     view = MainView.__new__(MainView)
     view.template_chooser = object()
-    view.show_open_dialog = lambda chooser: ('template.pot', 'file:///template.pot')
+    view.show_open_dialog = lambda chooser: 'template.pot'
     calls = []
-    view.controller = SimpleNamespace(
-        update_file=lambda filename, uri=None: calls.append((filename, uri))
-    )
+    view.controller = SimpleNamespace(update_file=lambda filename: calls.append(filename))
 
     view._on_file_update(None)
 
-    assert calls == [('template.pot', 'file:///template.pot')]
-    assert view._uri == 'file:///template.pot'
+    assert calls == ['template.pot']
 
 
 def test_on_file_update_does_nothing_when_the_chooser_is_cancelled():
     view = MainView.__new__(MainView)
     view.template_chooser = object()
-    view.show_open_dialog = lambda chooser: ()
+    view.show_open_dialog = lambda chooser: None
     view.controller = SimpleNamespace(
         update_file=lambda *a, **k: pytest.fail('must not update anything')
     )

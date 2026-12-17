@@ -37,8 +37,7 @@ def _stop_servers():
 
 def _start_server(db_path):
     """Start a TM server on a free port; returns (app, port)."""
-    # The same cheroot server application.rest.run(server='cheroot')
-    # builds, but one the test can stop.
+    # The same cheroot server main() builds, but one the test can stop.
     app = tmserver.TMServer(str(db_path), None, token=TOKEN, allowed_hosts=set())
     server = wsgi.Server(('127.0.0.1', 0), app.rest)
     # stop() waits for the serve loop's next wake-up, every 0.5s by default.
@@ -498,48 +497,111 @@ def test_build_parser_parses_provided_options():
 
 # main() - in-process, with the actual server bind/listen stubbed out #
 
-def test_main_runs_the_server_with_the_parsed_bind_and_port(monkeypatch, tmp_path):
-    calls = []
-    monkeypatch.setattr(sys, 'argv', ['tmserver', '-d', str(tmp_path / 'tm.db'), '-b', '127.0.0.1', '-p', '1234'])
-    monkeypatch.setattr(tmserver.Bottle, 'run', lambda self, **kwargs: calls.append(kwargs))
 
+class _FakeServer:
+    def __init__(self, bind_addr, serve=None):
+        self.bind_addr = bind_addr
+        self.socket = SimpleNamespace(getsockname=lambda: bind_addr)
+        self.wsgi_app = None
+        self.served = []
+        self.stopped = False
+        self._serve = serve
+
+    def serve(self):
+        self.served.append(self.wsgi_app)
+        if self._serve:
+            self._serve()
+
+    def stop(self):
+        self.stopped = True
+
+
+def _run_main(monkeypatch, tmp_path, *argv, serve=None):
+    """main() for C{argv}; returns the server it listened with and the
+    (bind, port) it asked listen() for."""
+    asked = []
+    server = _FakeServer(('127.0.0.1', 4321), serve)
+    monkeypatch.setattr(tmserver, 'listen', lambda bind, port: asked.append((bind, port)) or server)
+    monkeypatch.setattr(sys, 'argv', ['tmserver', '-d', str(tmp_path / 'tm.db'), *argv])
     tmserver.main()
+    return server, asked
 
-    assert calls == [{'host': '127.0.0.1', 'port': 1234, 'server': 'cheroot', 'quiet': True}]
+
+def test_main_listens_on_the_parsed_bind_and_port_and_serves_the_app(monkeypatch, tmp_path):
+    server, asked = _run_main(monkeypatch, tmp_path, '-b', '127.0.0.1', '-p', '1234')
+
+    assert asked == [('127.0.0.1', 1234)]
+    assert len(server.served) == 1 and isinstance(server.served[0], tmserver.Bottle)
+    assert server.stopped
 
 
-def test_main_uses_a_more_verbose_format_and_keeps_cheroot_noisy_when_debugging(monkeypatch, tmp_path):
-    run_calls = []
+def test_main_prints_the_url_it_listens_on(monkeypatch, tmp_path, capsys):
+    _run_main(monkeypatch, tmp_path)
+
+    assert capsys.readouterr().out == 'http://127.0.0.1:4321/tmserver\n'
+
+
+def test_main_exits_without_a_traceback_when_it_cant_listen(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(tmserver, 'listen', lambda bind, port: None)
+    monkeypatch.setattr(sys, 'argv', ['tmserver', '-d', str(tmp_path / 'tm.db')])
+
+    with pytest.raises(SystemExit) as exc:
+        tmserver.main()
+
+    assert exc.value.code == 1
+    assert capsys.readouterr().out == ''
+
+
+def test_main_stops_the_server_when_the_database_cant_be_opened(monkeypatch, tmp_path, capsys):
+    # Its worker threads would otherwise keep the process alive.
+    server = _FakeServer(('127.0.0.1', 4321))
+    monkeypatch.setattr(tmserver, 'listen', lambda bind, port: server)
+    monkeypatch.setattr(sys, 'argv', ['tmserver', '-d', str(tmp_path / 'tm.db')])
+
+    def broken(*args, **kwargs):
+        raise RuntimeError('damaged')
+
+    monkeypatch.setattr(tmserver, 'TMServer', broken)
+
+    with pytest.raises(RuntimeError):
+        tmserver.main()
+
+    assert server.stopped and server.served == []
+    # No URL: Virtaal leaves Local TM off.
+    assert capsys.readouterr().out == ''
+
+
+def test_main_uses_a_more_verbose_format_when_debugging(monkeypatch, tmp_path):
     basic_config_calls = []
-    monkeypatch.setattr(sys, 'argv', ['tmserver', '-d', str(tmp_path / 'tm.db'), '--debug'])
-    monkeypatch.setattr(tmserver.Bottle, 'run', lambda self, **kwargs: run_calls.append(kwargs))
-    monkeypatch.setattr(tmserver.logging, 'basicConfig', lambda **kwargs: basic_config_calls.append(kwargs))
+    monkeypatch.setattr(
+        tmserver.logging, 'basicConfig', lambda **kwargs: basic_config_calls.append(kwargs)
+    )
 
-    tmserver.main()
+    _run_main(monkeypatch, tmp_path, '--debug')
 
     assert basic_config_calls[0]['level'] == tmserver.logging.DEBUG
     assert '%(funcName)s' in basic_config_calls[0]['format']
-    assert run_calls == [{'host': 'localhost', 'port': 8888, 'server': 'cheroot', 'quiet': False}]
 
 
 def test_main_swallows_a_keyboard_interrupt_from_the_server(monkeypatch, tmp_path):
-    monkeypatch.setattr(sys, 'argv', ['tmserver', '-d', str(tmp_path / 'tm.db')])
-
-    def raise_interrupt(self, **kwargs):
+    def interrupt():
         raise KeyboardInterrupt
-    monkeypatch.setattr(tmserver.Bottle, 'run', raise_interrupt)
 
-    tmserver.main()  # must not raise
+    server, _asked = _run_main(monkeypatch, tmp_path, serve=interrupt)  # must not raise
+
+    assert server.stopped
 
 
 def _main_server(monkeypatch, tmp_path, *argv):
     """The TMServer main() builds for C{argv}, without serving."""
     built = []
     real = tmserver.TMServer
-    monkeypatch.setattr(tmserver, 'TMServer', lambda *args, **kwargs: built.append(real(*args, **kwargs)) or built[-1])
-    monkeypatch.setattr(tmserver.Bottle, 'run', lambda self, **kwargs: None)
-    monkeypatch.setattr(sys, 'argv', ['tmserver', '-d', str(tmp_path / 'tm.db'), *argv])
-    tmserver.main()
+    monkeypatch.setattr(
+        tmserver,
+        'TMServer',
+        lambda *args, **kwargs: built.append(real(*args, **kwargs)) or built[-1],
+    )
+    _run_main(monkeypatch, tmp_path, *argv)
     return built[0]
 
 
@@ -585,7 +647,7 @@ def test_main_serves_over_http_as_the_subprocess_localtm_spawns(tmp_path):
     # localtm.py always launches tmserver this way ("-m
     # virtaal.support.tmserver"), never by importing TMServer directly -
     # this is the one test that actually goes through main()'s argument
-    # parsing and application.rest.run() call, not just the class.
+    # parsing and server, not just the class.
     port = _free_port()
     command = [
         sys.executable, '-m', 'virtaal.support.tmserver',
@@ -604,3 +666,135 @@ def test_main_serves_over_http_as_the_subprocess_localtm_spawns(tmp_path):
     finally:
         proc.send_signal(signal.SIGTERM)
         proc.wait(timeout=5)
+
+
+# listen() and server_url() #
+
+
+def _listen(bind, port):
+    server = tmserver.listen(bind, port)
+    if server is not None:
+        _servers.append(server)
+    return server
+
+
+def test_listen_takes_the_port_asked_for_when_free():
+    port = _free_port()
+
+    assert _listen('127.0.0.1', port).bind_addr == ('127.0.0.1', port)
+
+
+def test_listen_takes_a_free_port_when_the_one_asked_for_is_taken(caplog):
+    caplog.set_level('INFO', logger=tmserver.__name__)
+    with socket.socket() as taken:
+        taken.bind(('127.0.0.1', 0))
+        taken.listen()
+        port = taken.getsockname()[1]
+
+        host, other = _listen('127.0.0.1', port).bind_addr
+
+    assert host == '127.0.0.1'
+    assert other not in (port, 0)
+    assert "Can't listen on 127.0.0.1 port %d" % port in caplog.text
+    # Another Virtaal's server is the usual reason: no warning.
+    assert [r.levelname for r in caplog.records] == ['INFO']
+
+
+def test_listen_is_none_when_it_cant_listen_at_all(caplog):
+    # 192.0.2.1 (TEST-NET-1) is no address of this host.
+    assert _listen('192.0.2.1', _free_port()) is None
+    assert "Can't listen on 192.0.2.1 port 0" in caplog.text
+
+
+@pytest.mark.parametrize('bind', ['', 'h\x00st', 'h\u00f4st.\u202e'])
+def test_listen_is_none_for_a_bind_that_cant_be_used(bind):
+    assert _listen(bind, _free_port()) is None
+
+
+@pytest.mark.parametrize('port', [-1, 70000])
+def test_listen_takes_a_free_port_for_a_port_out_of_range(port):
+    host, other = _listen('127.0.0.1', port).bind_addr
+
+    assert 0 < other < 65536
+
+
+@pytest.mark.parametrize(
+    ('sockname', 'url'),
+    [
+        (('127.0.0.1', 5), 'http://127.0.0.1:5/tm'),
+        (('::1', 5, 0, 0), 'http://[::1]:5/tm'),
+        (('0.0.0.0', 5), 'http://127.0.0.1:5/tm'),
+        (('::', 5, 0, 0), 'http://[::1]:5/tm'),
+        (('192.168.1.1', 5), 'http://192.168.1.1:5/tm'),
+        (('fe80::1%lo0', 5, 0, 1), 'http://[fe80::1%25lo0]:5/tm'),
+        (('fe80::1', 5, 0, 1), 'http://[fe80::1%251]:5/tm'),
+    ],
+)
+def test_server_url(sockname, url):
+    assert tmserver.server_url(sockname, '/tm') == url
+
+
+def _launch(tmp_path, name, *argv):
+    """A tmserver subprocess, as localtm.py starts one."""
+    command = [sys.executable, '-m', 'virtaal.support.tmserver', '-d', str(tmp_path / name), *argv]
+    return subprocess.Popen(
+        command,
+        env=dict(os.environ, **{TOKEN_ENV: name}),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+
+
+def _reported_url(proc, timeout=10):
+    """The first line C{proc} prints; None if it prints none in time."""
+    lines = []
+    reader = threading.Thread(target=lambda: lines.append(proc.stdout.readline()), daemon=True)
+    reader.start()
+    reader.join(timeout)
+    return lines[0].decode('ascii').strip() or None if lines else None
+
+
+def _get(url, token):
+    req = urllib.request.Request(url + '/en/fr/unit/owl', headers={TOKEN_HEADER: token})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return resp.status
+    except urllib.error.HTTPError as e:
+        e.close()
+        return e.code
+
+
+def test_servers_started_together_on_one_port_each_report_their_own(tmp_path):
+    # Several Virtaal windows opened at once all ask for the same port.
+    port = _free_port()
+    procs = [_launch(tmp_path, name, '-b', '127.0.0.1', '-p', str(port)) for name in ('a', 'b')]
+    try:
+        urls = [_reported_url(proc) for proc in procs]
+
+        assert None not in urls
+        assert len(set(urls)) == 2
+        assert [_get(url, name) for url, name in zip(urls, 'ab')] == [200, 200]
+        assert [_get(url, name) for url, name in zip(urls, 'ba')] == [403, 403]
+    finally:
+        errors = []
+        for proc in procs:
+            proc.kill()
+            errors.append(proc.communicate()[1])
+    assert not [e for e in errors if b'WARNING' in e]
+
+
+def test_a_server_that_cant_listen_exits_without_a_traceback(tmp_path):
+    # 192.0.2.1 (TEST-NET-1) is no address of this host.
+    proc = _launch(tmp_path, 'a', '-b', '192.0.2.1', '-p', str(_free_port()))
+
+    try:
+        out, err = proc.communicate(timeout=10)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.communicate()
+
+    assert proc.returncode == 1
+    assert out == b''
+    assert b'Traceback' not in err

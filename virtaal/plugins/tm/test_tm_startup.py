@@ -8,8 +8,12 @@
 """The TM plugin's controller and models built the way the app builds
 them, on a real main controller with a file open."""
 
+import socket
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.request
 
 import pytest
 from gi.repository import GLib, GObject
@@ -19,6 +23,45 @@ from virtaal.plugins.tm.tmcontroller import TMController
 from virtaal.test.test_scaffolding import TestScaffolding
 
 MODELS = ['_dummytm', 'amagama', 'apertium', 'currentfile', 'google_translate', 'localtm', 'moses', 'remotetm']
+
+REAL_POPEN = subprocess.Popen
+
+
+def _free_port():
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        return sock.getsockname()[1]
+
+
+def _listening(model, timeout=20):
+    """C{model} once its server says where it listens."""
+    deadline = time.monotonic() + timeout
+    while model.tmclient is None:
+        if time.monotonic() > deadline:
+            pytest.fail('the local TM server never said where it listens')
+        time.sleep(0.05)
+    return model
+
+
+def _own_server_status(model, timeout=20):
+    """The HTTP status of a lookup sent to C{model}'s server with its
+    token, once the server answers."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        client = model.tmclient
+        if client is not None:
+            req = urllib.request.Request(
+                client.base_url + '/en/fr/unit/owl', headers=dict([client.headers[0].split(': ')])
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    return resp.status
+            except urllib.error.HTTPError as e:
+                return e.code
+            except OSError:
+                pass
+        time.sleep(0.1)
+    pytest.fail('no answer from the local TM server within %ds' % timeout)
 
 
 class TestTMStartup(TestScaffolding):
@@ -36,9 +79,12 @@ class TestTMStartup(TestScaffolding):
         self.launched = []
         real_popen = subprocess.Popen
         def popen(command, **kwargs):
-            # A child that lives until it's killed, in place of tmserver.
+            # A child that says it listens and lives until it's killed, in
+            # place of tmserver.
             self.launched.append(command)
-            return real_popen([sys.executable, '-c', 'import time; time.sleep(60)'], **kwargs)
+            url = 'http://localhost:%s/tmserver' % command[command.index('-p') + 1]
+            script = 'import time; print(%r, flush=True); time.sleep(60)' % url
+            return real_popen([sys.executable, '-c', script], **kwargs)
         monkeypatch.setattr(subprocess, 'Popen', popen)
         self.controllers = []
         yield
@@ -113,16 +159,30 @@ class TestTMStartup(TestScaffolding):
     def test_local_tm_model_starts_its_server_on_the_configured_database(self):
         (self.config_dir / 'tm.ini').write_text('[localtm]\ntmdb = memory.db\n')
 
-        model = self._controller('localtm').plugin_controller.plugins['localtm']
+        model = _listening(self._controller('localtm').plugin_controller.plugins['localtm'])
 
         command = self.launched[0]
         assert command[command.index('-d') + 1] == str(self.config_dir / 'memory.db')
         port = command[command.index('-p') + 1]
         assert model.tmclient.base_url == 'http://localhost:%s/tmserver' % port
 
+    def test_local_tms_started_together_each_reach_their_own_server(self, monkeypatch):
+        # Several files opened at once, each in its own Virtaal: every
+        # server is asked for the same port.
+        monkeypatch.setattr(subprocess, 'Popen', REAL_POPEN)
+        port = _free_port()
+        models = []
+        for name in ('a', 'b'):
+            (self.config_dir / 'tm.ini').write_text(
+                '[localtm]\ntmserver_port = %d\ntmdb = %s.db\n' % (port, name)
+            )
+            models.append(self._controller('localtm').plugin_controller.plugins['localtm'])
+
+        assert [_own_server_status(model) for model in models] == [200, 200]
+
     def test_disabling_the_local_tm_stops_its_server_and_its_queries(self):
         controller = self._controller('localtm')
-        model = controller.plugin_controller.plugins['localtm']
+        model = _listening(controller.plugin_controller.plugins['localtm'])
         server = model.tmserver
         queried = []
         model.tmclient.translate_unit = lambda *args, **kwargs: queried.append(args)

@@ -1225,8 +1225,15 @@ class TextBox(Gtk.TextView):
         def do_refresh():
             self._render_pending = False
             if self.elem is scheduled_elem:
+                # Placing the cursor drops a suggestion's selection: show
+                # it again after, at the corrected cursor.
+                suggestion = self.suggestion if self.suggestion_is_visible() else None
+                if suggestion is not None:
+                    self.suggestion = None
                 self.refresh(update=True)
                 self.place_cursor(target_cursor_pos)
+                if suggestion is not None:
+                    self.suggestion = {'text': suggestion['text'], 'offset': target_cursor_pos}
             return False
 
         GLib.idle_add(do_refresh)

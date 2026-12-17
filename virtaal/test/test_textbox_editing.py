@@ -13,13 +13,14 @@ import random
 from types import SimpleNamespace
 
 import pytest
-from gi.repository import GLib, Gtk
+from gi.repository import Gdk, GLib, Gtk
 from test_scaffolding import TestScaffolding
 from translate.storage import factory
 from translate.storage.placeables import base, general
 
 from virtaal.controllers.placeablescontroller import PlaceablesController
 from virtaal.modes.searchmode import SearchMode
+from virtaal.plugins.autocompletor import AutoCompletor
 from virtaal.plugins.autocorrector import AutoCorrector
 from virtaal.plugins.test_autocorrector import PUNCTUATION_DOCUMENT_LIST
 from virtaal.plugins.tm.tmcontroller import TMController
@@ -667,6 +668,49 @@ class TestTextBoxEditing(TestScaffolding):
         editor.undo()
 
         assert editor.text == '(c) '
+
+    @pytest.mark.parametrize(
+        'typed, offered',
+        [
+            ('2026', 'abcd'),  # "2026" renders as a number placeable
+            ('Rele', 'ased'),
+        ],
+    )
+    def test_an_autocomplete_suggestion_outlasts_the_typed_placeables_render(
+        self, monkeypatch, tmp_path, typed, offered
+    ):
+        # The suggestion is shown before the deferred refresh that renders
+        # the typed text as a placeable.
+        monkeypatch.setattr(
+            GLib,
+            'idle_add',
+            lambda func, *args, **kwargs: self.idle_calls.append(lambda: func(*args)),
+        )
+        path = tmp_path / 'autocomplete.po'
+        path.write_text(_ONE_UNIT_PO % '', encoding='utf-8')
+        editor = self._editor(str(path), 0)
+        completor = AutoCompletor(self.main_controller, ['2026abcd', 'Released'])
+        completor.add_widget(editor.textbox)
+        try:
+            for char in typed:
+                editor.buffer.begin_user_action()
+                editor.buffer.insert_interactive_at_cursor(char, -1, True)
+                editor.buffer.end_user_action()
+                editor.run_idle()
+
+            assert editor.textbox.suggestion_is_visible()
+            bounds = editor.buffer.get_selection_bounds()
+            assert editor.buffer.get_text(*bounds, False) == offered
+
+            tab = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+            tab.keyval = Gdk.KEY_Tab
+            editor.textbox._on_key_pressed(editor.textbox, tab)
+            editor.run_idle()
+        finally:
+            completor.clear_widgets()
+
+        assert editor.text == typed + offered
+        editor.check()
 
     def test_editing_keeps_each_parts_own_normalisation_form(self, tmp_path):
         path = tmp_path / 'nfd.po'

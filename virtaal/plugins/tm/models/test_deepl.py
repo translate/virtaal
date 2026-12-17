@@ -425,6 +425,22 @@ def test_a_server_problem_waits_as_long_as_deepl_asks(monkeypatch, tmp_path, clo
     assert len(_query(model)) == 1
 
 
+# 0 or 1xx: no usable reply; 408: the server gave up waiting.
+@pytest.mark.parametrize(
+    'signal, status',
+    [('http-server-error', 0), ('http-server-error', 101), ('http-client-error', 408)],
+)
+def test_no_usable_status_or_a_timeout_waits_a_minute(monkeypatch, tmp_path, clock, signal, status):
+    model = _ready(monkeypatch, tmp_path)
+
+    _query(model)[0].emit(signal, status)
+
+    clock[0] += 59
+    assert _query(model, 'other') == []
+    clock[0] += 2
+    assert len(_query(model, 'other')) == 1
+
+
 def test_no_reply_waits_a_minute(monkeypatch, tmp_path, clock):
     model = _ready(monkeypatch, tmp_path)
 
@@ -457,20 +473,32 @@ def test_a_new_key_starts_again_after_quota_used_up(monkeypatch, tmp_path):
     assert len(_query(model, 'other')) == 1
 
 
-def test_a_refused_string_skips_only_that_string(monkeypatch, tmp_path):
+@pytest.mark.parametrize('status', [400, 413])
+def test_a_refused_string_skips_only_that_string(monkeypatch, tmp_path, status):
     model = _ready(monkeypatch, tmp_path)
 
-    _fail(_query(model)[0], 400)
+    _fail(_query(model)[0], status)
 
     assert len(_query(model, 'other')) == 1
     assert len(_query(model)) == 1
 
 
-def test_a_language_list_server_problem_asks_again_later(monkeypatch, tmp_path, clock):
+@pytest.mark.parametrize(
+    'signal, status',
+    [
+        ('http-server-error', 503),
+        ('http-server-error', 0),
+        ('http-server-error', 101),
+        ('http-client-error', 408),
+    ],
+)
+def test_a_language_list_server_problem_asks_again_later(
+    monkeypatch, tmp_path, clock, signal, status
+):
     model = _model(monkeypatch, tmp_path)
     assert _query(model) == []
 
-    model.client.added[0].emit('http-server-error', 503)
+    model.client.added[0].emit(signal, status)
 
     assert model.languages_known
     assert len(model.client.added) == 1

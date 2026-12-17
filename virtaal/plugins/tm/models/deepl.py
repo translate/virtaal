@@ -264,11 +264,11 @@ class TMModel(BaseTMModel):
 
     def _wait_or_stop(self, request, status):
         """Stop for a refused key (403) or used-up quota (456); wait for a
-        busy server or no reply. Whether it did either."""
+        busy server, a timeout or no usable reply. Whether it did either."""
         if status in (403, 456):
             self._stop("HTTP %s" % status)
             return True
-        if isinstance(status, int) and status not in (429, 529) and status < 500:
+        if isinstance(status, int) and status not in (408, 429) and 400 <= status < 500:
             return False
         self._wait(request, 'HTTP %s' % status if isinstance(status, int) else 'no reply')
         return True

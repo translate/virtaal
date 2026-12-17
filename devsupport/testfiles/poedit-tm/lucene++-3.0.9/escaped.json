@@ -1,0 +1,5 @@
+[
+  ["en", "af", "First line\\nSecond line", "Eerste reël\\nTweede reël", "id-1"],
+  ["en", "af", "Say \\\"hi\\\"\\tand \\\\ go\\q", "Sê \\\"hallo\\\"\\ten \\\\ gaan\\q", "id-2"],
+  ["en", "af", "Ends with \\", "Eindig met \\", "id-3"]
+]

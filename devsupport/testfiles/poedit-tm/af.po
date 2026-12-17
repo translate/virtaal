@@ -1,0 +1,96 @@
+# Afrikaans sample for Poedit's translation memory: one entry per kind.
+msgid ""
+msgstr ""
+"Project-Id-Version: poedit-tm-sample\n"
+"Language: af\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# Translated.
+msgid "Open the file"
+msgstr "Maak die lêer oop"
+
+# Untranslated.
+msgid "This message is not translated"
+msgstr ""
+
+#, fuzzy
+msgid "This translation needs work"
+msgstr "Hierdie vertaling kort werk"
+
+#, fuzzy
+#| msgctxt "old context"
+#| msgid "The previous source text"
+msgctxt "new context"
+msgid "The new source text"
+msgstr "Die vorige bronteks"
+
+msgctxt "menu"
+msgid "Close"
+msgstr "Sluit"
+
+msgctxt "adjective"
+msgid "Close"
+msgstr "Naby"
+
+msgid "%d file was copied"
+msgid_plural "%d files were copied"
+msgstr[0] "%d lêer is gekopieer"
+msgstr[1] "%d lêers is gekopieer"
+
+msgid "%d folder was moved"
+msgid_plural "%d folders were moved"
+msgstr[0] "%d vouer is geskuif"
+msgstr[1] ""
+
+#, fuzzy, c-format
+msgid "%d minute left"
+msgid_plural "%d minutes left"
+msgstr[0] "%d minuut oor"
+msgstr[1] "%d minute oor"
+
+msgid ""
+"The first line\n"
+"The second line\tafter a tab"
+msgstr ""
+"Die eerste reël\n"
+"Die tweede reël\tná 'n oortjie"
+
+# A translator comment.
+#. An extracted comment.
+#: src/main.c:10 src/other.c:20
+#, c-format
+msgid "Saved %s to the disk"
+msgstr "%s is op die skyf gestoor"
+
+#, no-wrap
+msgid "Keep    the spacing"
+msgstr "Behou    die spasiëring"
+
+msgid "Café ☕ naïve and smiling 🙂"
+msgstr "Kafee ☕ naïef en glimlaggend 🙂"
+
+msgid "Resumé with a combining accent"
+msgstr "Résumé met 'n kombinerende aksent"
+
+msgid "Identical text"
+msgstr "Identical text"
+
+#, c-format
+msgid "Copied %s of %d"
+msgstr "%s gekopieer"
+
+msgid "Rename the folder"
+msgstr "Hernoem die vouer"
+
+msgid "Remove this entry later"
+msgstr "Verwyder hierdie inskrywing later"
+
+#~ msgid "An obsolete message"
+#~ msgstr "'n Uitgediende boodskap"
+
+#~| msgid "An older obsolete message"
+#~ msgid "An obsolete message with a previous one"
+#~ msgstr "'n Uitgediende boodskap met 'n vorige"

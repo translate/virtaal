@@ -1,0 +1,84 @@
+# Brazilian Portuguese sample with more entries.
+msgid ""
+msgstr ""
+"Project-Id-Version: poedit-tm-sample\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "Show the apple"
+msgstr "Mostrar maçã"
+
+msgid "Show the bread"
+msgstr "Mostrar pão"
+
+msgid "Show the cheese"
+msgstr "Mostrar queijo"
+
+msgid "Show the door"
+msgstr "Mostrar porta"
+
+msgid "Show the engine"
+msgstr "Mostrar motor"
+
+msgid "Show the forest"
+msgstr "Mostrar floresta"
+
+msgid "Show the garden"
+msgstr "Mostrar jardim"
+
+msgid "Show the harbour"
+msgstr "Mostrar porto"
+
+msgid "Show the island"
+msgstr "Mostrar ilha"
+
+msgid "Show the jacket"
+msgstr "Mostrar jaqueta"
+
+msgid "Show the kettle"
+msgstr "Mostrar chaleira"
+
+msgid "Show the ladder"
+msgstr "Mostrar escada"
+
+msgid "Show the mirror"
+msgstr "Mostrar espelho"
+
+msgid "Show the needle"
+msgstr "Mostrar agulha"
+
+msgid "Show the orange"
+msgstr "Mostrar laranja"
+
+msgid "Show the pencil"
+msgstr "Mostrar lápis"
+
+msgid "Show the quarry"
+msgstr "Mostrar pedreira"
+
+msgid "Show the river"
+msgstr "Mostrar rio"
+
+msgid "Show the saddle"
+msgstr "Mostrar sela"
+
+msgid "Show the table"
+msgstr "Mostrar mesa"
+
+msgid "Show the umbrella"
+msgstr "Mostrar guarda-chuva"
+
+msgid "Show the valley"
+msgstr "Mostrar vale"
+
+msgid "Show the window"
+msgstr "Mostrar janela"
+
+msgid "Show the yard"
+msgstr "Mostrar quintal"
+
+msgid "Show the zebra"
+msgstr "Mostrar zebra"

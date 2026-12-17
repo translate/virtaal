@@ -270,6 +270,39 @@ def test_report_shows_messages_as_typed(gen, key, shown):
     assert "- virtaal: %s (1 -> ?)" % shown in text
 
 
+def test_report_shows_a_plurals_both_forms(gen):
+    # A plural's key is its singular alone, which reads like a singular
+    # message: the report adds the plural form.
+    key = "tm\x04Added %(count)d translation"
+    plurals = {"virtaal": {key: "Added %(count)d translations"}}
+
+    text, _annotations = gen.report(
+        [("virtaal", key, "?", "1")], [("virtaal", key, "2", "3")], plurals=plurals
+    )
+
+    line = "- virtaal: `tm | Added %(count)d translation` / `Added %(count)d translations`"
+    assert text.count(line) == 2
+    assert (
+        "- gtk30: `Added %(count)d translation` (1 -> ?)"
+        in gen.report([("gtk30", "Added %(count)d translation", "1", "?")], [], plurals=plurals)[0]
+    )
+
+
+def test_template_plurals_lists_only_plural_messages(gen, tmp_path):
+    pot = tmp_path / "virtaal.pot"
+    pot.write_text(
+        'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n\n'
+        'msgid "Open"\nmsgstr ""\n\n'
+        'msgctxt "tm"\nmsgid "Added %(count)d translation"\n'
+        'msgid_plural "Added %(count)d translations"\nmsgstr[0] ""\nmsgstr[1] ""\n',
+        encoding="utf-8",
+    )
+
+    assert gen.template_plurals(str(pot)) == {
+        "tm\x04Added %(count)d translation": "Added %(count)d translations"
+    }
+
+
 def test_report_warns_only_for_level_one(gen):
     _text, annotations = gen.report(
         [("virtaal", "New menu item", "?", "1")], [("virtaal", "Settings", "2", "3")]

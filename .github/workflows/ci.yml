@@ -911,6 +911,21 @@ jobs:
             if (-not ($result -match $expected)) { throw "Not in the report: $expected" }
           }
 
+      - name: Verify the local TM servers of windows started together
+        # Two servers asked for one port each listen on their own and
+        # answer only their own token; one that can't listen exits
+        # without an error dialog (#5344).
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          $result = devsupport\packaging\windows\run_module.ps1 dist\virtaal virtaal.support.tmlaunch -TimeoutSeconds 120
+          if ($LASTEXITCODE) { exit 1 }
+          $result
+          foreach ($expected in '^urls: distinct$', '^own token: 200 200$', '^other token: 403 403$',
+                               '^unlistenable: url None, exit code 1$') {
+            if (-not ($result -match $expected)) { throw "Not in the report: $expected" }
+          }
+
       - name: Check the interface languages display in the bundle's fonts
         # Every shipped language's messages and its own name, in the UI
         # and editor fonts (#4421). A known gap that displays now is only

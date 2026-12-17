@@ -391,22 +391,44 @@ def _code(text):
     return fence + pad + text + pad + fence
 
 
-def _describe(changes, limit=20):
-    lines = [
-        "- %s: %s (%s -> %s)"
-        % (domain, _code(key.replace("\x04", " | ").replace("\n", "\\n")), before, after)
-        for domain, key, before, after in changes[:limit]
-    ]
+def _shown(text):
+    return _code(text.replace("\x04", " | ").replace("\n", "\\n"))
+
+
+def _describe(changes, limit=20, plurals=None):
+    """One line per change; a plural message shows both its forms
+    (C{plurals}: {domain: {key: plural msgid}})."""
+    plurals = plurals or {}
+    lines = []
+    for domain, key, before, after in changes[:limit]:
+        shown = _shown(key)
+        plural = plurals.get(domain, {}).get(key)
+        if plural is not None:
+            shown += " / " + _shown(plural)
+        lines.append("- %s: %s (%s -> %s)" % (domain, shown, before, after))
     if len(changes) > limit:
         lines.append("- ... and %d more" % (len(changes) - limit))
     return lines
+
+
+def template_plurals(path=TEMPLATE):
+    """{key: plural msgid} for each plural message in virtaal.pot: a key
+    has the singular only, so the report adds the plural to show it's one."""
+    from translate.storage import po
+
+    store = po.pofile.parsefile(path)
+    return {
+        str(unit.getid()): unit.source.strings[1]
+        for unit in store.units
+        if unit.hasplural() and not unit.isheader() and not unit.isobsolete()
+    }
 
 
 def _messages(count):
     return "%d message%s" % (count, "" if count == 1 else "s")
 
 
-def report(level_one, other, redefined=False):
+def report(level_one, other, redefined=False, plurals=None):
     """The --check report as Markdown, and the GitHub annotations."""
     lines = ["## Translation priorities", ""]
     annotations = []
@@ -420,7 +442,7 @@ def report(level_one, other, redefined=False):
     if level_one:
         lines += (
             ["Level 1 is out of date (%s):" % _messages(len(level_one)), ""]
-            + _describe(level_one)
+            + _describe(level_one, plurals=plurals)
             + [""]
         )
         annotations.append(
@@ -432,7 +454,7 @@ def report(level_one, other, redefined=False):
             % _messages(len(other)),
             "",
         ]
-        lines += _describe(other)
+        lines += _describe(other, plurals=plurals)
         annotations.append(
             "::notice::%s at a different level 2 or 3 than po/virtaal.priorities.yaml "
             "says; updated at the next string freeze" % _messages(len(other))
@@ -502,7 +524,7 @@ def main():
 
     level_one, other = drift(committed, candidate)
     redefined = committed_file["priorities"] != definitions(rules)
-    text, annotations = report(level_one, other, redefined)
+    text, annotations = report(level_one, other, redefined, {"virtaal": template_plurals()})
     print(text)
     for annotation in annotations:
         print(annotation)

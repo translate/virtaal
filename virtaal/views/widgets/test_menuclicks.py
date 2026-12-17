@@ -17,12 +17,21 @@ from virtaal.views.widgets import menuclicks
 pytestmark = pytest.mark.usefixtures('destroy_new_windows')
 
 
-def _process_events(seconds=0.2):
-    """Runs the main loop for a while: the replay waits on timeouts."""
-    end = time.monotonic() + seconds
+def _process_events(seconds=0.2, until=None):
+    """Runs the main loop for a while: the replay waits on timeouts.
+    With C{until}, stops as soon as it's true, and gives it longer: a
+    busy macOS runner can take more than 0.2 s to get there (#5350)."""
+    end = time.monotonic() + (seconds if until is None else 10)
     while time.monotonic() < end:
+        if until is not None and until():
+            return
         Gtk.main_iteration_do(False)
         time.sleep(0.002)
+
+
+def _replayed(menu):
+    """Runs the main loop until C{menu} has passed a click on."""
+    _process_events(until=lambda: menu.passed_on)
 
 
 def _button_press(button, x_root=110.0, y_root=210.0):
@@ -74,7 +83,7 @@ def test_a_right_click_elsewhere_goes_on_to_what_is_under_it_once_the_menu_close
     # Left to the menu, which closes on it with its grab ...
     assert handled is False
     assert menu.passed_on == []
-    _process_events()
+    _replayed(menu)
     # ... and only then the same right-click, again.
     assert len(menu.passed_on) == 1
     press = menu.passed_on[0]
@@ -125,7 +134,7 @@ def test_the_right_click_goes_where_it_was_made_even_if_the_pointer_moves_on(men
     menu.emit('button-press-event', _button_press(3))
     # The pointer moves off before the menu has gone.
     menu.under_pointer = (None, 0, 0)
-    _process_events()
+    _replayed(menu)
 
     assert len(menu.passed_on) == 1
     assert menu.passed_on[0].window == menu.main_window.get_window()
@@ -168,7 +177,7 @@ def test_a_button_held_for_long_stops_the_wait(menu, monkeypatch):
     menu.held = True
 
     menu.emit('button-press-event', _button_press(3))
-    _process_events()
+    _replayed(menu)
 
     assert len(menu.passed_on) == 1
 

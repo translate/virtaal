@@ -59,3 +59,15 @@ def test_start_without_a_stderr_of_its_own_gives_the_server_none(popen, monkeypa
 )
 def test_read_url(output, url):
     assert tmlaunch.read_url(io.BytesIO(output)) == url
+
+
+def test_servers_started_on_one_port_each_answer_only_their_own_token(tmp_path):
+    # Several Virtaal windows opened at once all ask for the same port.
+    report = tmlaunch.self_check(str(tmp_path))
+
+    assert report == (
+        'urls: distinct\n'
+        'own token: 200 200\n'
+        'other token: 403 403\n'
+        'unlistenable: url None, exit code 1\n'
+    )

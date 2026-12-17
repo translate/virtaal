@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.1.0-dev0\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-12-19 04:54+0000\n"
+"POT-Creation-Date: 2026-12-19 07:38+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1903,6 +1903,8 @@ msgstr[1] ""
 msgid "Import into Translation Memory"
 msgstr ""
 
+#. l10n: After File > Import into Translation Memory: how
+#. many translations the translation memory did not have yet
 #: virtaal/plugins/tm/tmview.py
 #, python-format
 msgid "Added %(count)d translation to the translation memory."

@@ -5,68 +5,22 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import io
 import logging
 import os
 import signal
-import socket
 import sys
+import threading
 from types import SimpleNamespace
 
 import pytest
+from gi.repository import GLib
 
 from virtaal.common import SignalTracker, pan_app
 from virtaal.common.platform import Platform
-from virtaal.controllers.baseplugin import PluginUnsupported
 from virtaal.plugins.tm.models import localtm
-from virtaal.plugins.tm.models.localtm import TMModel, find_free_port
-from virtaal.support import helperprocess
-from virtaal.support.tmauth import TOKEN_ENV
-
-# localtm.test_port is a production function, not a test - even a
-# module-level alias here would make pytest try to collect and run it
-# as one, since collection matches on the name "test_port" itself
-# regardless of how it's bound. Call it as port_is_free() instead.
-port_is_free = localtm.test_port
-
-
-def test_test_port_true_for_a_free_port():
-    # Bind a real socket to get an actually-unused ephemeral port,
-    # then immediately free it - it's very unlikely (not proven
-    # impossible) to be grabbed by anything else before test_port()
-    # gets to it.
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    s.bind(('localhost', 0))
-    port = s.getsockname()[1]
-    s.close()
-
-    assert port_is_free('localhost', port) is True
-
-
-def test_test_port_false_for_an_occupied_port():
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    s.bind(('localhost', 0))
-    port = s.getsockname()[1]
-    try:
-        assert port_is_free('localhost', port) is False
-    finally:
-        s.close()
-
-
-def test_find_free_port_skips_an_occupied_port(monkeypatch):
-    # Whether a real neighbouring port is free depends on the machine (it
-    # made this flaky on Windows CI), so which ports are busy is set here;
-    # test_port() itself is covered against real sockets above.
-    monkeypatch.setattr(localtm, 'test_port', lambda host, port: port != 5000)
-    # Try the occupied port first, rather than a random order.
-    monkeypatch.setattr('random.shuffle', lambda ports: None)
-
-    assert find_free_port('localhost', 5000, 5002) == 5001
-
-
-def test_find_free_port_is_none_when_every_port_is_occupied(monkeypatch):
-    monkeypatch.setattr(localtm, 'test_port', lambda host, port: False)
-
-    assert find_free_port('localhost', 5000, 5002) is None
+from virtaal.plugins.tm.models.localtm import TMModel
+from virtaal.support import helperprocess, tmlaunch
 
 
 def test_destroy_uses_sigterm_on_posix(monkeypatch):
@@ -75,12 +29,13 @@ def test_destroy_uses_sigterm_on_posix(monkeypatch):
     monkeypatch.setattr(localtm.os, 'kill', lambda pid, sig: killed.append((pid, sig)))
 
     model = TMModel.__new__(TMModel)
-    model.tmserver = SimpleNamespace(pid=12345)
+    model.tmserver = SimpleNamespace(pid=12345, poll=lambda: None)
     model._signal_tracker = SignalTracker()
 
     model.destroy()
 
     assert killed == [(12345, signal.SIGTERM)]
+    assert model.tmserver is None
 
 
 def test_destroy_uses_terminateprocess_on_windows(monkeypatch):
@@ -97,7 +52,7 @@ def test_destroy_uses_terminateprocess_on_windows(monkeypatch):
     monkeypatch.setitem(sys.modules, 'ctypes', _FakeCtypes())
 
     model = TMModel.__new__(TMModel)
-    model.tmserver = SimpleNamespace(_handle=999)
+    model.tmserver = SimpleNamespace(_handle=999, poll=lambda: None)
     model._signal_tracker = SignalTracker()
 
     model.destroy()
@@ -105,49 +60,25 @@ def test_destroy_uses_terminateprocess_on_windows(monkeypatch):
     assert terminated == [(999, -1)]
 
 
-# _pick_port() #
+def test_destroy_leaves_alone_a_server_that_exited(monkeypatch):
+    # The thread reading its output reaped it: its PID may be reused.
+    monkeypatch.setattr(localtm, 'platform', Platform(os_name='posix'))
+    killed = []
+    monkeypatch.setattr(localtm.os, 'kill', lambda pid, sig: killed.append((pid, sig)))
+    model = TMModel.__new__(TMModel)
+    model.tmserver = SimpleNamespace(pid=12345, poll=lambda: 1)
+    model._signal_tracker = SignalTracker()
+
+    model.destroy()
+
+    assert killed == []
+    assert model.tmserver is None
 
 
 def _model_with_config(bind='localhost', port=55555, tmdb='/tmp/tm.db'):
     model = TMModel.__new__(TMModel)
     model.config = {'tmserver_bind': bind, 'tmserver_port': port, 'tmdb': tmdb}
     return model
-
-
-def test_pick_port_uses_the_configured_port_when_free(monkeypatch):
-    monkeypatch.setattr(localtm, 'test_port', lambda host, port: True)
-    model = _model_with_config(port=55555)
-
-    assert model._pick_port() == 55555
-
-
-def test_pick_port_falls_back_to_a_free_port_when_the_configured_one_is_taken(monkeypatch):
-    monkeypatch.setattr(localtm, 'test_port', lambda host, port: False)
-    calls = []
-    monkeypatch.setattr(
-        localtm, 'find_free_port', lambda host, lo, hi: calls.append((host, lo, hi)) or 12345
-    )
-    model = _model_with_config(bind='localhost', port=55555)
-
-    assert model._pick_port() == 12345
-    assert calls == [('localhost', 49152, 65535)]
-
-
-def test_no_free_port_leaves_the_local_tm_off_without_starting_a_server(monkeypatch, caplog):
-    monkeypatch.setattr(
-        TMModel, 'load_config', lambda self: setattr(self, 'config', dict(TMModel.default_config))
-    )
-    monkeypatch.setattr(TMModel, '_check_config', lambda self: None)
-    monkeypatch.setattr(localtm, 'test_port', lambda host, port: False)
-    monkeypatch.setattr(localtm, 'find_free_port', lambda host, lo, hi: None)
-    started = []
-    monkeypatch.setattr('subprocess.Popen', lambda command, env: started.append(command))
-
-    with caplog.at_level(logging.WARNING), pytest.raises(PluginUnsupported):
-        TMModel('localtm', SimpleNamespace(min_quality=75, max_matches=3))
-
-    assert started == []
-    assert 'No free port' in caplog.text
 
 
 # _build_tmserver_command() #
@@ -211,60 +142,148 @@ def test_build_tmserver_command_omits_debug_flag_by_default(monkeypatch):
 # _launch_tmserver() #
 
 
-def test_launch_tmserver_starts_the_process_and_builds_a_tmclient(monkeypatch):
-    monkeypatch.setattr(helperprocess, 'platform', Platform(frozen=False))
-    model = _model_with_config(bind='localhost', port=55555)
-    monkeypatch.setattr(helperprocess, 'env', lambda: {'PYTHONPATH': '/x'})
-    popen_calls = []
-
-    class _FakePopen:
-        def __init__(self, command, env):
-            popen_calls.append((command, env))
-
-    monkeypatch.setattr('subprocess.Popen', _FakePopen)
-    tmclients = []
+def test_launch_tmserver_starts_the_server_with_no_client_until_it_listens(monkeypatch):
+    model = _model_with_config()
+    process = SimpleNamespace(stdout=io.BytesIO())
+    monkeypatch.setattr(tmlaunch, 'start', lambda command: (process, 'the-token'))
+    waits = []
+    waited = threading.Event()
     monkeypatch.setattr(
-        'virtaal.support.tmclient.TMClient',
-        lambda url, token: tmclients.append((url, token)) or 'the-client',
+        TMModel, '_wait_for_tmserver', lambda self, *args: waits.append(args) or waited.set()
     )
 
-    model._launch_tmserver(['the', 'command'], 55555)
+    model._launch_tmserver(['the', 'command'])
 
-    [(command, env)] = popen_calls
-    [(url, token)] = tmclients
-    assert command == ['the', 'command']
-    assert env == {'PYTHONPATH': '/x', TOKEN_ENV: token}
-    assert len(token) >= 32
-    assert token not in command
-    assert isinstance(model.tmserver, _FakePopen)
-    assert url == 'http://localhost:55555/tmserver'
-    assert model.tmclient == 'the-client'
+    assert model.tmserver is process
+    assert model.tmclient is None
+    assert waited.wait(10)
+    assert waits == [(process, 'the-token')]
 
 
-def test_launch_tmserver_uses_a_new_token_each_time(monkeypatch):
-    model = _model_with_config()
-    monkeypatch.setattr('subprocess.Popen', lambda command, env: None)
-    tokens = []
-    monkeypatch.setattr(
-        'virtaal.support.tmclient.TMClient', lambda url, token: tokens.append(token)
-    )
-
-    model._launch_tmserver(['the', 'command'], 55555)
-    model._launch_tmserver(['the', 'command'], 55555)
-
-    assert tokens[0] != tokens[1]
-
-
-def test_launch_tmserver_logs_and_reraises_on_oserror(monkeypatch):
+def test_launch_tmserver_logs_and_reraises_on_oserror(monkeypatch, caplog):
     model = _model_with_config()
 
-    def raise_oserror(command, env):
+    def raise_oserror(command):
         raise OSError('boom')
 
-    monkeypatch.setattr('subprocess.Popen', raise_oserror)
+    monkeypatch.setattr(tmlaunch, 'start', raise_oserror)
 
     with pytest.raises(OSError):
-        model._launch_tmserver(['the', 'command'], 55555)
+        model._launch_tmserver(['the', 'command'])
+    assert 'Failed to start TM server' in caplog.text
+
+
+def _waiting_model(monkeypatch, output):
+    """A model whose server printed C{output}; idle callbacks run at once."""
+    model = _model_with_config()
+    model.tmclient = None
+    process = SimpleNamespace(stdout=io.BytesIO(output), waited=[])
+    process.wait = lambda: process.waited.append(True)
+    model.tmserver = process
+    monkeypatch.setattr(GLib, 'idle_add', lambda func, *args: func(*args) and None)
+    monkeypatch.setattr(
+        'virtaal.support.tmclient.TMClient',
+        lambda url, token: SimpleNamespace(url=url, token=token),
+    )
+    return model
+
+
+def test_wait_for_tmserver_connects_to_the_url_the_server_reports(monkeypatch):
+    model = _waiting_model(monkeypatch, b'noise\nhttp://[::1]:49200/tmserver\nmore\n')
+
+    model._wait_for_tmserver(model.tmserver, 'the-token')
+
+    assert model.tmclient == SimpleNamespace(url='http://[::1]:49200/tmserver', token='the-token')
+    # Read to the end: a full pipe would stop the server. Then reaped.
+    assert model.tmserver.stdout.read() == b''
+    assert model.tmserver.waited == [True]
+
+
+def test_wait_for_tmserver_leaves_local_tm_off_when_the_server_exits_unlistening(
+    monkeypatch, caplog
+):
+    model = _waiting_model(monkeypatch, b'')
+
+    with caplog.at_level(logging.WARNING):
+        model._wait_for_tmserver(model.tmserver, 'the-token')
+
+    assert model.tmclient is None
+    assert "didn't start" in caplog.text
+
+
+def test_wait_for_tmserver_ignores_a_server_stopped_since(monkeypatch):
+    model = _waiting_model(monkeypatch, b'http://127.0.0.1:49200/tmserver\n')
+    process = model.tmserver
+    model.tmserver = None
+
+    model._wait_for_tmserver(process, 'the-token')
+
+    assert model.tmclient is None
+
+
+def _starting_model(monkeypatch):
+    """A model whose server hasn't said where it listens yet."""
+    model = _model_with_config()
+    model.PREFETCH_MAX = 2
+    model.tmclient = None
+    model.tmserver = 'the-process'
+    model._held_queries = []
+    sent = []
+    for name in ('_request', 'push_store', 'upload_store'):
+        monkeypatch.setattr(
+            localtm.remotetm.TMModel,
+            name,
+            lambda self, *args, name=name: sent.append((name, *args)),
+        )
+    monkeypatch.setattr(
+        'virtaal.support.tmclient.TMClient', lambda url, token: SimpleNamespace(url=url)
+    )
+    return model, sent
+
+
+def test_lookups_and_a_save_wait_for_the_server(monkeypatch):
+    model, sent = _starting_model(monkeypatch)
+
+    for query_str in ('old', 'cat', 'dog', 'owl', 'dog'):
+        model._request(query_str)
+    model.push_store('the-first-save')
+    model.push_store('the-store')
+    model.upload_store('the-store')
+
+    assert sent == []
+    model._tmserver_started('the-process', 'http://127.0.0.1:5/tmserver', 'the-token')
+    # The latest unit and the two preloaded after it; the latest save.
+    assert sent == [
+        ('push_store', 'the-store'),
+        ('_request', 'cat'),
+        ('_request', 'owl'),
+        ('_request', 'dog'),
+    ]
+    model._request('emu')
+    assert sent[-1] == ('_request', 'emu')
+
+
+def test_a_held_lookup_needs_no_wait(monkeypatch):
+    model, _sent = _starting_model(monkeypatch)
+    model._request('cat')
+
+    assert model.has_cached('cat')
+    assert not model.has_cached('dog')
+
+
+def test_nothing_waits_once_the_server_exits_unlistening(monkeypatch):
+    model, sent = _starting_model(monkeypatch)
+    model._request('cat')
+    model.push_store('the-store')
+
+    model._tmserver_started('the-process', None, 'the-token')
+    model._request('dog')
+    model.push_store('the-store')
+
+    assert sent == []
+    assert model._held_queries is None and model._held_save is None
+    # No lookup will be sent: none to wait for.
+    assert model.has_cached('emu')
 
 
 def _unchecked_model(**config):

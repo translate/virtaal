@@ -1,0 +1,17 @@
+[
+  ["en", "af", "Open the file", "Maak die lêer oop", "4e9b9560-80d6-509e-b63c-2b6dc17bd2b9"],
+  ["en", "af", "Close", "Sluit", "5962435c-1c0c-578a-86f9-886407d28556"],
+  ["en", "af", "Close", "Naby", "f8aa46ef-b29b-5124-80f0-5d4aade08bd5"],
+  ["en", "af", "%d file was copied", "%d lêer is gekopieer", "956dbbcb-8cde-5ace-ba6c-f5feebca7031"],
+  ["en", "af", "%d files were copied", "%d lêers is gekopieer", "3328a2b3-e184-5006-81d6-72dd5504638d"],
+  ["en", "af", "The first line\u000aThe second line\u0009after a tab", "Die eerste reël\u000aDie tweede reël\u0009ná 'n oortjie", "c1bc1901-45d3-5760-a87f-b81f911b1baf"],
+  ["en", "af", "Saved %s to the disk", "%s is op die skyf gestoor", "c79fa6e4-6da8-58f2-aa15-10f435fff8b6"],
+  ["en", "af", "Keep    the spacing", "Behou    die spasiëring", "5e0b45f3-38e4-5b05-80aa-b9a3923f908e"],
+  ["en", "af", "Café ☕ naïve and smiling 🙂", "Kafee ☕ naïef en glimlaggend 🙂", "607245f0-0ddb-5bc1-bbc4-f76155b05f53"],
+  ["en", "af", "Resumé with a combining accent", "Résumé met 'n kombinerende aksent", "a1ae5025-5a5b-50ae-8a99-45f9cc5f7fe8"],
+  ["en", "af", "Identical text", "Identical text", "be99f330-7e85-5b17-8d46-2aee79030973"],
+  ["en", "af", "Copied %s of %d", "%s gekopieer", "2460e0eb-faec-5831-89bc-4159972ebb75"],
+  ["en", "af", "Rename the folder", "Hernoem die vouer", "d79add7d-39f2-5752-8418-1b5f646d5095"],
+  ["en", "af", "Remove this entry later", "Verwyder hierdie inskrywing later", "5513190e-fcfc-5e8d-b339-c44a86195b79"],
+  ["en", "af", "Rename the folder", "Herbenoem die vouer", "c879b151-3d19-51a4-b9c2-3d2b02b60e92"]
+]

@@ -9,8 +9,7 @@
 # (dropped upstream, no replacement, after release 3.18.1) - vendored at
 # first, now rewritten on Bottle for routing and request/response
 # handling in place of the vendored selector.py router and hand-rolled
-# WSGI plumbing. Still served over cheroot, via Bottle's own server
-# adapter.
+# WSGI plumbing. Still served over cheroot.
 
 """
 A translation memory server using tmdb for storage, communicates with
@@ -21,9 +20,13 @@ The token comes from the VIRTAAL_TMSERVER_TOKEN environment variable
 (Virtaal's local TM sets it); without it, the server makes one and prints
 it on stderr, for a client such as Virtaal's Remote TM (its "token"
 setting in tm.ini).
+
+Once it can answer, the server prints its URL on stdout: on the port
+asked for, or on a free one when that is taken.
 """
 
 import hmac
+import ipaddress
 import json
 import logging
 import os
@@ -34,6 +37,7 @@ from io import BytesIO
 from urllib.parse import unquote_to_bytes, urlsplit
 
 from bottle import Bottle, abort, request, response
+from cheroot import wsgi
 from translate.storage import base, factory
 
 from virtaal.support import (
@@ -223,6 +227,37 @@ class TMServer:
         return self.forget_store(sid)
 
 
+def listen(bind, port):
+    """A cheroot server listening on C{bind}, on C{port} or, when that is
+    taken (another Virtaal's server), on a free one. None if neither
+    works."""
+    for each in dict.fromkeys((port, 0)):
+        try:
+            server = wsgi.Server((bind, each), None)
+            server.prepare()
+        except (OSError, ValueError, TypeError, OverflowError) as e:
+            log = logger.info if each else logger.warning
+            log("Can't listen on %s port %d: %s", bind, each, e)
+            continue
+        return server
+    return None
+
+
+def server_url(sockname, prefix) -> str:
+    """The URL that reaches a server listening on C{sockname}, its
+    socket's address."""
+    host, port = sockname[:2]
+    address = ipaddress.ip_address(host)
+    if address.is_unspecified:
+        host = "::1" if address.version == 6 else "127.0.0.1"
+    elif len(sockname) > 3 and sockname[3] and "%" not in host:
+        # A link-local address: its interface.
+        host = "%s%%%d" % (host, sockname[3])
+    if ":" in host:
+        host = "[%s]" % host.replace("%", "%25")
+    return "http://%s:%d%s" % (host, port, prefix)
+
+
 def build_parser() -> ArgumentParser:
     parser = ArgumentParser()
     parser.add_argument(
@@ -308,6 +343,10 @@ def main() -> None:
 
     logging.basicConfig(level=level, format=format)
 
+    server = listen(args.bind, args.port)
+    if server is None:
+        sys.exit(1)
+
     # Virtaal's local TM passes its own; run by hand, make one for the
     # client to send.
     token = os.environ.get(TOKEN_ENV)
@@ -317,25 +356,28 @@ def main() -> None:
     # Bound to loopback: answer only to loopback names.
     allowed_hosts = {args.bind} if binds_loopback(args.bind) else None
 
-    application = TMServer(
-        args.tmdbfile,
-        args.tmfiles,
-        max_candidates=args.max_candidates,
-        min_similarity=args.min_similarity,
-        max_length=args.max_length,
-        prefix="/tmserver",
-        source_lang=args.source_lang,
-        target_lang=args.target_lang,
-        token=token,
-        allowed_hosts=allowed_hosts,
-    )
-    logger.info("Starting server, listening on port %s", args.port)
     try:
-        application.rest.run(
-            host=args.bind, port=args.port, server="cheroot", quiet=not args.debug
+        application = TMServer(
+            args.tmdbfile,
+            args.tmfiles,
+            max_candidates=args.max_candidates,
+            min_similarity=args.min_similarity,
+            max_length=args.max_length,
+            prefix="/tmserver",
+            source_lang=args.source_lang,
+            target_lang=args.target_lang,
+            token=token,
+            allowed_hosts=allowed_hosts,
         )
+        server.wsgi_app = application.rest
+        url = server_url(server.socket.getsockname(), "/tmserver")
+        logger.info("Starting server, listening on %s", url)
+        print(url, flush=True)
+        server.serve()
     except KeyboardInterrupt:
         pass
+    finally:
+        server.stop()
 
 
 if __name__ == "__main__":

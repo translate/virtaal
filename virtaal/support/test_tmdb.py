@@ -892,6 +892,25 @@ def test_import_store_files_units_under_their_own_languages(db_path):
     assert db.store_stats(PO, 'en', 'af')['units'] == 0
 
 
+def test_import_pairs_files_each_pair_and_merges_spellings_of_one(db_path):
+    db = tmdb.TMDB(db_path)
+    pairs = {
+        ('en', 'pt_BR'): [{'source': SHORT, 'target': 'Abra', 'key': '1'}],
+        ('en', 'pt-br'): [{'source': LONG, 'target': 'Abra o ficheiro', 'key': '2'}],
+        ('de', 'af'): [{'source': 'Öffne es', 'target': 'Maak oop', 'key': '3'}],
+    }
+
+    counts = db.import_pairs(PO, pairs)
+
+    assert counts == {'added': 3, 'replaced': 0, 'removed': 0}
+    stats = db.store_stats(PO, 'en', 'pt_BR')
+    assert (stats['units'], stats['kind']) == (2, tmdb.STORE_IMPORTED)
+    assert db.translate_unit('Öffne es', 'de', 'af')[0]['target'] == 'Maak oop'
+    del pairs[('de', 'af')]
+    assert db.import_pairs(PO, pairs) == {'added': 0, 'replaced': 0, 'removed': 1}
+    assert db.translate_unit('Öffne es', 'de', 'af') == []
+
+
 def _mixed_store(*units):
     """A store whose units have languages of their own:
     (source_lang, target_lang, source, target) each."""

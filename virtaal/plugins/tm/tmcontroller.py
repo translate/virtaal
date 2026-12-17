@@ -484,6 +484,15 @@ class TMController(BaseController):
         else:
             self.update_suggestions()
 
+    def local_tm_changed(self):
+        """Look the current unit up again, and the next ones afresh: the
+        local TM gained translations another way than through its model,
+        after it answered for them."""
+        for model in self.plugin_controller.plugins.values():
+            if hasattr(model, 'forget_cached'):
+                model.forget_cached()
+        self.requery()
+
     def _on_lang_changed(self, lang_controller, code):
         self.requery()
 

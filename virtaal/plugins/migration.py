@@ -8,8 +8,7 @@
 """Plugin to import data from other applications.
 
 Currently there is some support for importing settings from Poedit and
-Lokalize, and Translation Memory from Lokalize. (Poedit's and KBabel's TM
-import both relied on the Python 2-only bsddb module and were removed.)
+Lokalize, and Translation Memory from Lokalize and Poedit 2 and later.
 """
 
 import configparser as ConfigParser
@@ -20,9 +19,10 @@ from os import path
 from sqlite3 import dbapi2
 
 from virtaal.common import pan_app
+from virtaal.common.pan_app import ngettext
 from virtaal.common.platform import platform
 from virtaal.controllers.baseplugin import BasePlugin
-from virtaal.support import tmdb
+from virtaal.support import poedittm, tmdb
 
 
 class Plugin(BasePlugin):
@@ -53,8 +53,7 @@ class Plugin(BasePlugin):
         xdg_data_home = os.environ.get('XDG_DATA_HOME') or path.expanduser('~/.local/share')
         self.lokalize_rc = path.join(xdg_config_home, 'lokalizerc')
         self.lokalize_tm_dir = path.join(xdg_data_home, 'lokalize')
-        # Poedit 2 and later keep their TM as a Lucene index here, which
-        # only Poedit can read; it exports it as TMX.
+        # Poedit 2 and later keep their TM here, as a Lucene index.
         if platform.is_mac:
             poedit_data = path.join(
                 path.expanduser('~'), 'Library', 'Application Support', 'Poedit'
@@ -84,23 +83,39 @@ class Plugin(BasePlugin):
             self.tmdb = tmdb.TMDB(self.config["tmdb"])
             # We actually need source, target, context, targetlanguage
             self.migrated = []
+            # Translations new to the local TM.
+            self.tm_added = 0
 
             self.poedit_settings_import()
             self.lokalize_settings_import()
             self.lokalize_tm_import()
+            poedit_tm_read = self.poedit_tm_import()
 
             if self.migrated:
                 message = _('Migration was successfully completed') + '\n\n'
                 message += _('The following items were migrated:') + '\n\n'
                 message += "\n".join([" • %s" % item for item in self.migrated])
                 #   (we can mark this ^^^ for translation if somebody asks)
+                if self.tm_added:
+                    message += '\n\n' + (
+                        ngettext(
+                            # l10n: Also at the end of the Migration Assistant's
+                            # summary, for Lokalize's and Poedit's translations
+                            'Added %(count)d translation to the translation memory.',
+                            'Added %(count)d translations to the translation memory.',
+                            self.tm_added,
+                        )
+                        % {'count': self.tm_added}
+                    )
                 title = _('Migration completed')
             else:
                 message = _("Virtaal was not able to migrate any settings or data")
                 title = _('Nothing migrated')
-            if self._poedit_tm_exists():
+            if self._poedit_tm_exists() and not poedit_tm_read:
                 message += '\n\n' + self.poedit_tm_hint()
             self.main_controller.show_info(title, message)
+            if self.tm_added:
+                self._tell_tm()
             logging.debug('Migration plugin executed')
 
         pan_app.settings.plugin_state[self.internal_name] = "disabled"
@@ -199,17 +214,44 @@ class Plugin(BasePlugin):
             pan_app.settings.write()
             self.migrated.append(_("Poedit settings"))
 
-    # poedit_tm_import() and kbabel_tm_import() used to live here: both
-    # imported Poedit's/KBabel's Translation Memory out of Berkeley DB
-    # files via the stdlib `bsddb` module. `bsddb` was Python 2-only and
-    # was never ported to Python 3 (no replacement in the standard
-    # library), so both were permanently unreachable dead code under
-    # Python 3 - the try/except above always left bsddb as None, and both
-    # methods bailed out in their very first line whenever that was the
-    # case. Removed rather than ported, along with the now-unused
-    # `_prepare_db_string()` helper (translate.storage.pypo.extractpoline,
-    # which it needed, was itself removed upstream - not worth chasing
-    # for code nothing could ever call).
+    def poedit_tm_import(self):
+        """Import the translation memory of Poedit 2 and later. (Poedit 1's
+        and KBabel's were Berkeley DB files, which Python 3 can't read.)
+
+        @return: whether Poedit's translation memory could be read."""
+        if not self._poedit_tm_exists():
+            return False
+        pairs = {}
+        try:
+            for entry in poedittm.read_entries(self.poedit_tm_dir):
+                pairs.setdefault((entry.source_lang, entry.target_lang), []).append(
+                    {
+                        "source": entry.source,
+                        "target": entry.target,
+                        "key": entry.uuid or "\0".join(entry[:4]),
+                    }
+                )
+        except poedittm.PoeditTMError as e:
+            logging.warning("Can't read Poedit's translation memory: %s", e)
+            return False
+        if pairs:
+            self._note_added(self.tmdb.import_pairs(path.realpath(self.poedit_tm_dir), pairs))
+            # l10n: An item in the Migration Assistant's list of what it
+            # brought over from other translation tools
+            self.migrated.append(_("Poedit's Translation Memory"))
+        return True
+
+    def _tell_tm(self):
+        """Have the TM look up again what it looked up or preloaded before
+        the import: Virtaal opens its file before the plug-ins start."""
+        tm = self.main_controller.plugin_controller.plugins.get('tm')
+        if tm is not None:
+            tm.controller.local_tm_changed()
+
+    def _note_added(self, counts):
+        """Count the translations an import into the local TM added."""
+        if counts:
+            self.tm_added += counts["added"] + counts["replaced"]
 
     def lokalize_settings_import(self):
         """Attempt to import the settings from Lokalize."""
@@ -281,9 +323,10 @@ class Plugin(BasePlugin):
             connection.close()
 
         if units:
-            self.tmdb.sync_store(
+            counts = self.tmdb.sync_store(
                 path.realpath(filename), units, source_lang, target_lang, kind=tmdb.STORE_IMPORTED
             )
+            self._note_added(counts)
             self.migrated.append(
                 _("Lokalize's Translation Memory: %(database_name)s")
                 % {"database_name": path.basename(filename)}

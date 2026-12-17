@@ -462,8 +462,7 @@ DROP TRIGGER IF EXISTS sources_delete_trig;
         pairs = {}
         for unit in store.units:
             for langs, source, target in unit_translations(unit, source_lang, target_lang):
-                pair = tuple(data.normalize_code(lang) for lang in langs)
-                pairs.setdefault(pair, []).append(
+                pairs.setdefault(langs, []).append(
                     {
                         "source": source,
                         "target": target,
@@ -473,10 +472,21 @@ DROP TRIGGER IF EXISTS sources_delete_trig;
                 )
         if not pairs and source_lang and target_lang:
             # Nothing translated any more.
-            pairs[(data.normalize_code(source_lang), data.normalize_code(target_lang))] = []
+            pairs[(source_lang, target_lang)] = []
+        return self.import_pairs(path, pairs, member)
+
+    def import_pairs(self, path, pairs, member=""):
+        """Make the imported store at C{path} hold C{pairs}: units as
+        L{sync_store} takes them, by (source language, target language).
+
+        @return: as for L{sync_store}."""
+        normalized = {}
+        for (source_lang, target_lang), units in pairs.items():
+            pair = (data.normalize_code(source_lang), data.normalize_code(target_lang))
+            normalized.setdefault(pair, []).extend(units)
         try:
             self._begin()
-            counts = self._sync(path, member, STORE_IMPORTED, pairs, replace=True, whole=True)
+            counts = self._sync(path, member, STORE_IMPORTED, normalized, replace=True, whole=True)
             self.connection.commit()
         except Exception:
             self.connection.rollback()

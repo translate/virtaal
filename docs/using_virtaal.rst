@@ -268,7 +268,13 @@ file gives (a TMX file's languages, an XLIFF file's, a PO file's Language
 header), or under the current language pair if it gives none. A notice then
 says how many translations were added. Importing a file again updates its
 translations the same way saving does. The menu item is there only while the
-Local Translation Memory is one of the sources of suggestions.
+Local Translation Memory is one of the sources of suggestions. When Virtaal
+first starts, its Migration Assistant offers once to import the Lokalize and
+Poedit settings it finds, and their translation memories the same way (Poedit's
+from version 2 on); the Flatpak can't see them. To be asked again, tick
+Migration Assistant on the :guilabel:`Plug-ins` tab of
+:menuselection:`Edit --> Preferences` (:menuselection:`Virtaal --> Settings…`
+on macOS), unticking it first if it is still ticked.
 
 To keep a file's translations out of the local TM, for example ones you are
 not yet sure of, untick :menuselection:`File --> Add to Local TM on Save` while

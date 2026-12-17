@@ -465,9 +465,9 @@ class TMView(BaseView, GObjectWrapper):
             # The open unit's suggestions may come from what was imported.
             self.controller.requery()
             mainview.show_info_notice(
-                # l10n: After File > Import into Translation Memory: how many
-                # translations the translation memory did not have yet
                 ngettext(
+                    # l10n: After File > Import into Translation Memory: how
+                    # many translations the translation memory did not have yet
                     'Added %(count)d translation to the translation memory.',
                     'Added %(count)d translations to the translation memory.',
                     added,

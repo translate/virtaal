@@ -6,6 +6,7 @@
 # the AUTHORS.md file for copyright and authorship information.
 
 import os
+import shutil
 import sqlite3
 import sys
 from types import SimpleNamespace
@@ -292,6 +293,7 @@ def test_do_lokalize_tm_import_keeps_every_target_of_a_source(tmp_path):
     tm_path = str(tmp_path / 'tm.db')
     plugin.tmdb = tmdb.TMDB(tm_path)
     plugin.migrated = []
+    plugin.tm_added = 0
     try:
         plugin.do_lokalize_tm_import(db_path)
         plugin.do_lokalize_tm_import(db_path)
@@ -499,6 +501,219 @@ def test_init_plugin_looks_for_the_poedit_tm_where_poedit_keeps_it(
     assert plugin.poedit_tm_dir == os.path.join(str(tmp_path), *expected, 'TranslationMemory')
 
 
+# Poedit's translation memory read with virtaal.support.poedittm, from
+# the samples Poedit itself wrote.
+
+POEDIT_SAMPLES = os.path.join(
+    os.path.dirname(__file__), '..', '..', 'devsupport', 'testfiles', 'poedit-tm'
+)
+
+
+@pytest.fixture
+def local_tm(tmp_path):
+    path = str(tmp_path / 'tm.db')
+    yield tmdb.TMDB(path)
+    for connection, _cursor in tmdb.TMDB._tm_dbs.pop(path, {}).values():
+        connection.close()
+
+
+def _poedit_tm(tmp_path, sample):
+    plugin = _plugin(tmp_path)
+    shutil.copytree(os.path.join(POEDIT_SAMPLES, *sample), plugin.poedit_tm_dir)
+    plugin.migrated = []
+    plugin.tm_added = 0
+    return plugin
+
+
+def _targets(db, source, target_lang='af'):
+    """The translations of exactly C{source}, without fuzzy matches."""
+    matches = db.translate_unit(source, 'en', target_lang)
+    return sorted(m['target'] for m in matches if m['source'] == source)
+
+
+def test_poedit_tm_import_brings_over_every_translation(tmp_path, local_tm):
+    plugin = _poedit_tm(tmp_path, ('poedit-2.3', 'merged'))
+    plugin.tmdb = local_tm
+
+    assert plugin.poedit_tm_import() is True
+
+    assert plugin.migrated == ["Poedit's Translation Memory"]
+    assert _targets(local_tm, 'Open the file') == ['Maak die lêer oop']
+    assert _targets(local_tm, 'Show the table', 'pt_BR') == ['Mostrar mesa']
+    stats = local_tm.store_stats(os.path.realpath(plugin.poedit_tm_dir), 'en', 'af')
+    assert stats['kind'] == tmdb.STORE_IMPORTED
+    assert stats['units'] == 14
+    assert plugin.tm_added == 14 + 25
+
+
+def test_poedit_tm_import_keeps_every_translation_of_a_source(tmp_path, local_tm):
+    plugin = _poedit_tm(tmp_path, ('poedit-2.3', 'merged'))
+    plugin.tmdb = local_tm
+
+    plugin.poedit_tm_import()
+
+    assert _targets(local_tm, 'Close') == ['Naby', 'Sluit']
+    assert _targets(local_tm, 'Rename the folder') == ['Herbenoem die vouer', 'Hernoem die vouer']
+
+
+def test_poedit_tm_import_again_adds_nothing(tmp_path, local_tm):
+    plugin = _poedit_tm(tmp_path, ('poedit-2.3', 'merged'))
+    plugin.tmdb = local_tm
+    plugin.poedit_tm_import()
+    plugin.tm_added = 0
+
+    plugin.poedit_tm_import()
+
+    assert plugin.tm_added == 0
+
+
+def test_poedit_tm_import_of_an_empty_index_migrates_nothing(tmp_path, local_tm):
+    plugin = _poedit_tm(tmp_path, ('poedit-3.4', 'af-saved'))
+    plugin.tmdb = local_tm
+
+    assert plugin.poedit_tm_import() is True
+
+    assert plugin.migrated == []
+
+
+def test_poedit_tm_import_refuses_an_index_it_cannot_read(tmp_path, caplog):
+    plugin = _poedit_tm(tmp_path, ('poedit-2.3', 'merged'))
+    for name in os.listdir(plugin.poedit_tm_dir):
+        if name.startswith('segments_'):
+            os.remove(os.path.join(plugin.poedit_tm_dir, name))
+    plugin.tmdb = SimpleNamespace(import_pairs=lambda *args: pytest.fail('imported'))
+
+    assert plugin.poedit_tm_import() is False
+
+    assert plugin.migrated == []
+    assert "Can't read Poedit's translation memory: no segments file" in caplog.text
+
+
+def _start_with_poedit_tm(tmp_path, monkeypatch, sample):
+    home, _settings, main_controller, _shown = _start(tmp_path, monkeypatch, accepts=True)
+    shutil.copytree(
+        os.path.join(POEDIT_SAMPLES, *sample),
+        str(home / '.local' / 'share' / 'poedit' / 'TranslationMemory'),
+    )
+    shown = []
+    main_controller.show_info = lambda title, message: shown.append((title, message))
+    return main_controller, shown
+
+
+def test_starting_imports_poedits_translation_memory(tmp_path, monkeypatch, local_tm):
+    main_controller, shown = _start_with_poedit_tm(tmp_path, monkeypatch, ('poedit-3.4', 'merged'))
+
+    migration.Plugin('migration', main_controller)
+
+    ((title, message),) = shown
+    assert title == 'Migration completed'
+    assert " • Poedit's Translation Memory" in message
+    assert message.endswith('Added 50 translations to the translation memory.')
+    assert migration.Plugin.poedit_tm_hint() not in message
+    assert _targets(local_tm, 'Rename the folder') == ['Herbenoem die vouer', 'Hernoem die vouer']
+
+
+@pytest.fixture
+def local_tm_server(tmp_path):
+    """The port of a TM server on the tm.db the Migration Assistant fills."""
+    from virtaal.support import test_tmserver
+
+    _app, port = test_tmserver._start_server(tmp_path / 'tm.db')
+    yield port
+    while test_tmserver._servers:
+        test_tmserver._servers.pop().stop()
+
+
+def _looking_up_model(port, monkeypatch):
+    """The Local TM model, asking the server at C{port}; returns it and
+    answer(), which sends what it asked and returns the suggestions found."""
+    from virtaal.plugins.tm.models import test_localtm
+    from virtaal.support import test_tmserver, tmclient
+
+    model = test_localtm._pushing_model()
+    model.cache = {}
+    model.checker = None
+    model.tmclient = tmclient.TMClient('http://127.0.0.1:%d' % port, test_tmserver.TOKEN)
+    requests = []
+    monkeypatch.setattr(model.tmclient, 'add', lambda request: requests.append(request) or True)
+    found = []
+    model.connect(
+        'match-found',
+        lambda _model, source, matches: found.append(
+            (source, sorted(m['target'] for m in matches))
+        ),
+    )
+
+    def answer():
+        while requests:
+            request = requests.pop(0)
+            request.curl.perform()
+            request.handle_result()
+        answered = list(found)
+        found.clear()
+        return answered
+
+    return model, answer
+
+
+def test_starting_shows_suggestions_the_tm_looked_up_before_the_import(
+    tmp_path, monkeypatch, local_tm_server
+):
+    # Virtaal opens its file before the plug-ins start, so while the
+    # Migration Assistant asks, the TM looks the first unit up and
+    # preloads the next one in the still empty local TM.
+    from virtaal.plugins.tm.tmcontroller import TMController
+
+    main_controller, _shown = _start_with_poedit_tm(tmp_path, monkeypatch, ('poedit-3.4', 'merged'))
+    model, answer = _looking_up_model(local_tm_server, monkeypatch)
+    model.query(None, SimpleNamespace(source='Close'))
+    model.prefetch(SimpleNamespace(source='Rename the folder'))
+    assert answer() == []
+    tm = TMController.__new__(TMController)
+    tm.plugin_controller = SimpleNamespace(plugins={'localtm': model})
+    tm.matches = []
+    tm.view = SimpleNamespace(clear=lambda: None)
+    tm.storecursor = None
+    main_controller.plugin_controller.plugins['tm'] = SimpleNamespace(controller=tm)
+
+    migration.Plugin('migration', main_controller)
+
+    model.query(None, SimpleNamespace(source='Close'))
+    model.query(None, SimpleNamespace(source='Rename the folder'))
+    assert answer() == [
+        ('Close', ['Naby', 'Sluit']),
+        ('Rename the folder', ['Herbenoem die vouer', 'Hernoem die vouer']),
+    ]
+
+
+def test_starting_leaves_the_tm_alone_when_nothing_was_added(tmp_path, monkeypatch):
+    main_controller, _shown = _start_with_poedit_tm(
+        tmp_path, monkeypatch, ('poedit-3.4', 'af-saved')
+    )
+    main_controller.plugin_controller.plugins['tm'] = SimpleNamespace(
+        controller=SimpleNamespace(local_tm_changed=lambda: pytest.fail('told the TM'))
+    )
+
+    migration.Plugin('migration', main_controller)
+
+
+def test_starting_explains_the_export_when_poedits_tm_is_unreadable(tmp_path, monkeypatch):
+    main_controller, shown = _start_with_poedit_tm(tmp_path, monkeypatch, ('poedit-3.4', 'merged'))
+    tm_dir = tmp_path / 'home' / '.local' / 'share' / 'poedit' / 'TranslationMemory'
+    for segments in tm_dir.glob('segments_*'):
+        segments.write_bytes(b'\xff\xff\xff\xf5' + segments.read_bytes()[4:])
+
+    migration.Plugin('migration', main_controller)
+
+    assert shown == [
+        (
+            'Nothing migrated',
+            'Virtaal was not able to migrate any settings or data\n\n'
+            + migration.Plugin.poedit_tm_hint(),
+        )
+    ]
+
+
 # The Windows registry: Poedit keeps its settings there when there's no
 # config file.
 
@@ -656,6 +871,7 @@ def _start(tmp_path, monkeypatch, accepts):
     main_controller = SimpleNamespace(
         show_prompt=lambda title, message: accepts,
         show_info=lambda title, message: shown.append(title),
+        plugin_controller=SimpleNamespace(plugins={}),
     )
     return home, settings, main_controller, shown
 

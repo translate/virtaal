@@ -336,6 +336,25 @@ def test_a_sources_new_settings_look_the_current_unit_up_again(monkeypatch, summ
     assert controller.matches == []
 
 
+def test_a_changed_local_tm_drops_cached_answers_and_looks_up_again():
+    # The Migration Assistant fills the local TM behind its model's back.
+    calls = []
+    local = _FakePlugin(forget_cached=lambda: calls.append('forget'))
+    remote = _FakePlugin()
+    controller = _bare_controller(
+        plugin_controller=SimpleNamespace(plugins={'localtm': local, 'amagama': remote}),
+        storecursor=object(),
+        matches=[{'target': 'old'}],
+        view=SimpleNamespace(summoned=False, clear=lambda: calls.append('clear')),
+    )
+    controller.update_suggestions = lambda: calls.append('update')
+
+    controller.local_tm_changed()
+
+    assert calls == ['forget', 'clear', 'update']
+    assert controller.matches == []
+
+
 # _connect_plugin() #
 
 

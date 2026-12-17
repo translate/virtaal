@@ -228,7 +228,7 @@ class TMModel(remotetm.TMModel):
                 source_lang,
                 target_lang,
             )
-            self._forget_cached()
+            self.forget_cached()
             return request
 
         self._one_at_a_time(key, send, latest_only=True)
@@ -317,7 +317,7 @@ class TMModel(remotetm.TMModel):
             if not isinstance(counts, dict):
                 on_error(path)
                 return
-            self._forget_cached()
+            self.forget_cached()
             on_done(path, counts.get('added', 0) + counts.get('replaced', 0))
 
         _on_reply(request, on_success, lambda: on_error(path), "import %s" % path)
@@ -369,7 +369,7 @@ class TMModel(remotetm.TMModel):
             except (ValueError, KeyError, TypeError):
                 on_error()
                 return
-            self._forget_cached()
+            self.forget_cached()
             on_done(removed)
 
         _on_reply(request, on_success, on_error, "remove %s" % path)
@@ -437,7 +437,7 @@ class TMModel(remotetm.TMModel):
         def on_success(_reply):
             self._excluded[key] = bool(exclude)
             if exclude:
-                self._forget_cached()
+                self.forget_cached()
             on_done()
 
         _on_reply(request, on_success, on_error, "change %s" % path)
@@ -458,7 +458,9 @@ class TMModel(remotetm.TMModel):
             return
         _on_reply(request, on_done, on_error, "export")
 
-    def _forget_cached(self):
+    def forget_cached(self):
+        """Drop the answers looked up or preloaded so far, and those still
+        on their way."""
         self.cache = {}
         self._generation += 1
 

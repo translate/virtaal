@@ -9,9 +9,10 @@ import logging
 import os
 import socket
 
+from gi.repository import GLib
+
 from virtaal.common import pan_app
 from virtaal.common.platform import platform
-from virtaal.controllers.baseplugin import PluginUnsupported
 
 from . import remotetm
 from .basetmmodel import BaseTMModel
@@ -36,15 +37,19 @@ class TMModel(remotetm.TMModel):
     # Its own server picks a free port: nothing to set (#1647).
     settings = ()
 
+    # While the server starts: the latest lookups and save, sent once it
+    # listens. None when not waiting.
+    _held_queries = None
+    _held_save = None
+
     # INITIALIZERS #
     def __init__(self, internal_name, controller):
         self.internal_name = internal_name
         self.load_config()
         self._check_config()
 
-        port = self._pick_port()
-        command = self._build_tmserver_command(port, controller)
-        self._launch_tmserver(command, port)
+        command = self._build_tmserver_command(self.config["tmserver_port"], controller)
+        self._launch_tmserver(command)
 
         # Do not use super() here, as remotetm.TMModel does a bit more than we
         # want in this case.
@@ -80,17 +85,6 @@ class TMModel(remotetm.TMModel):
             pan_app.get_config_dir(), os.path.expanduser(self.config["tmdb"])
         )
 
-    def _pick_port(self):
-        # test if port specified in config is free
-        if test_port(self.config["tmserver_bind"], self.config["tmserver_port"]):
-            return self.config["tmserver_port"]
-        port = find_free_port(self.config["tmserver_bind"], 49152, 65535)
-        if port is None:
-            message = "No free port for the local TM server on %s" % self.config["tmserver_bind"]
-            logging.warning(message)
-            raise PluginUnsupported(message)
-        return port
-
     def _build_tmserver_command(self, port, controller):
         # translate-toolkit's own "tmserver" console script was removed
         # upstream between releases 3.18.1 and 3.19.0 - see
@@ -113,54 +107,91 @@ class TMModel(remotetm.TMModel):
             command.append("--debug")
         return command
 
-    def _launch_tmserver(self, command, port):
+    def _launch_tmserver(self, command):
         logging.debug("launching tmserver with command {}".format(" ".join(command)))
+        import threading
+
+        from virtaal.support import tmlaunch
+
         try:
-            import subprocess
-
-            from virtaal.support import helperprocess, tmauth, tmclient
-
-            # In the environment: other users can see a command line.
-            token = tmauth.new_token()
-            env = helperprocess.env()
-            env[tmauth.TOKEN_ENV] = token
-            self.tmserver = subprocess.Popen(command, env=env)
-            url = "http://%s:%d/tmserver" % (self.config["tmserver_bind"], port)
-
-            self.tmclient = tmclient.TMClient(url, token)
+            self.tmserver, token = tmlaunch.start(command)
         except OSError:
             logging.exception('Failed to start TM server')
             raise
+        # Set once the server says where it listens: on another port
+        # if the configured one is taken (another Virtaal's server).
+        self.tmclient = None
+        self._held_queries = []
+        self._held_save = None
+        threading.Thread(
+            target=self._wait_for_tmserver, args=(self.tmserver, token), daemon=True
+        ).start()
+
+    def _wait_for_tmserver(self, process, token):
+        """In a thread: wait for the URL C{process} reports, then read
+        what else it prints, until it exits."""
+        from virtaal.support import tmlaunch
+
+        url = tmlaunch.read_url(process.stdout)
+        GLib.idle_add(self._tmserver_started, process, url, token)
+        for _line in process.stdout:
+            pass
+        process.wait()
+
+    def _tmserver_started(self, process, url, token):
+        if process is not self.tmserver:
+            # Stopped since.
+            return False
+        queries, save = self._held_queries, self._held_save
+        self._held_queries = self._held_save = None
+        if url is None:
+            logging.warning("The local TM server didn't start")
+            return False
+        from virtaal.support import tmclient
+
+        self.tmclient = tmclient.TMClient(url, token)
+        if save is not None:
+            self.push_store(save)
+        for query_str in queries or ():
+            self._request(query_str)
+        return False
+
+    def _request(self, query_str):
+        if self.tmclient is not None:
+            super()._request(query_str)
+        elif self._held_queries is not None:
+            # The current unit and the ones preloaded after it.
+            held = [q for q in self._held_queries if q != query_str] + [query_str]
+            self._held_queries = held[-1 - self.PREFETCH_MAX :]
+
+    def has_cached(self, query_str):
+        if self.tmclient is None:
+            # Held for the server, or nothing to wait for: it never started.
+            return self._held_queries is None or query_str in self._held_queries
+        return super().has_cached(query_str)
+
+    def push_store(self, store_controller):
+        if self.tmclient is not None:
+            super().push_store(store_controller)
+        elif self._held_queries is not None:
+            self._held_save = store_controller
+
+    def upload_store(self, store_controller):
+        if self.tmclient is not None:
+            super().upload_store(store_controller)
 
     def destroy(self):
         self._signal_tracker.disconnect_all()
-        if platform.is_windows:
-            import ctypes
+        # Reaped already if it exited: its PID may be another process's.
+        if self.tmserver.poll() is None:
+            if platform.is_windows:
+                import ctypes
 
-            ctypes.windll.kernel32.TerminateProcess(int(self.tmserver._handle), -1)
-            logging.debug("killing tmserver with handle %d" % int(self.tmserver._handle))
-        else:
-            import signal
+                ctypes.windll.kernel32.TerminateProcess(int(self.tmserver._handle), -1)
+                logging.debug("killing tmserver with handle %d" % int(self.tmserver._handle))
+            else:
+                import signal
 
-            os.kill(self.tmserver.pid, signal.SIGTERM)
-            logging.debug("killing tmserver with pid %d" % self.tmserver.pid)
-
-
-def test_port(host, port):
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    try:
-        s.bind((host, port))
-        return True
-    except OSError:
-        return False
-
-
-def find_free_port(host, min_port, max_port):
-    import random
-
-    port_range = list(range(min_port, max_port))
-    random.shuffle(port_range)
-    for port in port_range:
-        if test_port(host, port):
-            return port
-    return None
+                os.kill(self.tmserver.pid, signal.SIGTERM)
+                logging.debug("killing tmserver with pid %d" % self.tmserver.pid)
+        self.tmserver = None

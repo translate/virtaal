@@ -14,7 +14,7 @@ import time
 from types import SimpleNamespace
 
 import pytest
-from gi.repository import Gdk, Gtk
+from gi.repository import Gdk, GLib, Gtk
 from translate.storage.placeables.terminology import TerminologyPlaceable
 
 from virtaal.common import pan_app
@@ -340,6 +340,35 @@ class TestTerminologyModelsStartup(TestScaffolding):
         fileselect = model.view.fileselect
 
         assert fileselect.add_chooser.get_transient_for() is fileselect.dialog
+
+    def test_a_file_that_cant_be_added_shows_its_error_on_the_terminology_files_dialog(
+        self, tmp_path, monkeypatch
+    ):
+        model, paths = self._local_model(tmp_path, monkeypatch)
+        broken = tmp_path / 'broken.tbx'
+        broken.write_text('<martif><text><body>')
+        fileselect = model.view.fileselect
+        monkeypatch.setitem(pan_app.settings.general, 'lastdir', '')
+        monkeypatch.setattr(Gtk.FileChooserNative, 'run', lambda chooser: Gtk.ResponseType.ACCEPT)
+        monkeypatch.setattr(Gtk.FileChooserNative, 'get_filenames', lambda chooser: [str(broken)])
+        # Both dialogs hand the focus back from an idle.
+        events = []
+        monkeypatch.setattr(GLib, 'idle_add', lambda func, *args: events.append(func))
+        monkeypatch.setattr(
+            Gtk.Dialog,
+            'run',
+            lambda dialog: events.append((dialog.get_title(), dialog.get_transient_for())),
+        )
+
+        fileselect._on_add_file_clicked(None)
+
+        # The Terminology Files dialog takes the focus back last.
+        assert events == [
+            ('Error opening file', fileselect.dialog),
+            self.main_controller.view.main_window.present,
+            fileselect.dialog.present,
+        ]
+        assert model.config['files'] == paths
 
     def test_the_add_files_chooser_filters_on_every_supported_format(self, tmp_path, monkeypatch):
         model, _paths = self._local_model(tmp_path, monkeypatch)

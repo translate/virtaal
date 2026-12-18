@@ -270,24 +270,11 @@ class FileSelectDialog:
         if transient_for is not None:
             GLib.idle_add(transient_for.present)
 
-    # EVENT HANDLERS #
-    def _on_add_file_clicked(self, button):
-        last_dir = pan_app.settings.general["lastdir"] or ""
-        if os.path.isdir(last_dir):
-            self.add_chooser.set_current_folder(last_dir)
-        response = self.add_chooser.run()
-        self.add_chooser.hide()
-        GLib.idle_add(self.dialog.present)
-
-        # GtkFileChooserNative returns ACCEPT on a real accept, never OK.
-        if response != Gtk.ResponseType.ACCEPT:
-            return
-
-        filenames = self.add_chooser.get_filenames()
+    def _add_files(self, filenames):
         if filenames:
             pan_app.settings.general["lastdir"] = os.path.dirname(filenames[0])
-        mainview = self.term_model.controller.main_controller.view
         currfiles = [row[self.COL_FILE] for row in self.lst_files]
+        errors = []
         for filename in filenames:
             if filename in currfiles:
                 continue
@@ -308,15 +295,35 @@ class FileSelectDialog:
                         'Python module, which is not installed. In MultiTerm, export '
                         'the termbase as MultiTerm XML and add that file instead.'
                     )
-                message = _('Unable to load %(filename)s:\n\n%(errormsg)s') % {
-                    'filename': filename,
-                    'errormsg': errormsg,
-                }
-                mainview.show_error_dialog(title=_('Error opening file'), message=message)
+                errors.append(
+                    _('Unable to load %(filename)s:\n\n%(errormsg)s')
+                    % {'filename': filename, 'errormsg': errormsg}
+                )
 
         self.term_model.config['files'] = currfiles
         self.term_model.save_config()
         self.term_model.load_files()
+        if errors:
+            # One dialog: closing each queues the main window's present(),
+            # which the next one's main loop would run.
+            self.term_model.controller.main_controller.view.show_error_dialog(
+                title=_('Error opening file'), message='\n\n'.join(errors), parent=self.dialog
+            )
+
+    # EVENT HANDLERS #
+    def _on_add_file_clicked(self, button):
+        last_dir = pan_app.settings.general["lastdir"] or ""
+        if os.path.isdir(last_dir):
+            self.add_chooser.set_current_folder(last_dir)
+        response = self.add_chooser.run()
+        self.add_chooser.hide()
+
+        # GtkFileChooserNative returns ACCEPT on a real accept, never OK.
+        if response == Gtk.ResponseType.ACCEPT:
+            self._add_files(self.add_chooser.get_filenames())
+        # Queued after any error dialog has closed, or its main loop
+        # would run this and take the focus from it.
+        GLib.idle_add(self.dialog.present)
 
     def _on_remove_file_clicked(self, button):
         model, selected = self.tvw_termfiles.get_selection().get_selected()

@@ -341,7 +341,9 @@ def test_add_file_clicked_shows_an_error_for_a_file_that_no_longer_exists(monkey
     fake_controller = SimpleNamespace(
         main_controller=SimpleNamespace(
             view=SimpleNamespace(
-                show_error_dialog=lambda title, message: errors.append((title, message))
+                show_error_dialog=lambda title, message, parent=None: errors.append(
+                    (title, message, parent)
+                )
             )
         )
     )
@@ -356,6 +358,8 @@ def test_add_file_clicked_shows_an_error_for_a_file_that_no_longer_exists(monkey
     assert config['files'] == []
     assert len(errors) == 1
     assert 'not a usable file' in errors[0][1]
+    # On the main window, the dialog can be raised over it.
+    assert errors[0][2] is dialog.dialog
 
 
 def test_add_file_clicked_skips_a_filename_already_in_the_list(monkeypatch, tmp_path):
@@ -377,11 +381,11 @@ def test_add_file_clicked_skips_a_filename_already_in_the_list(monkeypatch, tmp_
     assert config['files'] == [str(picked)]  # not duplicated
 
 
-def _add_file_dialog(monkeypatch, response, filenames=()):
+def _add_file_dialog(monkeypatch, response, filenames=(), view=None):
     monkeypatch.setattr(FileSelectDialog, '_init_add_chooser', lambda self: None)
     monkeypatch.setattr(localfileview.GLib, 'idle_add', lambda func, *args: None)
     model = SimpleNamespace(
-        controller=SimpleNamespace(main_controller=SimpleNamespace(view=None)),
+        controller=SimpleNamespace(main_controller=SimpleNamespace(view=view)),
         config={'files': []},
         save_config=lambda: None,
         load_files=lambda: None,
@@ -419,6 +423,43 @@ def test_add_file_clicked_remembers_the_folder_of_the_file_picked(monkeypatch, t
     dialog._on_add_file_clicked(None)
 
     assert pan_app.settings.general['lastdir'] == str(tmp_path)
+
+
+def test_add_file_clicked_hands_the_focus_back_after_the_error(monkeypatch):
+    events = []
+    view = SimpleNamespace(
+        show_error_dialog=lambda **kwargs: events.append(('error', kwargs['parent']))
+    )
+    dialog = _add_file_dialog(
+        monkeypatch, Gtk.ResponseType.ACCEPT, filenames=['/no/such/file.po'], view=view
+    )
+    dialog.dialog = _FakeTopWindow()
+    monkeypatch.setattr(
+        localfileview.GLib, 'idle_add', lambda func, *args: events.append(('idle', func))
+    )
+
+    dialog._on_add_file_clicked(None)
+
+    # Queued before it, the error dialog's main loop would run the
+    # present() and the error would lose the focus (macOS).
+    assert events == [('error', dialog.dialog), ('idle', dialog.dialog.present)]
+
+
+def test_add_file_clicked_shows_one_error_for_every_file_it_cant_add(monkeypatch):
+    errors = []
+    view = SimpleNamespace(show_error_dialog=lambda **kwargs: errors.append(kwargs['message']))
+    dialog = _add_file_dialog(
+        monkeypatch,
+        Gtk.ResponseType.ACCEPT,
+        filenames=['/no/such/a.po', '/no/such/b.po'],
+        view=view,
+    )
+
+    dialog._on_add_file_clicked(None)
+
+    assert len(errors) == 1
+    assert '/no/such/a.po' in errors[0]
+    assert '/no/such/b.po' in errors[0]
 
 
 def test_add_file_clicked_restores_the_parents_focus_regardless_of_response(monkeypatch):
@@ -1038,7 +1079,9 @@ def test_add_file_clicked_suggests_a_multiterm_xml_export_without_access_parser(
     fake_controller = SimpleNamespace(
         main_controller=SimpleNamespace(
             view=SimpleNamespace(
-                show_error_dialog=lambda title, message: errors.append((title, message))
+                show_error_dialog=lambda title, message, parent=None: errors.append(
+                    (title, message)
+                )
             )
         )
     )

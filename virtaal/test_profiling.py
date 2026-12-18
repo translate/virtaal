@@ -7,6 +7,8 @@
 
 import logging
 
+import pytest
+
 from devsupport.profiling import profile_func
 
 
@@ -22,3 +24,12 @@ def test_profile_func_logs_unwritable_file_without_name_error(tmp_path, caplog):
 
     assert result is None
     assert "Could not open profile file '%s'" % missing in caplog.text
+
+
+def test_profile_func_propagates_decorated_error(tmp_path):
+    @profile_func(str(tmp_path / 'out.profile'))
+    def fail():
+        raise OSError('input file is missing')
+
+    with pytest.raises(OSError, match='input file is missing'):
+        fail()

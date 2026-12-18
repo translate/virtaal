@@ -70,14 +70,16 @@ def dialog_active(widget):
     return _active_dialog(widget) is not None
 
 
-def _clipboard_widgets(widgets):
+def _clipboard_widgets(widgets, copy=False):
     """(one of C{widgets}, a dialog's text field) for the Edit menu's Cut,
-    Copy and Paste."""
+    Copy and Paste; for C{copy}, a dialog's selectable label too."""
     dialog = _active_dialog(widgets[0]) if widgets else None
     if dialog is None:
         return _get_focused_widget(widgets), None
     focus = dialog.get_focus()
     if isinstance(focus, (Gtk.Editable, Gtk.TextView)):
+        return None, focus
+    if copy and isinstance(focus, Gtk.Label) and focus.get_selectable():
         return None, focus
     return None, None
 
@@ -323,7 +325,7 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
             focused.emit('cut-clipboard')
 
     def _on_copy(self, menuitem):
-        focused, other = _clipboard_widgets(self.targets + self.sources)
+        focused, other = _clipboard_widgets(self.targets + self.sources, copy=True)
         if other is not None:
             other.emit('copy-clipboard')
         elif focused is not None:

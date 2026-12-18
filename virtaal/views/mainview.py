@@ -78,7 +78,7 @@ def _gtk_text(msgid):
     return GLib.dgettext('gtk30', msgid)
 
 
-def _set_document_edited(gdk_window, edited):
+def _nswindow(gdk_window):
     """ctypes.CDLL(None) reuses libgdk, already loaded via
         gi.repository.Gdk, rather than a hardcoded library path.
         hash() on a PyGObject object is its underlying GObject
@@ -86,7 +86,11 @@ def _set_document_edited(gdk_window, edited):
     libgdk = ctypes.CDLL(None)
     libgdk.gdk_quartz_window_get_nswindow.restype = ctypes.c_void_p
     libgdk.gdk_quartz_window_get_nswindow.argtypes = [ctypes.c_void_p]
-    nswindow_ptr = libgdk.gdk_quartz_window_get_nswindow(ctypes.c_void_p(hash(gdk_window)))
+    return libgdk.gdk_quartz_window_get_nswindow(ctypes.c_void_p(hash(gdk_window)))
+
+
+def _set_document_edited(gdk_window, edited):
+    nswindow_ptr = _nswindow(gdk_window)
 
     objc = ctypes.CDLL(ctypes.util.find_library("objc"))
     objc.sel_registerName.restype = ctypes.c_void_p
@@ -120,6 +124,31 @@ def _objc_send(receiver, selector, *args, argtypes=None, restype=ctypes.c_void_p
     f.restype = restype
     f.argtypes = [ctypes.c_void_p, ctypes.c_void_p] + (argtypes or [ctypes.c_void_p] * len(args))
     return f(receiver, _objc_sel(selector), *args)
+
+
+def native_window_active():
+    """Whether a native macOS window, such as a file panel
+    (Gtk.FileChooserNative), has the focus: the native menu bar's
+    shortcuts still reach Virtaal's menu items then (#5372)."""
+    if not platform.is_mac:
+        return False
+    nsapp = _objc_send(_objc_class("NSApplication"), "sharedApplication")
+    key_window = _objc_send(nsapp, "keyWindow")
+    return bool(key_window) and all(
+        _nswindow(window.get_window()) != key_window
+        for window in Gtk.Window.list_toplevels()
+        if window.get_window() is not None
+    )
+
+
+def send_to_native_window(action):
+    """Sends AppKit's C{action}, such as "paste:", to the native window
+    with the focus, if one has it; returns whether one had."""
+    if not native_window_active():
+        return False
+    nsapp = _objc_send(_objc_class("NSApplication"), "sharedApplication")
+    _objc_send(nsapp, "sendAction:to:from:", _objc_sel(action), None, None, restype=ctypes.c_bool)
+    return True
 
 
 def _disable_window_tabbing():

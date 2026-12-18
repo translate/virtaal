@@ -87,24 +87,30 @@ def profile_func(filename=None, mode='w+'):
 
     def proffunc(f):
         def profiled_func(*args, **kwargs):
+            import contextlib
             import cProfile
             import logging
 
             logging.info('Profiling function %s' % (f.__name__))
 
-            try:
-                with open(
-                    filename or '%s_func.profile' % (f.__name__), mode, encoding='utf-8'
-                ) as profile_file:
-                    profiler = cProfile.Profile()
-                    retval = profiler.runcall(f, *args, **kwargs)
-                    k_cache_grind = KCacheGrind(profiler)
-                    k_cache_grind.output(profile_file)
-            except OSError:
-                logging.exception(
-                    _("Could not open profile file '%(filename)s'") % {"filename": filename}
-                )
-
+            profile_filename = filename or '%s_func.profile' % (f.__name__)
+            with contextlib.ExitStack() as stack:
+                # Only opening the file is guarded: errors from f propagate.
+                try:
+                    profile_file = stack.enter_context(
+                        open(profile_filename, mode, encoding='utf-8')
+                    )
+                except OSError:
+                    # Developer tooling: a plain message, and the call still runs.
+                    logging.exception(
+                        "Could not open profile file '%s'; running %s unprofiled",
+                        profile_filename,
+                        f.__name__,
+                    )
+                    return f(*args, **kwargs)
+                profiler = cProfile.Profile()
+                retval = profiler.runcall(f, *args, **kwargs)
+                KCacheGrind(profiler).output(profile_file)
             return retval
 
         return profiled_func

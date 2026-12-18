@@ -321,6 +321,37 @@ def test_profile_runs_under_cprofile_and_writes_kcachegrind_output(monkeypatch, 
     assert written == [str(profile_file)]
 
 
+def test_profile_func_runs_unprofiled_when_its_file_cant_be_opened(tmp_path, caplog):
+    import devsupport.profiling as profiling
+
+    calls = []
+    missing = tmp_path / 'no-such-dir' / 'out.profile'
+
+    @profiling.profile_func(str(missing))
+    def add(a, b):
+        calls.append((a, b))
+        return a + b
+
+    with caplog.at_level(logging.ERROR):
+        assert add(1, 2) == 3
+
+    assert calls == [(1, 2)]
+    assert "Could not open profile file '%s'; running add unprofiled" % missing in caplog.text
+
+
+def test_profile_func_lets_the_profiled_functions_own_errors_through(monkeypatch, tmp_path):
+    import devsupport.profiling as profiling
+
+    monkeypatch.setattr(profiling.KCacheGrind, 'output', lambda self, out_file: None)
+
+    @profiling.profile_func(str(tmp_path / 'out.profile'))
+    def fail():
+        raise OSError('input file is missing')
+
+    with pytest.raises(OSError, match='input file is missing'):
+        fail()
+
+
 def test_profile_without_the_profiling_devsupport_module_available_is_a_fatal_error(
     monkeypatch, tmp_path, caplog
 ):

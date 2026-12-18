@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 from gi.repository import Gtk, Pango
 
+from virtaal.common import pan_app
 from virtaal.plugins.terminology.models.localfile import localfileview
 from virtaal.plugins.terminology.models.localfile.localfileview import (
     FileSelectDialog,
@@ -18,6 +19,12 @@ from virtaal.plugins.terminology.models.localfile.localfileview import (
 )
 from virtaal.support.multiterm import MissingReaderError
 from virtaal.views.widgets.wordatcursor import WordAtCursorSelector
+
+
+@pytest.fixture(autouse=True)
+def _lastdir(monkeypatch):
+    # Add's file chooser reads and stores the last folder used.
+    monkeypatch.setitem(pan_app.settings.general, 'lastdir', '')
 
 
 def _fake_view_with_selection(text=None):
@@ -261,6 +268,10 @@ class _FakeAddChooser:
     def __init__(self, response, filenames=()):
         self._response = response
         self._filenames = filenames
+        self.folders = []
+
+    def set_current_folder(self, folder):
+        self.folders.append(folder)
 
     def run(self):
         return self._response
@@ -275,9 +286,7 @@ class _FakeAddChooser:
 def test_the_add_files_chooser_filters_by_extension_only():
     # A mime type filter makes Windows use GTK's own dialog (#4712).
     dialog = FileSelectDialog.__new__(FileSelectDialog)
-    dialog.controller = SimpleNamespace(
-        main_controller=SimpleNamespace(view=SimpleNamespace(main_window=None))
-    )
+    dialog.dialog = None
 
     dialog._init_add_chooser()
 
@@ -298,9 +307,7 @@ def test_the_add_files_chooser_sorts_a_file_type_name_with_a_ring(
     monkeypatch.setattr(localfileview.store_factory, 'supported_files', lambda: formats)
     monkeypatch.setattr(localfileview, 'TERMINOLOGY_FORMATS', [])
     dialog = FileSelectDialog.__new__(FileSelectDialog)
-    dialog.controller = SimpleNamespace(
-        main_controller=SimpleNamespace(view=SimpleNamespace(main_window=None))
-    )
+    dialog.dialog = None
 
     dialog._init_add_chooser()
 
@@ -368,6 +375,50 @@ def test_add_file_clicked_skips_a_filename_already_in_the_list(monkeypatch, tmp_
     dialog._on_add_file_clicked(None)
 
     assert config['files'] == [str(picked)]  # not duplicated
+
+
+def _add_file_dialog(monkeypatch, response, filenames=()):
+    monkeypatch.setattr(FileSelectDialog, '_init_add_chooser', lambda self: None)
+    monkeypatch.setattr(localfileview.GLib, 'idle_add', lambda func, *args: None)
+    model = SimpleNamespace(
+        controller=SimpleNamespace(main_controller=SimpleNamespace(view=None)),
+        config={'files': []},
+        save_config=lambda: None,
+        load_files=lambda: None,
+    )
+    dialog = FileSelectDialog(model=model)
+    dialog.add_chooser = _FakeAddChooser(response, filenames=filenames)
+    return dialog
+
+
+def test_add_file_clicked_starts_in_the_last_folder_used(monkeypatch, tmp_path):
+    # As File > Open and File > Import into Translation Memory do.
+    monkeypatch.setitem(pan_app.settings.general, 'lastdir', str(tmp_path))
+    dialog = _add_file_dialog(monkeypatch, Gtk.ResponseType.CANCEL)
+
+    dialog._on_add_file_clicked(None)
+
+    assert dialog.add_chooser.folders == [str(tmp_path)]
+    assert pan_app.settings.general['lastdir'] == str(tmp_path)
+
+
+def test_add_file_clicked_leaves_the_folder_alone_when_the_last_one_is_gone(monkeypatch, tmp_path):
+    monkeypatch.setitem(pan_app.settings.general, 'lastdir', str(tmp_path / 'gone'))
+    dialog = _add_file_dialog(monkeypatch, Gtk.ResponseType.CANCEL)
+
+    dialog._on_add_file_clicked(None)
+
+    assert dialog.add_chooser.folders == []
+
+
+def test_add_file_clicked_remembers_the_folder_of_the_file_picked(monkeypatch, tmp_path):
+    picked = tmp_path / 'terms.po'
+    picked.write_text('')
+    dialog = _add_file_dialog(monkeypatch, Gtk.ResponseType.ACCEPT, filenames=[str(picked)])
+
+    dialog._on_add_file_clicked(None)
+
+    assert pan_app.settings.general['lastdir'] == str(tmp_path)
 
 
 def test_add_file_clicked_restores_the_parents_focus_regardless_of_response(monkeypatch):
@@ -1004,10 +1055,8 @@ def test_add_file_clicked_suggests_a_multiterm_xml_export_without_access_parser(
 
 
 def test_the_add_chooser_offers_multiterm_termbases():
-    model = SimpleNamespace(controller=SimpleNamespace(main_controller=SimpleNamespace(view=None)))
-    model.controller.main_controller.view = SimpleNamespace(main_window=None)
     dialog = FileSelectDialog.__new__(FileSelectDialog)
-    dialog.controller = model.controller
+    dialog.dialog = None
 
     dialog._init_add_chooser()
 

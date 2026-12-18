@@ -5,10 +5,12 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import os.path
+
 from gi.repository import Gdk, GLib, Gtk, Pango
 from translate.storage import factory as store_factory
 
-from virtaal.common import SignalTracker
+from virtaal.common import SignalTracker, pan_app
 from virtaal.common.utils import collation_key
 from virtaal.views.baseview import BaseView
 from virtaal.views.theme import current_theme, set_widget_bg_color
@@ -209,7 +211,7 @@ class FileSelectDialog:
         # Windows use GTK's own dialog (#4712).
         dlg = Gtk.FileChooserNative.new(
             _('Add Files'),
-            self.controller.main_controller.view.main_window,
+            self.dialog,
             Gtk.FileChooserAction.OPEN,
             None,
             None,
@@ -246,6 +248,7 @@ class FileSelectDialog:
         all_filter.set_name(_("All Files"))
         all_filter.add_pattern("*")
         dlg.add_filter(all_filter)
+        dlg.set_modal(True)
         dlg.set_select_multiple(True)
 
         self.add_chooser = dlg
@@ -270,6 +273,10 @@ class FileSelectDialog:
 
     # EVENT HANDLERS #
     def _on_add_file_clicked(self, button):
+        last_dir = pan_app.settings.general["lastdir"] or ""
+        if os.path.isdir(last_dir):
+            self.add_chooser.set_current_folder(last_dir)
+
         response = self.add_chooser.run()
         self.add_chooser.hide()
         GLib.idle_add(self.dialog.present)
@@ -280,18 +287,19 @@ class FileSelectDialog:
 
         mainview = self.term_model.controller.main_controller.view
         currfiles = [row[self.COL_FILE] for row in self.lst_files]
+        first_added = None
         for filename in self.add_chooser.get_filenames():
             if filename in currfiles:
                 continue
             # Try and open filename as a translation store
             try:
-                import os.path
-
                 if not os.path.isfile(filename):
                     raise OSError('"%s" is not a usable file.' % filename)
                 store_factory.getobject(filename)
                 currfiles.append(filename)
                 self.lst_files.append([filename, False])
+                if first_added is None:
+                    first_added = filename
             except Exception as exc:
                 message = _('Unable to load %(filename)s:\n\n%(errormsg)s') % {
                     'filename': filename,
@@ -299,6 +307,8 @@ class FileSelectDialog:
                 }
                 mainview.show_error_dialog(title=_('Error opening file'), message=message)
 
+        if first_added is not None:
+            pan_app.settings.general['lastdir'] = os.path.dirname(first_added)
         self.term_model.config['files'] = currfiles
         self.term_model.save_config()
         self.term_model.load_files()

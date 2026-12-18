@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 from gi.repository import Gtk, Pango
 
+from virtaal.common import pan_app
 from virtaal.plugins.terminology.models.localfile import localfileview
 from virtaal.plugins.terminology.models.localfile.localfileview import (
     FileSelectDialog,
@@ -260,8 +261,14 @@ class _FakeAddChooser:
     def __init__(self, response, filenames=()):
         self._response = response
         self._filenames = filenames
+        self.folders_at_run = []
+        self.current_folder = None
+
+    def set_current_folder(self, folder):
+        self.current_folder = folder
 
     def run(self):
+        self.folders_at_run.append(self.current_folder)
         return self._response
 
     def hide(self):
@@ -274,9 +281,7 @@ class _FakeAddChooser:
 def test_the_add_files_chooser_filters_by_extension_only():
     # A mime type filter makes Windows use GTK's own dialog (#4712).
     dialog = FileSelectDialog.__new__(FileSelectDialog)
-    dialog.controller = SimpleNamespace(
-        main_controller=SimpleNamespace(view=SimpleNamespace(main_window=None))
-    )
+    dialog.dialog = None
 
     dialog._init_add_chooser()
 
@@ -296,9 +301,7 @@ def test_the_add_files_chooser_sorts_a_file_type_name_with_a_ring(
     formats = [('Zulu', ['zu'], []), ('Åland', ['ax'], []), ('Afrikaans', ['af'], [])]
     monkeypatch.setattr(localfileview.store_factory, 'supported_files', lambda: formats)
     dialog = FileSelectDialog.__new__(FileSelectDialog)
-    dialog.controller = SimpleNamespace(
-        main_controller=SimpleNamespace(view=SimpleNamespace(main_window=None))
-    )
+    dialog.dialog = None
 
     dialog._init_add_chooser()
 
@@ -306,10 +309,56 @@ def test_the_add_files_chooser_sorts_a_file_type_name_with_a_ring(
     assert names[1:4] == ['Afrikaans', 'Åland', 'Zulu']
 
 
+def test_the_add_files_chooser_belongs_to_the_terminology_dialog(monkeypatch):
+    dialog = FileSelectDialog.__new__(FileSelectDialog)
+    dialog.dialog = object()
+    dialog.controller = SimpleNamespace(
+        main_controller=SimpleNamespace(view=SimpleNamespace(main_window=None))
+    )
+    parents = []
+    modal = []
+    chooser = SimpleNamespace(
+        add_filter=lambda _filter: None,
+        set_select_multiple=lambda _enabled: None,
+        set_modal=modal.append,
+    )
+
+    def new(_title, parent, _action, _accept_label, _cancel_label):
+        parents.append(parent)
+        return chooser
+
+    monkeypatch.setattr(localfileview.Gtk.FileChooserNative, 'new', new)
+    dialog._init_add_chooser()
+
+    assert parents == [dialog.dialog]
+    assert modal == [True]
+
+
+def test_add_file_clicked_uses_the_latest_folder_each_time(monkeypatch, tmp_path):
+    dialog = FileSelectDialog.__new__(FileSelectDialog)
+    dialog.dialog = _FakeTopWindow()
+    chooser = _FakeAddChooser(Gtk.ResponseType.CANCEL)
+    dialog.add_chooser = chooser
+    first = tmp_path / 'opened'
+    second = tmp_path / 'imported'
+    first.mkdir()
+    second.mkdir()
+
+    monkeypatch.setitem(pan_app.settings.general, 'lastdir', str(first))
+    dialog._on_add_file_clicked(None)
+    monkeypatch.setitem(pan_app.settings.general, 'lastdir', str(second))
+    dialog._on_add_file_clicked(None)
+
+    assert chooser.folders_at_run == [str(first), str(second)]
+    assert pan_app.settings.general['lastdir'] == str(second)
+
+
 def test_add_file_clicked_adds_the_file_on_accept(monkeypatch, tmp_path):
     # GtkFileChooserNative returns ACCEPT on a real accept, never OK -
     # comparing against OK meant a real pick silently did nothing.
-    monkeypatch.setattr(FileSelectDialog, '_init_add_chooser', lambda self: None)
+    opened = tmp_path / 'opened'
+    opened.mkdir()
+    monkeypatch.setitem(pan_app.settings.general, 'lastdir', str(opened))
     picked = tmp_path / 'terms.po'
     picked.write_text('')
     config = {'files': []}
@@ -317,12 +366,16 @@ def test_add_file_clicked_adds_the_file_on_accept(monkeypatch, tmp_path):
     model = SimpleNamespace(
         controller=fake_controller, config=config, save_config=lambda: None, load_files=lambda: None
     )
-    dialog = FileSelectDialog(model=model)
+    dialog = FileSelectDialog.__new__(FileSelectDialog)
+    dialog.dialog = _FakeTopWindow()
+    dialog.term_model = model
+    dialog.lst_files = []
     dialog.add_chooser = _FakeAddChooser(Gtk.ResponseType.ACCEPT, filenames=[str(picked)])
 
     dialog._on_add_file_clicked(None)
 
     assert str(picked) in config['files']
+    assert pan_app.settings.general['lastdir'] == str(tmp_path)
 
 
 def test_add_file_clicked_shows_an_error_for_a_file_that_no_longer_exists(monkeypatch):

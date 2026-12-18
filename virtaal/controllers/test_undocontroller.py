@@ -163,6 +163,39 @@ def no_active_dialog(monkeypatch):
     monkeypatch.setattr(undocontroller_module, 'dialog_active', lambda widget: False)
 
 
+@pytest.fixture(autouse=True)
+def no_native_window(monkeypatch):
+    """No native macOS window has the focus unless a test says so."""
+    monkeypatch.setattr(undocontroller_module, 'send_to_native_window', lambda action: False)
+
+
+@pytest.mark.parametrize(
+    'action, appkit_action, undo_first',
+    [('_on_undo_activated', 'undo:', False), ('_on_redo_activated', 'redo:', True)],
+    ids=['undo', 'redo'],
+)
+def test_undo_and_redo_go_to_a_native_window_with_the_focus(
+    monkeypatch, action, appkit_action, undo_first
+):
+    # #5372: on macOS, Cmd+Z in a file panel undid the last edit of the translation.
+    textbox = _FakeTextbox('hello')
+    controller = _make_controller(textbox, _FakeUnit())
+    controller.push_current_text(textbox)
+    textbox.elem.sub = StringElem('hello world').sub
+    if undo_first:
+        controller._on_undo_activated()
+    before = str(textbox.elem)
+    sent = []
+    monkeypatch.setattr(
+        undocontroller_module, 'send_to_native_window', lambda action: sent.append(action) or True
+    )
+
+    getattr(controller, action)()
+
+    assert str(textbox.elem) == before
+    assert sent == [appkit_action]
+
+
 def test_undo_and_redo_do_nothing_while_a_dialog_has_the_focus(monkeypatch):
     # #4609: on macOS, Cmd+Z in Preferences undid the last edit of the translation.
     textbox = _FakeTextbox('hello')

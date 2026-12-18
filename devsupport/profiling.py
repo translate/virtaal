@@ -92,17 +92,17 @@ def profile_func(filename=None, mode='w+'):
 
             logging.info('Profiling function %s' % (f.__name__))
 
+            profile_filename = filename or '%s_func.profile' % (f.__name__)
+            retval = None
             try:
-                with open(
-                    filename or '%s_func.profile' % (f.__name__), mode, encoding='utf-8'
-                ) as profile_file:
+                with open(profile_filename, mode, encoding='utf-8') as profile_file:
                     profiler = cProfile.Profile()
                     retval = profiler.runcall(f, *args, **kwargs)
                     k_cache_grind = KCacheGrind(profiler)
                     k_cache_grind.output(profile_file)
             except OSError:
                 logging.exception(
-                    _("Could not open profile file '%(filename)s'") % {"filename": filename}
+                    "Could not open profile file '%(filename)s'" % {"filename": profile_filename}
                 )
 
             return retval

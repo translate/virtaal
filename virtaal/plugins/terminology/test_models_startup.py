@@ -333,6 +333,14 @@ class TestTerminologyModelsStartup(TestScaffolding):
         info.display_name = name
         return file_filter.filter(info)
 
+    def test_the_add_files_chooser_opens_on_the_terminology_files_dialog(
+        self, tmp_path, monkeypatch
+    ):
+        model, _paths = self._local_model(tmp_path, monkeypatch)
+        fileselect = model.view.fileselect
+
+        assert fileselect.add_chooser.get_transient_for() is fileselect.dialog
+
     def test_the_add_files_chooser_filters_on_every_supported_format(self, tmp_path, monkeypatch):
         model, _paths = self._local_model(tmp_path, monkeypatch)
 

@@ -58,7 +58,8 @@ logger = logging.getLogger(__name__)
 # translate-toolkit's reading of it and Virtaal's. Raise REVISION when
 # Virtaal reads some files' units differently, and caches made before
 # are dropped. 1: an SDLXLIFF unit takes its Trados status (#4624).
-REVISION = 1
+# 2: a Trados segment is a unit, with its own state (#4625).
+REVISION = 2
 CACHE_BUILD = toolkitversion.build * 100 + REVISION
 
 brtagre = re.compile(r"<br\s*?/?>")

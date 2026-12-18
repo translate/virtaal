@@ -455,6 +455,39 @@ def test_paste_does_nothing_when_the_dialog_has_no_text_field_focused(monkeypatc
     assert target.buffer.paste_calls == []
 
 
+@pytest.mark.parametrize(
+    ('action', 'selectable', 'copied'),
+    [
+        ('_on_copy', True, ['copy-clipboard']),
+        ('_on_copy', False, []),
+        ('_on_cut', True, []),
+        ('_on_paste', True, []),
+    ],
+    ids=['copy', 'not-selectable', 'cut', 'paste'],
+)
+def test_copy_copies_a_dialogs_selected_label_text(monkeypatch, action, selectable, copied):
+    # macOS: Cmd+C is the Edit menu's Copy even in a dialog (#4609), and
+    # a dialog's text to copy can be a selectable label's.
+    label = Gtk.Label(label="Exported to '/tmp/af.tmx'.")
+    label.set_selectable(selectable)
+    emitted = []
+    monkeypatch.setattr(label, 'emit', lambda signal: emitted.append(signal))
+    dialog = SimpleNamespace(get_focus=lambda: label)
+    monkeypatch.setattr('virtaal.views.unitview._active_dialog', lambda widget: dialog)
+    target = _FakeEditableTextbox(focused=True)
+    view = UnitView.__new__(UnitView)
+    view._widgets = {'targets': [target], 'sources': []}
+
+    getattr(view, action)(None)
+
+    assert emitted == copied
+    assert (target.buffer.cut_calls, target.buffer.copy_calls, target.buffer.paste_calls) == (
+        [],
+        [],
+        [],
+    )
+
+
 def test_cut_cuts_from_the_focused_target_only():
     view = UnitView.__new__(UnitView)
     unfocused, focused = _FakeEditableTextbox(), _FakeEditableTextbox(focused=True)

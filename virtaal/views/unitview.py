@@ -22,6 +22,7 @@ from virtaal.support import sdlxliff_compat
 
 from . import rendering
 from .baseview import BaseView
+from .mainview import native_window_active, send_to_native_window
 from .theme import state_style, unit_style
 from .widgets.listnav import ListNavigator
 from .widgets.textbox import TextBox
@@ -74,6 +75,8 @@ def dialog_active(widget):
 def _clipboard_widgets(widgets, copy=False):
     """(one of C{widgets}, a dialog's text field) for the Edit menu's Cut,
     Copy and Paste; for C{copy}, a dialog's selectable label too."""
+    if native_window_active():
+        return None, None
     dialog = _active_dialog(widgets[0]) if widgets else None
     if dialog is None:
         return _get_focused_widget(widgets), None
@@ -319,6 +322,8 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
         )
 
     def _on_cut(self, menuitem):
+        if send_to_native_window('cut:'):
+            return
         focused, other = _clipboard_widgets(self.targets)
         if other is not None:
             other.emit('cut-clipboard')
@@ -326,6 +331,8 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
             focused.emit('cut-clipboard')
 
     def _on_copy(self, menuitem):
+        if send_to_native_window('copy:'):
+            return
         focused, other = _clipboard_widgets(self.targets + self.sources, copy=True)
         if other is not None:
             other.emit('copy-clipboard')
@@ -338,6 +345,8 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
                 clipboard.set_text(focused.selector_textbox.get_text(), -1)
 
     def _on_paste(self, menuitem):
+        if send_to_native_window('paste:'):
+            return
         focused, other = _clipboard_widgets(self.targets)
         if other is not None:
             other.emit('paste-clipboard')
@@ -345,12 +354,14 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
             focused.emit('paste-clipboard')
 
     def _on_next_placeable(self, *args):
-        if not dialog_active(self.targets[self.focused_target_n]):
-            self.targets[self.focused_target_n].move_elem_selection(1)
+        target = self.targets[self.focused_target_n]
+        if not dialog_active(target) and not native_window_active():
+            target.move_elem_selection(1)
 
     def _on_prev_placeable(self, *args):
-        if not dialog_active(self.targets[self.focused_target_n]):
-            self.targets[self.focused_target_n].move_elem_selection(-1)
+        target = self.targets[self.focused_target_n]
+        if not dialog_active(target) and not native_window_active():
+            target.move_elem_selection(-1)
 
     def _on_transfer(self, *args):
         focused, _other = _clipboard_widgets(self.targets)

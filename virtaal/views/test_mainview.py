@@ -1766,6 +1766,56 @@ def test_note_recent_document_hands_appkit_a_file_url(monkeypatch):
     assert calls[-1] == ('controller', 'noteNewRecentDocumentURL:', 'url')
 
 
+@pytest.fixture
+def gtk_toplevels(monkeypatch):
+    """A realized GTK window, 'main', whose NSWindow is 'ns main', and
+    one not realized yet."""
+    windows = [SimpleNamespace(get_window=lambda: 'main'), SimpleNamespace(get_window=lambda: None)]
+    monkeypatch.setattr(mainview.Gtk.Window, 'list_toplevels', lambda: windows)
+    monkeypatch.setattr(mainview, '_nswindow', lambda gdk_window: 'ns ' + gdk_window)
+
+
+@pytest.mark.parametrize(
+    'key_window, expected',
+    [(None, False), ('ns main', False), ('file panel', True)],
+    ids=['no key window', "GTK's window", 'native window'],
+)
+def test_native_window_active_is_a_key_window_not_gtks(
+    monkeypatch, gtk_toplevels, key_window, expected
+):
+    monkeypatch.setattr(platform, 'is_mac', True)
+    _fake_objc(
+        monkeypatch,
+        {('NSApplication', 'sharedApplication'): 'nsapp', ('nsapp', 'keyWindow'): key_window},
+    )
+
+    assert mainview.native_window_active() is expected
+
+
+def test_native_window_active_is_false_off_macos(monkeypatch, gtk_toplevels):
+    monkeypatch.setattr(platform, 'is_mac', False)
+    calls = _fake_objc(
+        monkeypatch,
+        {('NSApplication', 'sharedApplication'): 'nsapp', ('nsapp', 'keyWindow'): 'file panel'},
+    )
+
+    assert mainview.native_window_active() is False
+    assert calls == []
+
+
+@pytest.mark.parametrize('native', [True, False], ids=['native window', 'no native window'])
+def test_send_to_native_window_sends_the_action_to_the_key_window(monkeypatch, native):
+    monkeypatch.setattr(mainview, 'native_window_active', lambda: native)
+    calls = _fake_objc(monkeypatch, {('NSApplication', 'sharedApplication'): 'nsapp'})
+
+    assert mainview.send_to_native_window('paste:') is native
+
+    # A nil target: AppKit sends it to the key window's focused control.
+    assert [call for call in calls if call[1] == 'sendAction:to:from:'] == (
+        [('nsapp', 'sendAction:to:from:', 'sel:paste:', None, None)] if native else []
+    )
+
+
 @pytest.mark.skipif(not platform.is_mac, reason="the Objective-C runtime is macOS-only")
 def test_objc_send_round_trips_through_the_real_runtime():
     nsstring = mainview._objc_send(

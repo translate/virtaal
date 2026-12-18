@@ -284,6 +284,26 @@ def no_active_dialog(monkeypatch):
     monkeypatch.setattr('virtaal.views.unitview._active_dialog', lambda widget: None)
 
 
+@pytest.fixture(autouse=True)
+def no_native_window(monkeypatch):
+    """No native macOS window has the focus unless a test says so."""
+    monkeypatch.setattr('virtaal.views.unitview.native_window_active', lambda: False)
+    monkeypatch.setattr('virtaal.views.unitview.send_to_native_window', lambda action: False)
+
+
+@pytest.fixture
+def native_window(monkeypatch):
+    """A native macOS window, such as a file panel, has the focus;
+    returns the AppKit actions sent to it."""
+    sent = []
+    monkeypatch.setattr('virtaal.views.unitview.native_window_active', lambda: True)
+    monkeypatch.setattr(
+        'virtaal.views.unitview.send_to_native_window',
+        lambda action: sent.append(action) or True,
+    )
+    return sent
+
+
 @pytest.fixture
 def dialog_entry(monkeypatch):
     """A text field in a dialog that has the focus."""
@@ -362,6 +382,28 @@ def test_clipboard_actions_go_to_a_focused_dialog_field(dialog_entry, action, si
 
     assert emitted == [signal]
     assert (target.buffer.cut_calls, target.buffer.copy_calls, target.buffer.paste_calls) == ([], [], [])
+
+
+@pytest.mark.parametrize(
+    'action, appkit_action',
+    [('_on_cut', 'cut:'), ('_on_copy', 'copy:'), ('_on_paste', 'paste:')],
+)
+@pytest.mark.parametrize('has_selection', [True, False], ids=['selection', 'no selection'])
+def test_clipboard_actions_go_to_a_native_window_with_the_focus(
+    monkeypatch, native_window, action, appkit_action, has_selection
+):
+    # #5372: on macOS, Cmd+V in a file panel pasted into the translation behind it.
+    clipboard = _FakeClipboard()
+    monkeypatch.setattr('virtaal.views.unitview.Gtk.Clipboard.get', lambda selection: clipboard)
+    target = _FakeEditableTextbox(focused=True, has_selection=has_selection)
+    view = UnitView.__new__(UnitView)
+    view._widgets = {'targets': [target], 'sources': []}
+
+    getattr(view, action)(None)
+
+    assert getattr(target, 'emitted', []) == []
+    assert clipboard.texts == []
+    assert native_window == [appkit_action]
 
 
 def test_paste_does_nothing_when_the_dialog_has_no_text_field_focused(monkeypatch):
@@ -453,6 +495,25 @@ def test_placeable_actions_do_nothing_while_a_dialog_has_the_focus(dialog_entry)
 
     assert target.move_calls == []
     assert changed == []
+
+
+def test_placeable_actions_do_nothing_while_a_native_window_has_the_focus(native_window):
+    # #5372: the native menu's shortcuts still reach Virtaal while a file panel has the focus.
+    view = UnitView.__new__(UnitView)
+    target = _FakeEditableTextbox(focused=True)
+    view._widgets = {'targets': [target], 'sources': []}
+    view._focused_target_n = 0
+    changed = []
+    view.copy_original = view.insert_placeable = lambda textbox: changed.append(textbox)
+
+    view._on_next_placeable()
+    view._on_prev_placeable()
+    view._on_transfer()
+    view._on_insert_placeable()
+
+    assert target.move_calls == []
+    assert changed == []
+    assert native_window == []
 
 
 def test_next_placeable_moves_selection_forward_on_the_focused_target():

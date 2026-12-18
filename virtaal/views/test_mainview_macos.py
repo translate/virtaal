@@ -130,6 +130,14 @@ def test_set_native_return_key_without_a_main_menu_does_nothing(main_menu):
     mainview._set_native_return_key('Next Unit', mainview.NS_CONTROL_KEY_MASK)
 
 
+@macos_only
+def test_send_to_native_window_sends_through_the_real_runtime(monkeypatch):
+    # An action no responder has, so only the call itself is checked.
+    monkeypatch.setattr(mainview, 'native_window_active', lambda: True)
+
+    assert mainview.send_to_native_window('virtaalTestNoSuchAction:') is True
+
+
 def test_macos_integration_without_gtk_mac_integration_leaves_the_menu_bar(monkeypatch, caplog):
     # A source install without gtk-mac-integration.
     real_require_version = gi.require_version

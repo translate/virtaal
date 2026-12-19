@@ -75,6 +75,15 @@ KNOWN_BUGS = [
         cases=['edit_target'],
         strict=False,
     ),
+    dict(
+        issue=5396,
+        sweep='random',
+        kind='critical',
+        match='pango_layout_get_cursor_pos',
+        cases=['switch_mode'],
+        platforms=['fedora'],
+        strict=False,
+    ),
     # A plain search over a long text with decomposed accents maps every
     # match back through translate-toolkit's real_index().
     dict(

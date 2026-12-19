@@ -14,6 +14,9 @@ from types import SimpleNamespace
 import pytest
 
 from virtaal.common.platform import platform
+from virtaal.controllers import plugincontroller
+from virtaal.controllers.plugincontroller import PluginController
+from virtaal.controllers.prefscontroller import PreferencesController
 from virtaal.plugins import migration
 from virtaal.support import tmdb
 
@@ -897,3 +900,99 @@ def test_starting_with_nothing_to_import_asks_nothing(tmp_path, monkeypatch):
 
     assert shown == []
     assert settings.plugin_state == {'migration': 'disabled'}
+
+
+# Starting Virtaal, and ticking the plug-in in Preferences, which runs it
+# again (#5394).
+
+
+def _with_poedit(tmp_path, monkeypatch, plugin_state=''):
+    home, _settings, _main_controller, _shown = _start(tmp_path, monkeypatch, accepts=False)
+    (home / '.poedit').mkdir()
+    (home / '.poedit' / 'config').write_text('translator_name = Jane\n')
+    ini = tmp_path / 'virtaal.ini'
+    ini.write_text(plugin_state and '[plugin_state]\nmigration = %s\n' % plugin_state)
+    return ini
+
+
+def _launch(ini, monkeypatch, asked):
+    """Reads virtaal.ini, loads the plug-ins as a start does and opens
+    Preferences."""
+    monkeypatch.setattr(migration.pan_app, 'settings', migration.pan_app.Settings(str(ini)))
+    main_controller = SimpleNamespace(
+        show_prompt=lambda title, message: asked.append(title) or False,
+        show_info=lambda title, message: None,
+        unit_controller=SimpleNamespace(view=SimpleNamespace(update_languages=lambda: None)),
+    )
+    pc = PluginController(main_controller)
+    pc._find_plugin_names = lambda: ['migration']
+    queued = []
+    monkeypatch.setattr(
+        plugincontroller.GLib, 'idle_add', lambda func, name: queued.append((func, name))
+    )
+    pc.load_plugins()
+    for func, name in queued:
+        func(name)
+    prefs = PreferencesController.__new__(PreferencesController)
+    prefs.main_controller = main_controller
+    prefs.plugin_controller = pc
+    prefs.placeables_controller = SimpleNamespace(parser_info={}, parsers=[])
+    prefs.view = SimpleNamespace()
+    prefs.update_prefs_gui_data()
+    return prefs
+
+
+def _close_and_quit(prefs):
+    prefs._on_prefs_done(prefs.view)
+    migration.pan_app.settings.write()
+
+
+def _ticked(prefs):
+    return [(item['name'], item['enabled']) for item in prefs.view.plugin_data]
+
+
+ASK = 'Import data from other applications?'
+
+
+def test_starting_shows_it_unticked_once_it_has_run(tmp_path, monkeypatch):
+    ini = _with_poedit(tmp_path, monkeypatch)
+    asked = []
+
+    prefs = _launch(ini, monkeypatch, asked)
+
+    assert asked == [ASK]
+    assert _ticked(prefs) == [('Migration Assistant', False)]
+
+
+def test_ticking_it_asks_straight_away_and_saves_it_off(tmp_path, monkeypatch):
+    ini = _with_poedit(tmp_path, monkeypatch, 'disabled')
+    asked = []
+    prefs = _launch(ini, monkeypatch, asked)
+    assert asked == []
+
+    prefs.set_plugin_enabled('migration', enabled=True)
+    _close_and_quit(prefs)
+
+    assert asked == [ASK]
+    assert migration.pan_app.Settings(str(ini)).plugin_state['migration'] == 'disabled'
+
+
+def test_ticking_it_shows_it_unticked_once_it_has_run(tmp_path, monkeypatch):
+    ini = _with_poedit(tmp_path, monkeypatch, 'disabled')
+    prefs = _launch(ini, monkeypatch, [])
+
+    prefs.set_plugin_enabled('migration', enabled=True)
+
+    assert _ticked(prefs) == [('Migration Assistant', False)]
+
+
+def test_after_ticking_it_the_next_start_asks_nothing(tmp_path, monkeypatch):
+    ini = _with_poedit(tmp_path, monkeypatch, 'disabled')
+    asked = []
+    prefs = _launch(ini, monkeypatch, asked)
+    prefs.set_plugin_enabled('migration', enabled=True)
+    _close_and_quit(prefs)
+
+    _launch(ini, monkeypatch, asked)
+
+    assert asked == [ASK]

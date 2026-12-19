@@ -38,11 +38,15 @@ class PreferencesController(BaseController):
 
     def set_plugin_enabled(self, plugin_name, enabled):
         """Enabled or disable a plug-in with the given name."""
+        # First, so that a plug-in switching itself off while it loads has
+        # the last word.
+        self.update_config_plugin_state(plugin_name=plugin_name, disabled=not enabled)
         if enabled:
             self.plugin_controller.enable_plugin(plugin_name)
+            self.plugin_controller.unload_if_disabled(plugin_name)
         else:
             self.plugin_controller.disable_plugin(plugin_name)
-        self.update_config_plugin_state(plugin_name=plugin_name, disabled=not enabled)
+        self.update_prefs_gui_data()
 
     def update_config_placeables_state(self, parser, disabled):
         """Make sure that the placeable with the given name is enabled/disabled
@@ -61,7 +65,6 @@ class PreferencesController(BaseController):
         # PluginController instance is enabled/disabled via the main virtaal.ini's
         # "[plugin_state]" section.
         pan_app.settings.plugin_state[plugin_name] = disabled and 'disabled' or 'enabled'
-        self.update_prefs_gui_data()
 
     def update_prefs_gui_data(self):
         self._update_font_gui_data()

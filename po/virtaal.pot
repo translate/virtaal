@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.1.0-dev0\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-12-19 07:38+0000\n"
+"POT-Creation-Date: 2026-12-19 08:42+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -398,12 +398,6 @@ msgstr ""
 msgid "<u>Cheat Sheet</u>"
 msgstr ""
 
-#. l10n: Only change this URL if there is a translated version in your language, or if the default English is really unsuitable for users in your language
-#: share/virtaal/virtaal.ui virtaal/controllers/welcomescreencontroller.py
-msgid ""
-"https://docs.translatehouse.org/projects/virtaal/en/latest/features.html"
-msgstr ""
-
 #: share/virtaal/virtaal.ui
 msgid "<u>More…</u>"
 msgstr ""
@@ -414,12 +408,6 @@ msgstr ""
 
 #: share/virtaal/virtaal.ui
 msgid "<b><big>Getting Started</big></b>"
-msgstr ""
-
-#. l10n: Only change this URL if there is a translated version in your language, or if the default English is really unsuitable for users in your language
-#: share/virtaal/virtaal.ui virtaal/controllers/welcomescreencontroller.py
-msgid ""
-"https://docs.translatehouse.org/projects/virtaal/en/latest/using_virtaal.html"
 msgstr ""
 
 #: share/virtaal/virtaal.ui
@@ -433,12 +421,6 @@ msgstr ""
 
 #: share/virtaal/virtaal.ui
 msgid "<u>Localization Guide</u>"
-msgstr ""
-
-#. l10n: Only change this URL if there is a translated version in your language, or if the default English is really unsuitable for users in your language
-#: share/virtaal/virtaal.ui virtaal/controllers/welcomescreencontroller.py
-msgid ""
-"https://docs.translatehouse.org/projects/virtaal/en/latest/index.html#contact"
 msgstr ""
 
 #: share/virtaal/virtaal.ui

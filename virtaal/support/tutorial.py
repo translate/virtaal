@@ -442,7 +442,7 @@ def create_localized_tutorial():
             ),
             (
                 "Feel free to visit our <a "
-                "href=\"http://docs.translatehouse.org/projects/virtaal/en/latest/\">"
+                "href=\"https://docs.translatehouse.org/projects/virtaal/en/stable/\">"
                 "help page</a>"
             ),
             "",
@@ -480,7 +480,7 @@ def create_localized_tutorial():
             (
                 "The software has many features. <span class=\"info\">Feel free to "
                 "to visit our <a "
-                "href=\"http://docs.translatehouse.org/projects/virtaal/en/latest/\">"
+                "href=\"https://docs.translatehouse.org/projects/virtaal/en/stable/\">"
                 "help page</a>.</span>"
             ),
             "",

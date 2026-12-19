@@ -29,6 +29,8 @@ class WelcomeScreenView(BaseView):
         self.parent_widget = self.controller.main_controller.view.gui.get_object('vbox_main')
 
         self.set_banner()
+        for name in controller.DOCS_PAGES:
+            self.widget.widgets['buttons'][name].set_tooltip_text(controller.link_url(name))
         self.widget.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.widget.connect('button-clicked', self._on_button_clicked)
 

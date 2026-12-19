@@ -158,11 +158,12 @@ A translation memory suggestion for text that differs from yours only in its
 For example, if the translation memory has "Verwyder {0} lêers" for "Delete {0}
 files", translating "Delete %(count)s files" suggests "Verwyder %(count)s
 lêers". An accelerator key such as the ``_`` in "Maak lêer _oop" takes the
-marker your file's quality checks expect, such as ``&`` for KDE. A placeable
-that differs counts for little in the match percentage, so such a suggestion
-scores close to 100%. Hover over an adapted suggestion to see what the
-translation memory has. Machine translation suggestions are shown as they
-come.
+marker your file's quality checks expect, such as ``&`` for KDE. A suggestion
+loses an accelerator key your text doesn't have, including one in brackets
+after the text, such as "(&F)". A placeable that differs counts for little in
+the match percentage, so such a suggestion scores close to 100%. Hover over an
+adapted suggestion to see what the translation memory has. Machine translation
+suggestions are shown as they come.
 
 .. _using_virtaal#navigation:
 

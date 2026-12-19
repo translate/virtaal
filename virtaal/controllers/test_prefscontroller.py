@@ -5,7 +5,12 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+from types import SimpleNamespace
+
+import pytest
+
 from virtaal.common import pan_app
+from virtaal.controllers.plugincontroller import PluginController
 from virtaal.controllers.prefscontroller import PreferencesController
 
 
@@ -187,6 +192,9 @@ class _FakePluginController:
     def disable_plugin(self, name):
         self.disabled.append(name)
 
+    def unload_if_disabled(self, name):
+        pass
+
     def _find_plugin_names(self):
         return []
 
@@ -217,14 +225,77 @@ def test_set_plugin_enabled_disables_the_plugin(monkeypatch):
     assert pan_app.settings.plugin_state['myplugin'] == 'disabled'
 
 
-def test_update_config_plugin_state_refreshes_the_prefs_gui(monkeypatch):
+@pytest.mark.parametrize('enabled', [True, False])
+def test_set_plugin_enabled_refreshes_the_prefs_gui(monkeypatch, enabled):
     controller = _controller_with_plugins(monkeypatch)
     calls = []
     monkeypatch.setattr(controller, 'update_prefs_gui_data', lambda: calls.append(True))
 
-    controller.update_config_plugin_state('myplugin', disabled=False)
+    controller.set_plugin_enabled('myplugin', enabled=enabled)
 
     assert calls == [True]
+
+
+class _OrdinaryPlugin:
+    display_name = 'Ordinary'
+    description = 'desc'
+    version = '1'
+    configure_func = None
+
+    def __init__(self, name, controller):
+        pass
+
+    def destroy(self):
+        pass
+
+
+class _RunOncePlugin(_OrdinaryPlugin):
+    # Like the Migration Assistant: switches itself off once it has run.
+    def __init__(self, name, controller):
+        pan_app.settings.plugin_state[name] = 'disabled'
+        pan_app.settings.write()
+
+
+def _controller_with_a_real_plugin_controller(monkeypatch, plugin_class):
+    controller = _controller_with_plugins(monkeypatch)
+    pc = PluginController(controller=SimpleNamespace())
+    pc._find_plugin_names = lambda: ['myplugin']
+    pc._get_plugin_class = lambda name: plugin_class
+    controller.plugin_controller = pc
+    return controller
+
+
+def _ticked(controller):
+    return [item['enabled'] for item in controller.view.plugin_data]
+
+
+def test_ticking_a_plugin_that_switches_itself_off_leaves_it_off(monkeypatch):
+    controller = _controller_with_a_real_plugin_controller(monkeypatch, _RunOncePlugin)
+    pan_app.settings.plugin_state['myplugin'] = 'disabled'
+
+    controller.set_plugin_enabled('myplugin', enabled=True)
+    controller._on_prefs_done(controller.view)
+
+    assert pan_app.settings.plugin_state['myplugin'] == 'disabled'
+    assert 'myplugin' not in controller.plugin_controller.plugins
+    assert _ticked(controller) == [False]
+
+
+def test_ticking_and_unticking_an_ordinary_plugin(monkeypatch):
+    controller = _controller_with_a_real_plugin_controller(monkeypatch, _OrdinaryPlugin)
+    pan_app.settings.plugin_state['myplugin'] = 'disabled'
+
+    controller.set_plugin_enabled('myplugin', enabled=True)
+
+    assert pan_app.settings.plugin_state['myplugin'] == 'enabled'
+    assert 'myplugin' in controller.plugin_controller.plugins
+    assert _ticked(controller) == [True]
+
+    controller.set_plugin_enabled('myplugin', enabled=False)
+
+    assert pan_app.settings.plugin_state['myplugin'] == 'disabled'
+    assert 'myplugin' not in controller.plugin_controller.plugins
+    assert _ticked(controller) == [False]
 
 
 def test_update_prefs_gui_data_refreshes_every_section(monkeypatch):

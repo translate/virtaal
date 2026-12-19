@@ -280,7 +280,76 @@ def test_load_plugins_queues_only_the_enabled_ones(monkeypatch):
     assert pc.plugins == {}
     assert pc.pluginmodules == {}
     assert [name for (_f, name) in idle_calls] == ['a', 'b']
-    assert all(f == pc.enable_plugin for f, _name in idle_calls)
+    assert all(f == pc._load_plugin for f, _name in idle_calls)
+
+
+class _Plugin:
+    display_name = 'Plug-in'
+
+    def __init__(self, name, controller):
+        pass
+
+    def destroy(self):
+        pass
+
+
+class _RunOncePlugin(_Plugin):
+    # Like the Migration Assistant: switches itself off once it has run.
+    def __init__(self, name, controller):
+        plugincontroller.pan_app.settings.plugin_state[name] = 'disabled'
+
+
+def test_load_plugins_unloads_a_plugin_that_switches_itself_off(monkeypatch):
+    monkeypatch.setattr(plugincontroller.pan_app.settings, 'plugin_state', {})
+    pc = PluginController(controller=SimpleNamespace())
+    pc._find_plugin_names = lambda: ['ordinary', 'runonce']
+    pc._get_plugin_class = lambda name: _RunOncePlugin if name == 'runonce' else _Plugin
+    idle_calls = []
+    monkeypatch.setattr(
+        plugincontroller.GLib, 'idle_add', lambda func, name: idle_calls.append((func, name))
+    )
+
+    pc.load_plugins()
+    # A true result would run it again.
+    assert [func(name) for func, name in idle_calls] == [False, False]
+
+    assert list(pc.plugins) == ['ordinary']
+    assert plugincontroller.pan_app.settings.plugin_state == {'runonce': 'disabled'}
+
+
+def test_load_plugins_skips_a_plugin_switched_off_before_it_loads(monkeypatch):
+    # Ticking the Migration Assistant in Preferences before its queued load
+    # runs it, and it switches itself off.
+    monkeypatch.setattr(plugincontroller.pan_app.settings, 'plugin_state', {})
+    pc = PluginController(controller=SimpleNamespace())
+    pc._find_plugin_names = lambda: ['runonce']
+    built = []
+    pc._get_plugin_class = lambda name: built.append(name) or _RunOncePlugin
+    idle_calls = []
+    monkeypatch.setattr(
+        plugincontroller.GLib, 'idle_add', lambda func, name: idle_calls.append((func, name))
+    )
+    pc.load_plugins()
+    plugincontroller.pan_app.settings.plugin_state['runonce'] = 'disabled'
+
+    for func, name in idle_calls:
+        func(name)
+
+    assert built == []
+    assert pc.plugins == {}
+
+
+# unload_if_disabled() #
+
+
+def test_unload_if_disabled_leaves_a_plugin_that_is_on(monkeypatch):
+    monkeypatch.setattr(plugincontroller.pan_app.settings, 'plugin_state', {'a': 'enabled'})
+    pc = _make_controller()
+    pc.plugins['a'] = _Plugin('a', None)
+
+    pc.unload_if_disabled('a')
+
+    assert 'a' in pc.plugins
 
 
 def test_load_plugins_ignores_a_removed_plugin_in_the_config(monkeypatch, caplog):

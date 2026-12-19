@@ -165,8 +165,22 @@ class PluginController(BaseController):
             if name in disabled_plugins:
                 continue
             # We use idle_add(), so that the UI will respond sooner
-            GLib.idle_add(self.enable_plugin, name)
+            GLib.idle_add(self._load_plugin, name)
         logging.info('Queued all plugins for loading')
+
+    def _load_plugin(self, name):
+        # Preferences can switch it off before this runs.
+        if name not in self.get_disabled_plugins():
+            self.enable_plugin(name)
+            self.unload_if_disabled(name)
+        return False
+
+    def unload_if_disabled(self, name):
+        """Unload a loaded plug-in that the configuration says is off. A
+        plug-in can switch itself off while it loads, as the Migration
+        Assistant does once it has run."""
+        if name in self.plugins and name in self.get_disabled_plugins():
+            self.disable_plugin(name)
 
     def shutdown(self):
         """Disable all plug-ins."""

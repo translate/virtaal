@@ -193,6 +193,21 @@ def test_without_style_markers_the_accelerator_stays():
     assert match['quality'] == 99
 
 
+def test_an_accelerator_the_unit_has_not_is_removed():
+    controller = _controller('File', accelmarkers=['_'])
+
+    matches = _accept(
+        controller,
+        [
+            {'source': '&File', 'target': 'ファイル(&F)', 'quality': 100},
+            {'source': 'File', 'target': 'ファイル', 'quality': 100},
+        ],
+    )
+
+    assert [(m['target'], m['quality']) for m in matches] == [('ファイル', 100)]
+    assert matches[0]['tm_target'] == 'ファイル(&F)'
+
+
 def test_the_switch_turns_it_off():
     controller = _controller('Delete %(count)s files', abstract_placeables=False)
 

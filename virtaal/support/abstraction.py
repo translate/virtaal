@@ -90,6 +90,8 @@ _TAG_RE = re.compile(r'<\s*(/)?\s*([^\s/>]*)[^>]*?(/)?\s*>\Z', re.DOTALL)
 
 # One of these before a letter or digit; a doubled one is a literal.
 _ACCEL_RE = re.compile(r'__|&&|~~|([_&~])(?=[^\W_])')
+# "ファイル(&F)": an accelerator in brackets after the label.
+_BRACKETED_ACCEL_RE = re.compile(r'\s?[(（]\s*([_&~])[^\W_]\s*[)）]')
 
 _ELLIPSIS = '...'
 
@@ -111,7 +113,7 @@ class Rebuilt(NamedTuple):
     unresolved: int
     """Target placeables left as they were, with no current counterpart."""
     accelerator: bool
-    """Whether the target's accelerator marker was changed."""
+    """Whether the target's accelerator was changed or removed."""
 
 
 class Adapted(NamedTuple):
@@ -177,6 +179,8 @@ class _Analysis(NamedTuple):
     placeables: tuple
     accelerator: tuple | None
     raw: bool = False
+    marked: bool = False
+    """Whether the text has any accelerator marker, even more than one."""
 
 
 @lru_cache(maxsize=2048)
@@ -217,7 +221,7 @@ def _analyse(text):
         if found.group(1) and found.start(1) in text_at:
             accels.append((found.start(1), found.group(1)))
     accelerator = accels[0] if len(accels) == 1 else None
-    return _Analysis(tuple(pieces), tuple(placeables), accelerator)
+    return _Analysis(tuple(pieces), tuple(placeables), accelerator, marked=bool(accels))
 
 
 def placeables(text):
@@ -261,7 +265,23 @@ def _by_class(placeables_):
     return classes
 
 
-def rebuild(target, source_placeables, query_placeables, query_accelerator=None, accel_markers=()):
+def _without_accelerator(text, offset):
+    """text without its accelerator marker at offset, or without the
+    whole bracketed accelerator holding it."""
+    for found in _BRACKETED_ACCEL_RE.finditer(text):
+        if found.start(1) == offset:
+            return text[: found.start()] + text[found.end() :]
+    return text[:offset] + text[offset + 1 :]
+
+
+def rebuild(
+    target,
+    source_placeables,
+    query_placeables,
+    query_accelerator=None,
+    accel_markers=(),
+    drop_accelerator=False,
+):
     """Target rebuilt with the query's placeables and accelerator, as a
     L{Rebuilt}.
 
@@ -273,9 +293,16 @@ def rebuild(target, source_placeables, query_placeables, query_accelerator=None,
     the query, is kept and counted as unresolved.
 
     If the query has an accelerator whose marker is one of accel_markers,
-    the target's accelerator, if it has exactly one, takes that marker."""
+    the target's accelerator, if it has exactly one, takes that marker.
+    With drop_accelerator, that one accelerator is removed instead: its
+    marker, or a bracketed one such as C{(&F)} whole."""
     target = str(target)
     analysis = _analyse(target)
+    dropped = drop_accelerator and analysis.accelerator is not None
+    # Removing one can expose another: "&_Open" leaves "&Open".
+    while drop_accelerator and analysis.accelerator is not None:
+        target = _without_accelerator(target, analysis.accelerator[0])
+        analysis = _analyse(target)
     query_classes = _by_class(query_placeables)
     source_classes = _by_class(source_placeables)
     source_by_text = {}
@@ -289,7 +316,7 @@ def rebuild(target, source_placeables, query_placeables, query_accelerator=None,
 
     accel = analysis.accelerator
     new_marker = None
-    if query_accelerator is not None and accel is not None:
+    if not dropped and query_accelerator is not None and accel is not None:
         wanted = query_accelerator[1]
         if wanted in accel_markers and wanted != accel[1]:
             new_marker = wanted
@@ -319,7 +346,7 @@ def rebuild(target, source_placeables, query_placeables, query_accelerator=None,
         if current.raw != raw:
             rebuilt += 1
         out.append(current.raw)
-    return Rebuilt(''.join(out), rebuilt, unresolved, new_marker is not None)
+    return Rebuilt(''.join(out), rebuilt, unresolved, dropped or new_marker is not None)
 
 
 _comparer = LevenshteinComparer(max_len=1000)
@@ -337,13 +364,22 @@ UNRESOLVED_PENALTY = 5
 def adapt(query, source, target, raw_quality, accel_markers=()):
     """A TM match for query (with source and target) adapted to it, as an
     L{Adapted}: the target rebuilt with query's own placeables and
-    accelerator, and a quality that is the better of raw_quality and the
-    abstract forms' similarity less the rebuild's penalties. Only a source
-    identical to query scores 100."""
+    accelerator, or without an accelerator if query has no marker at all,
+    and a quality that is the better of raw_quality and the abstract forms'
+    similarity less the rebuild's penalties. Only a source identical to
+    query scores 100."""
     query, source, target = str(query), str(source), str(target)
     query_abstract, query_placeables = abstract(query)
     source_abstract, source_placeables = abstract(source)
-    result = rebuild(target, source_placeables, query_placeables, accelerator(query), accel_markers)
+    query_analysis = _analyse(query)
+    result = rebuild(
+        target,
+        source_placeables,
+        query_placeables,
+        query_analysis.accelerator,
+        accel_markers,
+        drop_accelerator=not (query_analysis.raw or query_analysis.marked),
+    )
     adjusted = round(
         similarity(query_abstract, source_abstract)
         - REBUILT_PENALTY * result.rebuilt

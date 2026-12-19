@@ -3707,17 +3707,20 @@ def test_on_state_reverse_changes_the_state_backward():
     assert calls == [-1]
 
 
-def test_on_documentation_opens_the_docs_url(monkeypatch):
+@pytest.mark.parametrize('ver,version', [('1.0.1', '1.0.x'), ('1.1.0-dev0', 'latest')])
+def test_on_documentation_opens_this_builds_docs(monkeypatch, ver, version):
+    from virtaal import __version__
     from virtaal.support import openmailto
 
     opened = []
     monkeypatch.setattr(openmailto, 'open', lambda url: opened.append(url))
+    monkeypatch.setattr(__version__, 'ver', ver)
     view = MainView.__new__(MainView)
 
     view._on_documentation()
 
     assert opened == [
-        'https://docs.translatehouse.org/projects/virtaal/en/latest/using_virtaal.html'
+        'https://docs.translatehouse.org/projects/virtaal/en/%s/using_virtaal.html' % version
     ]
 
 

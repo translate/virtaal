@@ -1503,11 +1503,10 @@ class MainView(BaseView):
         self._store_saved_handler_id = new_controller.connect('store-saved', self._on_store_saved)
 
     def _on_documentation(self, _widget=None):
+        from virtaal.common.docs import docs_url
         from virtaal.support import openmailto
 
-        openmailto.open(
-            "https://docs.translatehouse.org/projects/virtaal/en/latest/using_virtaal.html"
-        )
+        openmailto.open(docs_url('using_virtaal.html'))
 
     def show_update_notice(self, tag_name, html_url, asset_url=None):
         """Called at most once per session, from a frozen build only,

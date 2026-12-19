@@ -3533,7 +3533,6 @@ If you are translating from English to French then French would be your translat
                                         <property name="visible">True</property>
                                         <property name="can_focus">True</property>
                                         <property name="receives_default">True</property>
-                                        <property name="tooltip_text" translatable="yes" comments="l10n: Only change this URL if there is a translated version in your language, or if the default English is really unsuitable for users in your language">https://docs.translatehouse.org/projects/virtaal/en/latest/features.html</property>
                                         <property name="use_action_appearance">False</property>
                                         <property name="relief">none</property>
                                         <property name="margin_left">16</property>
@@ -3610,7 +3609,6 @@ If you are translating from English to French then French would be your translat
                                 <property name="visible">True</property>
                                 <property name="can_focus">True</property>
                                 <property name="receives_default">True</property>
-                                <property name="tooltip_text" translatable="yes" comments="l10n: Only change this URL if there is a translated version in your language, or if the default English is really unsuitable for users in your language">https://docs.translatehouse.org/projects/virtaal/en/latest/using_virtaal.html</property>
                                 <property name="use_action_appearance">False</property>
                                 <property name="relief">none</property>
                                 <property name="xalign">0</property>
@@ -3660,7 +3658,6 @@ If you are translating from English to French then French would be your translat
                                 <property name="visible">True</property>
                                 <property name="can_focus">True</property>
                                 <property name="receives_default">True</property>
-                                <property name="tooltip_text" translatable="yes" comments="l10n: Only change this URL if there is a translated version in your language, or if the default English is really unsuitable for users in your language">https://docs.translatehouse.org/projects/virtaal/en/latest/index.html#contact</property>
                                 <property name="use_action_appearance">False</property>
                                 <property name="relief">none</property>
                                 <property name="xalign">0</property>

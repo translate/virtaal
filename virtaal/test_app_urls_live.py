@@ -31,6 +31,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 URL_RE = re.compile(r'https?://[^\s"<>\')\]]+')
+DOCS_PAGE_RE = re.compile(r'[\w-]+\.html(?:#[\w-]+)?$')
 # Not translatable, so not in the POT.
 SOURCES = [
     'share/virtaal/virtaal.ui',
@@ -52,6 +53,22 @@ def _texts(path):
     return [text]
 
 
+def docs_urls():
+    """{docs_url(page): where} for each page named in a module that
+    calls docs_url()."""
+    from virtaal.common.docs import docs_url
+
+    found = {}
+    for path in sorted((REPO_ROOT / 'virtaal').rglob('*.py')):
+        name = str(path.relative_to(REPO_ROOT))
+        if path.name.startswith('test_') or 'docs_url(' not in path.read_text(encoding='utf-8'):
+            continue
+        for text in _texts(name):
+            if DOCS_PAGE_RE.match(text):
+                found.setdefault(docs_url(text), name)
+    return found
+
+
 def app_urls():
     """{url: where it was found}"""
     found = {}
@@ -67,6 +84,7 @@ def app_urls():
         for text in _texts(path):
             for url in URL_RE.findall(text):
                 found.setdefault(url, path)
+    found.update(docs_urls())
     return {
         url.rstrip('.,;:'): where
         for url, where in found.items()

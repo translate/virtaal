@@ -5,6 +5,8 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+from virtaal.common.docs import docs_url
+
 from .basecontroller import BaseController
 
 
@@ -16,17 +18,15 @@ class WelcomeScreenController(BaseController):
     MAX_RECENT = 5
     """The maximum number of recent items to display."""
 
+    DOCS_PAGES = {
+        'manual': 'using_virtaal.html',
+        'feedback': 'index.html#contact',
+        'features_more': 'features.html',
+    }
+    """Link buttons that open a page of this build's docs."""
+
     LINKS = {
-        'manual': _(
-            'https://docs.translatehouse.org/projects/virtaal/en/latest/using_virtaal.html'
-        ),
         'locguide': _('https://docs.translatehouse.org/projects/localization-guide/en/'),
-        'feedback': _(
-            'https://docs.translatehouse.org/projects/virtaal/en/latest/index.html#contact'
-        ),
-        'features_more': _(
-            'https://docs.translatehouse.org/projects/virtaal/en/latest/features.html'
-        ),
     }
 
     # INITIALIZERS #
@@ -73,12 +73,19 @@ class WelcomeScreenController(BaseController):
     def open_tutorial(self):
         self.main_controller.open_tutorial()
 
+    def link_url(self, name):
+        """The URL link button name opens, or None."""
+        if name in self.DOCS_PAGES:
+            return docs_url(self.DOCS_PAGES[name])
+        return self.LINKS.get(name)
+
     def try_open_link(self, name):
-        if name not in self.LINKS:
+        url = self.link_url(name)
+        if url is None:
             return False
         from virtaal.support import openmailto
 
-        openmailto.open(self.LINKS[name])
+        openmailto.open(url)
         return True
 
     def open_bug_report(self):

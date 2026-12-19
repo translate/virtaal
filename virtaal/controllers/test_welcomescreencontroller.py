@@ -8,6 +8,7 @@
 
 from types import SimpleNamespace
 
+import pytest
 from gi.repository import Gtk
 
 from virtaal.controllers.welcomescreencontroller import WelcomeScreenController
@@ -143,17 +144,34 @@ def test_open_tutorial_delegates_to_the_main_controller():
     assert calls == [True]
 
 
-def test_try_open_link_opens_a_known_link(monkeypatch):
+@pytest.mark.parametrize(
+    'name,url',
+    [
+        ('manual', 'https://docs.translatehouse.org/projects/virtaal/en/1.0.x/using_virtaal.html'),
+        (
+            'feedback',
+            'https://docs.translatehouse.org/projects/virtaal/en/1.0.x/index.html#contact',
+        ),
+        (
+            'features_more',
+            'https://docs.translatehouse.org/projects/virtaal/en/1.0.x/features.html',
+        ),
+        ('locguide', 'https://docs.translatehouse.org/projects/localization-guide/en/'),
+    ],
+)
+def test_try_open_link_opens_a_known_link(monkeypatch, name, url):
+    from virtaal import __version__
     from virtaal.support import openmailto
 
     opened = []
-    monkeypatch.setattr(openmailto, 'open', lambda url: opened.append(url))
+    monkeypatch.setattr(openmailto, 'open', lambda link: opened.append(link))
+    monkeypatch.setattr(__version__, 'ver', '1.0.1')
     controller = WelcomeScreenController.__new__(WelcomeScreenController)
 
-    result = controller.try_open_link('manual')
+    result = controller.try_open_link(name)
 
     assert result is True
-    assert opened == [WelcomeScreenController.LINKS['manual']]
+    assert opened == [url]
 
 
 def test_try_open_link_rejects_an_unknown_link(monkeypatch):

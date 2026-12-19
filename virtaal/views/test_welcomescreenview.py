@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 from gi.repository import Gtk
 
+from virtaal.controllers.welcomescreencontroller import WelcomeScreenController
 from virtaal.views import baseview, welcomescreenview
 from virtaal.views.welcomescreenview import WelcomeScreenView
 
@@ -41,6 +42,8 @@ def _fake_controller():
     controller = SimpleNamespace(
         main_controller=SimpleNamespace(view=SimpleNamespace(gui=_real_builder())),
         MAX_RECENT=5,
+        DOCS_PAGES=WelcomeScreenController.DOCS_PAGES,
+        link_url=lambda name: 'https://example.org/' + name,
         open_file=lambda: calls.open_file.append(True),
         open_recent=lambda n: calls.open_recent.append(n),
         open_tutorial=lambda: calls.open_tutorial.append(True),
@@ -76,6 +79,13 @@ def test_init_connects_button_clicks_to_the_controller():
     view.widget.widgets['buttons']['tutorial'].clicked()
 
     assert view.controller.calls.open_tutorial == [True]
+
+
+@pytest.mark.parametrize('name', ['manual', 'feedback', 'features_more'])
+def test_init_shows_each_docs_link_as_its_tooltip(name):
+    view = _make_view()
+
+    assert view.widget.widgets['buttons'][name].get_tooltip_text() == 'https://example.org/' + name
 
 
 def test_set_banner_uses_the_rtl_banner_when_the_widget_is_rtl():

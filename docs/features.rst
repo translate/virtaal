@@ -38,8 +38,6 @@ Virtaal will make you more productive
    :hidden:
 
    placeables
-   autoterm
-   amagama
 
 - Fast and easy navigation within the file
 - Auto-correction of common mistakes
@@ -55,11 +53,10 @@ Virtaal will make you more productive
 - Automatically update the PO header when saving
 - Terminology help. Suggestions can come from:
 
-  - Local files on your computer
-  - `Mozilla Pontoon <https://pontoon.mozilla.org/terminology/>`_,
-    for any language it covers
-  - :ref:`Microsoft Terminology <autoterm#microsoft>`, for the languages
-    Microsoft translates its software into
+  - :ref:`Local files <suggestions#local_glossaries>` on your computer
+  - :ref:`Mozilla Pontoon <suggestions#pontoon>`, for any language it covers
+  - :ref:`Microsoft Terminology <suggestions#microsoft_terminology>`, for
+    the languages Microsoft translates its software into
 
 - Reuse existing translations. Suggestions can come from:
 
@@ -68,34 +65,18 @@ Virtaal will make you more productive
   - Your :ref:`local TM <using_virtaal#virtaals_local_tm>`: the translations
     you save, and files you import into it (TMX, PO, XLIFF and more). Its
     window lists them by file, removes them and exports them as TMX.
-  - A team / office TM server
-  - :doc:`amaGama <amagama>`
+  - A team / office :ref:`TM server <suggestions#tm_server>`
+  - :ref:`amaGama <suggestions#amagama>`
 
 - Machine translation
 
-  - :doc:`Google Translate <google>`
-  - DeepL
-  - Microsoft Translator
-  - :doc:`Apertium <apertium>`
-  - :doc:`Moses <moses>`
+  - :ref:`Google Translate <suggestions#google_translate>`
+  - :ref:`DeepL <suggestions#deepl>`
+  - :ref:`Microsoft Translator <suggestions#microsoft_translator>`
+  - :ref:`Apertium <suggestions#apertium>`
+  - :ref:`Moses <suggestions#moses>`
 
-  Turn them on in the list of translation memory sources: open
-  :menuselection:`Edit --> Preferences` (:menuselection:`Virtaal -->
-  Settings…` on macOS), select Translation Memory on the
-  :guilabel:`Plug-ins` tab and click its :guilabel:`Configure…` button.
-  Google Translate, DeepL and Microsoft Translator need an API key of your
-  own: once the source is ticked, close the list and open it again, then
-  enter the key with the source's own :guilabel:`Configure…` button. DeepL
-  takes a Free or a Pro key. For Microsoft Translator, also choose your
-  Azure Translator resource's region, unless the resource is Global.
-
-.. toctree::
-   :maxdepth: 1
-   :hidden:
-
-   google
-   apertium
-   moses
+  See :doc:`how to turn each source on <suggestions>`.
 
 
 .. _features#wide_format_support:

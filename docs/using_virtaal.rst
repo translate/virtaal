@@ -151,7 +151,7 @@ If Virtaal has a suggestion obtained from translation memory or machine
 translation, it is displayed underneath the editing area. You can put the first
 suggestion into the target text with :kbd:`Ctrl+1`, or use :kbd:`Ctrl+2`, etc.
 to select the others. You can also double click the suggestion to obtain the
-same effect.
+same effect. :doc:`suggestions` lists the sources and how to turn each on.
 
 .. _using_virtaal#navigation:
 
@@ -244,7 +244,8 @@ the mode; :kbd:`Enter` then continues to the next matching row.
 Privacy Issues
 ==============
 
-Commercial users of Virtaal should be aware of certain privacy issues:
+Commercial users of Virtaal should be aware of certain privacy issues. For
+online sources of suggestions, see :ref:`suggestions#privacy`.
 
 .. _using_virtaal#virtaals_local_tm:
 
@@ -390,26 +391,6 @@ Reading a .sdltb termbase needs the access-parser Python module, which the
 Windows and macOS packages, the Flatpak and the AppImage include. Without it,
 export the termbase from MultiTerm as MultiTerm XML and add that file instead.
 
-.. _using_virtaal#network_based_translation_memory:
-
-Network Based Translation Memory
---------------------------------
-
-If you have the appropriate plugins enabled, Virtaal will deliver results from
-network based translation memories. Since the source text is sent to the
-service provider, take care that you are allowed to do that. In the case where
-the source text is confidential, this is probably not a good idea.
-
-.. _using_virtaal#contributions_to_remote_tms:
-
-Contributions to Remote TMs
----------------------------
-
-Although Virtaal may query remote translation memories such as amaGama,
-none of your own translations are automatically uploaded or
-contributed to a public or remote TM. To share your translations, contribute
-them to the project you translated.
-
 .. _using_virtaal#user_information_in_po_files:
 
 User Information in PO Files
@@ -422,13 +403,3 @@ commented out and your name will be added as the current author.  PO files from
 opensource projects are often made public, and the details you entered into
 Virtaal (your name and mail address) may subsequently become available to spam
 harvesters and search engines, in clear text.
-
-.. _using_virtaal#network_based_machine_translation:
-
-Network Based Machine Translation
----------------------------------
-
-If you have the appropriate plugins enabled, Virtaal will deliver results from
-network based machine translation engines. Since the source text is sent to the
-service provider, take care that you are allowed to do that. In the case where
-the source text is confidential, this is probably not a good idea.

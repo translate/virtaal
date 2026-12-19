@@ -118,8 +118,8 @@ Virtaal for use with your language, let us look at how to integrate it. Adding
 extra terminology sources, translation memory services, machine translation
 services is usually very simple.
 
-Check if your language is already supported with :doc:`automatic terminology
-assistance <autoterm>` and talk to the Virtaal developers about adding support
+Check whether your language has :ref:`Mozilla Pontoon terminology
+<suggestions#pontoon>`, and talk to the Virtaal developers about adding support
 for your language.
 
 .. _localising_virtaal#user_interface_localisation:

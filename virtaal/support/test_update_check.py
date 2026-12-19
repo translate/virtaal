@@ -15,7 +15,7 @@ import pytest
 
 from virtaal.common.platform import Platform
 from virtaal.support import update_check
-from virtaal.support.update_check import UpdateChecker, find_asset_url, is_newer
+from virtaal.support.update_check import UpdateChecker, _parse_version, find_asset_url, is_newer
 
 
 @pytest.mark.parametrize(
@@ -38,10 +38,24 @@ from virtaal.support.update_check import UpdateChecker, find_asset_url, is_newer
         ("v1.0.0", "1.0.1", False),
         # A leading "v" on either side shouldn't matter.
         ("1.0.1", "v1.0.0", True),
+        # main between releases: any release of its version is newer,
+        # a patch release of the previous one isn't.
+        ("v1.1.0-alpha1", "1.1.0-dev0", True),
+        ("v1.1.0-beta1", "1.1.0-dev0", True),
+        ("v1.1.0", "1.1.0-dev0", True),
+        ("v1.0.2", "1.1.0-dev0", False),
+        ("v1.1.0-dev0", "1.1.0-alpha1", False),
     ],
 )
 def test_is_newer(remote, local, expected):
     assert is_newer(remote, local) is expected
+
+
+def test_the_running_version_parses():
+    """An unparsable ver would silently turn the update check off."""
+    from virtaal.__version__ import ver
+
+    _parse_version(ver)
 
 
 def test_is_newer_unparseable_fails_closed():

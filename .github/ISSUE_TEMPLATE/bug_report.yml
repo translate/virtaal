@@ -26,6 +26,8 @@ body:
     attributes:
       label: Virtaal version
       description: Help → About, or run `virtaal --version`. Not sure? Leave it blank.
+      # The newest release, which is what users run: updated when a release
+      # is prepared, left alone when main moves to the next -dev version.
       placeholder: 1.0.1 (5e7cca9)
     validations:
       required: false

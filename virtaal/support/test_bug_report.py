@@ -8,9 +8,9 @@
 
 import os
 import re
+import xml.etree.ElementTree as ET
 from urllib.parse import parse_qs, urlsplit
 
-from virtaal import __version__
 from virtaal.common.platform import Platform
 from virtaal.support.bug_report import REPO_URL, build_bug_report_url
 
@@ -54,17 +54,17 @@ def test_extra_fields_override_builtin():
     assert fields['os'] == 'Other'
 
 
-def test_template_version_placeholder_is_current():
-    # 5e7cca9 is no real commit, so a report that copied the placeholder
-    # stands out.
-    template = os.path.join(
-        os.path.dirname(__file__),
-        os.pardir,
-        os.pardir,
-        '.github',
-        'ISSUE_TEMPLATE',
-        'bug_report.yml',
+def test_template_version_placeholder_is_the_newest_release():
+    # The newest release, not main's development version: reports come
+    # from released builds. 5e7cca9 is no real commit, so a report that
+    # copied the placeholder stands out.
+    root = os.path.join(os.path.dirname(__file__), os.pardir, os.pardir)
+    template = os.path.join(root, '.github', 'ISSUE_TEMPLATE', 'bug_report.yml')
+    metainfo = os.path.join(
+        root, 'share', 'metainfo', 'io.github.translate.Virtaal.metainfo.xml.in'
     )
     with open(template, encoding='utf-8') as f:
         placeholder = re.search(r'id: version\n(?:.*\n)*?\s+placeholder: (.*)', f.read()).group(1)
-    assert placeholder == "%s (5e7cca9)" % __version__.ver
+    # 1.0.0~rc1 is the tag v1.0.0-rc1.
+    newest = ET.parse(metainfo).find('releases/release').get('version').replace('~', '-')
+    assert placeholder == "%s (5e7cca9)" % newest

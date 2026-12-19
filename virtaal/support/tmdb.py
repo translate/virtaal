@@ -459,18 +459,27 @@ DROP TRIGGER IF EXISTS sources_delete_trig;
         """Sync the translated units of the toolkit C{store} as the
         imported store at C{path}, each under its own languages if it has
         them."""
-        pairs = {}
+        entries = []
+        key_counts = {}
         for unit in store.units:
+            uid = unit.getid()
+            ctx = unit.getcontext()
             for langs, source, target in unit_translations(unit, source_lang, target_lang):
                 pair = tuple(data.normalize_code(lang) for lang in langs)
-                pairs.setdefault(pair, []).append(
-                    {
-                        "source": source,
-                        "target": target,
-                        "context": unit.getcontext(),
-                        "key": unit.getid(),
-                    }
-                )
+                k = (pair[1], uid)
+                key_counts[k] = key_counts.get(k, 0) + 1
+                entries.append((pair, source, target, ctx, uid))
+        pairs = {}
+        for pair, source, target, ctx, uid in entries:
+            key = uid if key_counts[(pair[1], uid)] == 1 else f"{uid}\x00{source}\x00{target}"
+            pairs.setdefault(pair, []).append(
+                {
+                    "source": source,
+                    "target": target,
+                    "context": ctx,
+                    "key": key,
+                }
+            )
         if not pairs and source_lang and target_lang:
             # Nothing translated any more.
             pairs[(data.normalize_code(source_lang), data.normalize_code(target_lang))] = []

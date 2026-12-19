@@ -1125,3 +1125,41 @@ def test_translate_unit_keeps_other_regions_and_scripts_apart(db_path, stored, l
     db.add_dict({'source': SHORT, 'target': 'Translated', 'context': ''}, stored, 'de')
 
     assert db.translate_unit(SHORT, looked_up, 'de') == []
+
+
+def test_import_store_keeps_multiple_tmx_translations_for_same_source(tmp_path):
+    from translate.storage import tmx
+
+    db = tmdb.TMDB(str(tmp_path / 'tm.db'))
+    tmx_path = str(tmp_path / 'multi.tmx')
+    raw_two = (
+        b'<?xml version="1.0" encoding="utf-8"?>'
+        b'<tmx version="1.4"><header srclang="en"/><body>'
+        b'<tu><tuv xml:lang="en"><seg>Open the file</seg></tuv>'
+        b'<tuv xml:lang="af"><seg>Maak die l\xc3\xaaer oop</seg></tuv></tu>'
+        b'<tu><tuv xml:lang="en"><seg>Open the file</seg></tuv>'
+        b'<tuv xml:lang="af"><seg>Open die l\xc3\xaaer</seg></tuv></tu>'
+        b'</body></tmx>'
+    )
+    store = tmx.tmxfile.parsestring(raw_two)
+    counts = db.import_store(store, tmx_path)
+    assert counts['added'] == 2
+    assert db.store_stats(tmx_path, 'en', 'af')['units'] == 2
+    targets = {m['target'] for m in db.translate_unit('Open the file', 'en', 'af')}
+    assert targets == {'Maak die lêer oop', 'Open die lêer'}
+
+    # Re-importing without the first translation removes it from the TM.
+    raw_one = (
+        b'<?xml version="1.0" encoding="utf-8"?>'
+        b'<tmx version="1.4"><header srclang="en"/><body>'
+        b'<tu><tuv xml:lang="en"><seg>Open the file</seg></tuv>'
+        b'<tuv xml:lang="af"><seg>Open die l\xc3\xaaer</seg></tuv></tu>'
+        b'</body></tmx>'
+    )
+    db.import_store(tmx.tmxfile.parsestring(raw_one), tmx_path)
+    targets = {m['target'] for m in db.translate_unit('Open the file', 'en', 'af')}
+    assert targets == {'Open die lêer'}
+
+    # Removing the store drops the remaining translation too.
+    db.forget_store(tmx_path, 'en', 'af')
+    assert db.translate_unit('Open the file', 'en', 'af') == []

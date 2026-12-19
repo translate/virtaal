@@ -91,6 +91,7 @@ Where to Go Next
 ================
 - :doc:`using_virtaal`: navigation modes, search, suggestions and the other
   time savers.
+- :doc:`suggestions`: where suggestions come from, and how to turn on more.
 - :doc:`checks` and :doc:`placeables`.
 - :doc:`tips`: where your settings are, and how to recover unsaved changes.
 

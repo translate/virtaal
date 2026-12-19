@@ -34,6 +34,9 @@ def _make_controller(matches=None, max_matches=5, current_query='hello', storecu
     controller.current_query = current_query
     controller.matches = matches if matches is not None else []
     controller.max_matches = max_matches
+    # Matches as the TM sent them: test_tmcontroller_abstraction.py has
+    # the rescoring.
+    controller.abstract_placeables = False
     controller.displayed = []
     controller.view = SimpleNamespace(
         display_matches=lambda matches: controller.displayed.append(list(matches))

@@ -182,7 +182,7 @@ freetype.
 
 To check it in bare distribution images (needs Docker)::
 
-  devsupport/packaging/linux/smoke_test_distro.sh fedora:44 \
+  devsupport/packaging/linux/smoke_test_distro.sh fedora:45 \
     build/appimage/Virtaal-linux-x86_64.AppImage
 
 .. _building#windows:

@@ -194,7 +194,16 @@ sleep 15
 pid="$(pgrep -f "/Virtaal --debug $LOGS/test.po" | head -1 || true)"
 modules="$( (grep -o 'immodules/im-[a-z0-9-]*\.so' "/proc/$pid/maps" 2>/dev/null || true) | sort -u)"
 wait "$launcher" || status=$?
+# The app can still be quitting when the launcher has exited.
+for _ in {1..20}; do
+    pgrep -f "$LOGS/tmp/" >/dev/null || break
+    sleep 1
+done
 cat "$LOGS/run.txt"
+if pgrep -af "$LOGS/tmp/"; then
+    echo "The app is still running 20 seconds after it was stopped" >&2
+    exit 1
+fi
 if [ "$status" != 124 ]; then
     echo "The app exited (status $status) instead of still running after 20 seconds" >&2
     exit 1

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.0.1\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-12-18 07:43+0000\n"
+"POT-Creation-Date: 2026-12-19 03:45+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1167,6 +1167,12 @@ msgstr ""
 
 #: virtaal/controllers/unitcontroller.py
 msgid "Reviewed"
+msgstr ""
+
+#. l10n: %s lists the settings by the names they have in the settings files.
+#: virtaal/main.py
+#, python-format
+msgid "Some settings were invalid and were reset to their defaults: %s"
 msgstr ""
 
 #: virtaal/models/storemodel.py
@@ -2604,6 +2610,13 @@ msgstr ""
 #, python-format
 msgid "Comment from %(user)s: %(comment)s"
 msgstr ""
+
+#: virtaal/views/unitview.py
+#, python-format
+msgid "Removed %(count)d character this file format can't store."
+msgid_plural "Removed %(count)d characters this file format can't store."
+msgstr[0] ""
+msgstr[1] ""
 
 #: virtaal/views/unitview.py
 msgid "Move one step back in the workflow (Ctrl+Shift+Enter)"

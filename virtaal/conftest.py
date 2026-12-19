@@ -509,6 +509,16 @@ def _own_popup_buttons(monkeypatch):
         monkeypatch.setattr(module.PopupWidgetButton, '_instances', weakref.WeakSet())
 
 
+@pytest.fixture(autouse=True)
+def _own_reset_settings(monkeypatch):
+    """pan_app.reset_settings lists every config value replaced by its
+    default: give each test its own, not the names earlier tests' bad
+    values left in it."""
+    from virtaal.common import pan_app
+
+    monkeypatch.setattr(pan_app, 'reset_settings', [])
+
+
 @pytest.fixture
 def own_the_theme(monkeypatch):
     """For tests that switch gtk-application-prefer-dark-theme: on macOS

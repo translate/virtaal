@@ -7,9 +7,9 @@ Building
 To build Virtaal yourself, you will need a packaged archive of the Virtaal
 source code, or obtain it directly from Git.
 
-To get the source code direction from Git use this command::
+To get the source code directly from Git use this command::
 
-  git clone git@github.com:translate/virtaal.git
+  git clone https://github.com/translate/virtaal.git
 
 .. _building#required_packages:
 
@@ -104,7 +104,7 @@ For users running from a tarball, we do some dependency checking when starting
 Virtaal to be able to give accurate error messages in case of missing
 dependencies. However, if you have all of these sorted out in your package
 dependencies, there is no need for Virtaal to do this any more. In the file
-`bin/virtaal`, uncomment the line
+``virtaal/cli.py``, uncomment the line
 
 .. code-block:: python
 

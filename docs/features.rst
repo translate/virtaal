@@ -63,15 +63,29 @@ Virtaal will make you more productive
 
   - The current file
   - Alternative translations (previous msgid in PO, or alt-trans in XLIFF)
-  - Previously saved translations
+  - Your :ref:`local TM <using_virtaal#virtaals_local_tm>`: the translations
+    you save, and files you import into it (TMX, PO, XLIFF and more). Its
+    window lists them by file, removes them and exports them as TMX.
   - A team / office TM server
   - :doc:`amaGama <amagama>`
 
 - Machine translation
 
   - :doc:`Google Translate <google>`
+  - DeepL
+  - Microsoft Translator
   - :doc:`Apertium <apertium>`
   - :doc:`Moses <moses>`
+
+  Turn them on in the list of translation memory sources: open
+  :menuselection:`Edit --> Preferences` (:menuselection:`Virtaal -->
+  Settings…` on macOS), select Translation Memory on the
+  :guilabel:`Plug-ins` tab and click its :guilabel:`Configure…` button.
+  Google Translate, DeepL and Microsoft Translator need an API key of your
+  own: once the source is ticked, close the list and open it again, then
+  enter the key with the source's own :guilabel:`Configure…` button. DeepL
+  takes a Free or a Pro key. For Microsoft Translator, also choose your
+  Azure Translator resource's region, unless the resource is Global.
 
 .. toctree::
    :maxdepth: 1
@@ -127,6 +141,6 @@ More
 - Support for inverse colour schemes for accessibility.
 - Designed to also work well on small screens.
 - Debug compiled application translations by opening .mo and .qm files directly
-- Platform independence means you can run Virtaal on Windows, Linux, Mac OSX
+- Platform independence means you can run Virtaal on Windows, Linux, macOS
   and probably other systems as well.
-- Native window dialogs on Gnome, KDE, Windows and OSX
+- Native file dialogs on Windows and macOS

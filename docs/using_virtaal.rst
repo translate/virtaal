@@ -19,9 +19,9 @@ helpful links to your recent files and various common tasks in the program.
 Opening a File
 ==============
 Mostly you should be able to simply open a translation file by clicking on the
-file in your file manager (Windows Explorer, Nautilus, Konqueror, etc.). The
-file might be associated with another program in which case you can look for
-Virtaal in the context menu by right-clicking on the file.
+file in your file manager. The file might be associated with another program
+in which case you can look for Virtaal in the context menu by right-clicking on
+the file.
 
 You can also run Virtaal and open a file with :menuselection:`File --> Open` or
 :kbd:`Ctrl+O`.
@@ -191,7 +191,7 @@ To move back from the search box to your translation, simply press
 Quality Checks Mode
 -------------------
 
-In the “Quality checks” navigation mode, you can select certain quality checks
+In the "Quality checks" navigation mode, you can select certain quality checks
 from the list of possible issues seen by Virtaal. For more information, visit
 the :doc:`quality checks <checks>` page.
 
@@ -232,17 +232,6 @@ Privacy Issues
 ==============
 
 Commercial users of Virtaal should be aware of certain privacy issues:
-
-.. _using_virtaal#virtaals_log_file:
-
-Virtaal's Log File
-------------------
-
-A record of some of the source text and matches served are kept on the local
-computer in a file called virtaal_log.txt (on Windows XP machines, this file
-may be found in Application Data\Virtaal).  The log file is not deleted when a
-file is closed in Virtaal or when Virtaal exists.  The file can be safely
-deleted manually.
 
 .. _using_virtaal#virtaals_local_tm:
 
@@ -388,9 +377,8 @@ Contributions to Remote TMs
 
 Although Virtaal may query remote translation memories such as amaGama,
 none of your own translations are automatically uploaded or
-contributed to a public or remote TM.  The only way you can contribute your
-translations to a public or remote TM is to send the PO file yourself, for
-example via e-mail.
+contributed to a public or remote TM. To share your translations, contribute
+them to the project you translated.
 
 .. _using_virtaal#user_information_in_po_files:
 

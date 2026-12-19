@@ -13,20 +13,18 @@ inside Virtaal in the Preferences dialog. You can use any text editor to make
 these changes. These files are stored in the following directory on your
 system:
 
-+---------------+-------------------------------------------------------------------+
-| Platform      | Location                                                          |
-+===============+===================================================================+
-| Unix / Linux  | ``~/.virtaal/``                                                   |
-+---------------+-------------------------------------------------------------------+
-| Flatpak       | ``~/.var/app/io.github.translate.Virtaal/config/virtaal/``        |
-+---------------+-------------------------------------------------------------------+
-| Mac OS X      | ``~/Library/Application Support/Virtaal/`` or                     |
-|               | ``~/.virtaal/``                                                   |
-+---------------+-------------------------------------------------------------------+
-| Windows       | ``%APPDATA%\Virtaal`` for example:                                |
-|               | ``C:\Documents and Settings\%USERNAME%\Application Data\Virtaal`` |
-|               | ``C:\Users\%USERNAME%\AppData\Roaming\Virtaal``                   |
-+---------------+-------------------------------------------------------------------+
++---------------+------------------------------------------------------------+
+| Platform      | Location                                                   |
++===============+============================================================+
+| Unix / Linux  | ``~/.virtaal/``                                            |
++---------------+------------------------------------------------------------+
+| Flatpak       | ``~/.var/app/io.github.translate.Virtaal/config/virtaal/`` |
++---------------+------------------------------------------------------------+
+| macOS         | ``~/Library/Application Support/Virtaal/``                 |
++---------------+------------------------------------------------------------+
+| Windows       | ``%APPDATA%\Virtaal``, for example                         |
+|               | ``C:\Users\%USERNAME%\AppData\Roaming\Virtaal``            |
++---------------+------------------------------------------------------------+
 
 Most features are available via easy keyboard shortcuts - see
 Help > Keyboard Shortcuts in Virtaal itself.
@@ -82,23 +80,18 @@ Updating the Information Stored in the PO Header
 You can modify the information put into the PO headers using Virtaal's
 Preferences window.
 
-For older versions, edit ``virtaal.ini`` and look for the settings ``name``,
-``email`` and ``team``. The field for the team can contain a description of
-your team and a URL or a mailing list address -- anything really.
-
 .. _tips#specify_a_language_for_virtaals_interface:
 
 Specify a Language for Virtaal's Interface
 ==========================================
-The best way to change the language of the Virtaal interface, is to change the
-locale of your system. For Windows, this is done in the Control Center under
-the Regional Settings, for example.
+Virtaal's interface follows your system's language. To use another one,
+choose it under Language on the General tab of :menuselection:`Edit -->
+Preferences` (:menuselection:`Virtaal --> Settings…` on macOS), then click
+:guilabel:`Restart` in the notice that follows. "System default" goes back
+to the system's language.
 
-You can specify a language for the interface that is different from the
-language of the system. To do this, first ensure that Virtaal is closed
-entirely. Then open the file ``virtaal.ini`` and edit the setting ``uilang``
-under the ``[language]`` heading. Note that native window dialogs
-only work when this is not set, or set to the system's language.
+The choice is saved as ``uilang`` under the ``[language]`` heading of
+``virtaal.ini``:
 
 .. code-block:: ini
 
@@ -111,17 +104,6 @@ Using Your Own Font Settings
 ============================
 You can specify your own font settings to use in the translation area. These
 can be edited inside Virtaal in the Preferences.
-
-For older versions, edit ``virtaal.ini``, and look for the settings
-``sourcefont`` and ``targetfont``. You can therefore set the font and font size
-separately for the source and target language if you wish to do so. Valid
-settings could look something like this:
-
-.. code-block:: ini
-
-   targetfont = monospace 11
-   targetfont = georgia 12
-   targetfont = dejavu serif,italic 9
 
 .. _tips#receive_more_suggestions:
 

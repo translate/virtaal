@@ -24,7 +24,7 @@ Getting it
 ==========
 Windows installer, macOS ``.dmg`` (Intel and Apple Silicon, macOS 15
 Sequoia or later), and a Linux Flatpak (x86_64 and aarch64) - see
-:ref:`Installation <index#installation>`.
+:ref:`Installation <getting_started#install>`.
 
 Each release also has a Linux AppImage (x86_64 and aarch64), as a beta: it
 isn't a supported way to install Virtaal yet. It runs from wherever you
@@ -283,7 +283,7 @@ Known limitations
 - In the Flatpak, GTK's own labels (Save, Close, Quit) stay in English
   when Virtaal runs in a language your desktop isn't set to. Add the
   language to Flatpak's language settings, as described under
-  :ref:`Installation <index#installation>`.
+  :ref:`Installation <getting_started#flatpak>`.
 - Glossary terms downloaded while a file is open aren't highlighted in
   the unit you're on until you move to another unit and back.
 

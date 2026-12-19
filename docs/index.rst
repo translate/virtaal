@@ -14,8 +14,9 @@ translation (localisation or l10n), we definitely intend it to be useful for
 several purposes.
 
 Virtaal is built on the powerful API of the `Translate Toolkit
-<http://toolkit.translatehouse.org>`_. "Virtaal" is an Afrikaans play on words
-meaning "For Language", but also refers to translation.
+<https://docs.translatehouse.org/projects/translate-toolkit/>`_. "Virtaal" is
+an Afrikaans play on words meaning "For Language", but also refers to
+translation.
 
 Read more about the :doc:`features <features>` in Virtaal, or view the
 :doc:`screenshots <screenshots>`.
@@ -41,8 +42,8 @@ Help menu.
 
 Installation
 ============
-Download the latest release (Windows installer, macOS `.dmg`, Linux
-Flatpak) from the `Releases page <https://github.com/translate/virtaal/releases>`_.
+Download the latest release (Windows installer, macOS ``.dmg``, Linux
+Flatpak or AppImage) from the `Releases page <https://github.com/translate/virtaal/releases>`_.
 The macOS builds need macOS 15 (Sequoia) or later.
 On Linux, pick the ``.flatpak`` for your machine (``x86_64`` or
 ``aarch64``) and install it with::
@@ -68,6 +69,15 @@ is set, ``extra-languages`` is ignored: add the language to that list
 instead, for example ``flatpak config --user --set languages "en;af"``.
 For a system-wide install, use ``--system`` instead of ``--user`` (needs
 admin rights).
+
+The AppImage is a beta. Pick the one for your machine (``x86_64`` or
+``aarch64``); it needs Ubuntu 24.04's glibc or a newer one. It runs from
+wherever you save it: make it executable and run it, for example::
+
+  chmod +x Virtaal-linux-x86_64.AppImage
+  ./Virtaal-linux-x86_64.AppImage
+
+It adds itself to your applications menu.
 
 To build from source, see :doc:`building`.
 

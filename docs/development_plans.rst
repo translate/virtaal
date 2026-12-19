@@ -21,5 +21,5 @@ Features that are likely to be developed in the foreseeable future:
 - Better support for XLIFF features
 - Support for more formats -- ongoing
 
-Join the mailing list and/or IRC channel to discuss ideas and help us
+Comment on an issue, or open a new one, to discuss ideas and help us
 prioritise features for the next release.

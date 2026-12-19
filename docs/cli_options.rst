@@ -1,7 +1,7 @@
 .. _cli_options#cli_options:
 
 Command Line Options
-*********************
+********************
 
 .. program:: virtaal
 

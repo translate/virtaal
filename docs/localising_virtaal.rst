@@ -33,9 +33,7 @@ font settings from the GNOME configuration.
 Input
 -----
 Your platform input method should work correctly in Virtaal. If necessary,
-select the required input method from the context menu (right click). One
-`known issue <https://bugzilla.gnome.org/show_bug.cgi?id=569581>`_ affects the
-US (International) keyboard layout on Windows.
+select the required input method from the context menu (right click).
 
 .. _localising_virtaal#plural_information:
 
@@ -58,19 +56,19 @@ Spell Checking
 On Linux, Virtaal uses the system spell checkers as provided by Enchant for
 doing :doc:`spell checking <spell_checking>`.
 
-For Windows, Virtaal will download a spell checker for active languages. If
-this is not working for your language, let us know about available spell
-checkers and their quality and license for the developers to consider providing
-to Virtaal users.
+When Enchant has no dictionary for the language you translate into, Virtaal
+downloads one from LibreOffice's dictionaries. If this is not working for your
+language, let us know about available spell checkers and their quality and
+license for the developers to consider providing to Virtaal users.
 
 .. _localising_virtaal#autocorrect:
 
 Autocorrect
 -----------
-Virtaal uses the autocorrect files From OpenOffice.org, with a few extra ones
-contributed by the community. If you don't yet have such a file set, we can
-easily help you to create it. An easy start is a spreadsheet with a list of
-common errors and their respective corrections.
+Virtaal uses LibreOffice's autocorrect files, downloading the one for your
+language. If you don't yet have such a file set, we can easily help you to
+create it. An easy start is a spreadsheet with a list of common errors and
+their respective corrections.
 
 If you are interested in a more powerful solution, feel free to provide some
 code.
@@ -126,6 +124,18 @@ Here we give some pointers to help localisers of the Virtaal interface.
 
 Some instructions:
 
+- Translate level 1 first: what everyone sees, from the welcome screen and
+  menus to editing a file. Virtaal ships a language once its level 1 is
+  translated: every core message (the welcome screen and menus), and all
+  but three of the rest. Level 2 is settings and screens seen once, level 3
+  everything else; ``po/virtaal.priorities.yaml`` gives each message its
+  level.
+  `Translate Virtaal <https://virtaal.translatehouse.org/translate.html>`_
+  shows where each language stands, and has a translation pack for each
+  language: its ``-level1.po`` files hold level 1, its ``-level2.po`` files
+  levels 1 and 2. In Virtaal, the :ref:`Priority mode
+  <using_virtaal#priority_mode>` moves between a level's untranslated
+  messages.
 - Check `po/ <https://github.com/translate/virtaal/tree/main/po>`_ for
   whether your language already has a ``.po`` file - if so, that's
   your starting point rather than a blank one.
@@ -135,10 +145,12 @@ Some instructions:
   Virtaal itself).
 - Be very familiar with all the :doc:`features <features>` of Virtaal,
   especially :doc:`placeables <placeables>`.
-- Generate the .mo file with "msgfmt -cv", and put it in your system location
-  for .mo files.  You could also use the "testlocalisations" script in the po/
-  directory if Virtaal if you prefer. Then run Virtaal in in your language for
-  testing. Here are some issues you might want to give specific attention to:
+- To see your translation in Virtaal, run Virtaal from a checkout (see
+  :doc:`building`) with ``bin/virtaal --lang <code>``: it compiles
+  ``po/<code>.po`` whenever that has changed. Merge a pack into
+  ``po/<code>.po`` first, with
+  ``po/level-pack.py --merge <code> <code>-level1.po``. Here are some issues
+  you might want to give specific attention to:
 
   - Check for clashes of access keys that should be accessible in the main
     application window.  These are all the main menu items, all the items in
@@ -152,8 +164,10 @@ Some instructions:
 - Submit your translated ``.po`` file as a `pull request
   <https://github.com/translate/virtaal/pulls>`_ (see `CONTRIBUTING.md
   <https://github.com/translate/virtaal/blob/main/CONTRIBUTING.md>`_)
-  - or, if you're not comfortable with git, attach it to a `new issue
-  <https://github.com/translate/virtaal/issues/new>`_ instead.
+  - or, if you're not comfortable with git, zip it and send it with the
+  `Translation update
+  <https://github.com/translate/virtaal/issues/new?template=translation_update.yml>`_
+  form instead.
 - We currently use the InnoSetup installer for building our Windows installers.
   You might want to check that the localisation for your language is there and
   an official translation.

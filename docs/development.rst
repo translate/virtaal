@@ -4,7 +4,7 @@ Development
 ***********
 
 Hygiene checks (pre-commit / prek)
-===================================
+==================================
 
 This repo uses a `pre-commit <https://pre-commit.com>`_-format config
 (``.pre-commit-config.yaml``) for basic hygiene checks - see that file
@@ -43,7 +43,7 @@ GitHub's blame view skips it; for ``git blame`` locally, run once::
   git config blame.ignoreRevsFile .git-blame-ignore-revs
 
 Copyright headers
-===================
+=================
 
 New ``.py`` files should carry the header documented in
 ``.license.header.txt`` at the repo root - see ``AUTHORS.md`` for the

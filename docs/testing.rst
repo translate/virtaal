@@ -6,7 +6,7 @@ Testing
 .. _testing#unit_tests:
 
 The pytest Suite
-=================
+================
 
 Real, automated, runs in CI on every push against the actively
 supported Python versions - see ``.github/workflows/ci.yml``'s
@@ -73,7 +73,7 @@ coverage.
 .. _testing#pseudo_translation:
 
 Pseudo-Translation
-===================
+==================
 
 Run against synthetic locales, covering every translatable string
 without needing a real translation - each regenerates its locale
@@ -142,7 +142,7 @@ no settings.
 .. _testing#windows_ci:
 
 Windows CI Checks
-==================
+=================
 
 ``test-windows`` runs the pytest suite above under `gvsbuild
 <https://github.com/wingtk/gvsbuild>`_'s GTK3 build.
@@ -168,7 +168,7 @@ test harness.
 .. _testing#windows_local:
 
 Local Windows Testing
-======================
+=====================
 
 CI's checks above run headless against a raw PyInstaller bundle, not
 the actual installer/uninstaller a real user goes through - at least
@@ -200,7 +200,7 @@ useful switches, what the battery covers, and using the helper
 functions directly for a one-off manual check.
 
 Getting a real Windows 11 desktop
------------------------------------
+---------------------------------
 
 On an Apple Silicon Mac, `UTM <https://mac.getutm.app>`_ (free) runs
 Windows 11 ARM64 natively via Apple's own virtualization framework -

@@ -19,6 +19,7 @@ translation.
 
    getting_started
    using_virtaal
+   suggestions
    features
    screenshots
    tips

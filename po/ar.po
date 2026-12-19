@@ -1421,8 +1421,8 @@ msgid "A web look-up with this name already exists."
 msgstr "يوجد بحث مسبق على الوب بهذا الاسم."
 
 #: virtaal/plugins/migration.py
-msgid "Migrate settings from KBabel, Lokalize and/or Poedit to Virtaal."
-msgstr "انقل الإعدادات من بابل‌ك، لوكالايز و/أو Poedit إلى فرتال."
+msgid "Migrate settings from KBabel, Lokalize and/or Poedit to Virtaal"
+msgstr "انقل الإعدادات من بابل‌ك، لوكالايز و/أو Poedit إلى فرتال"
 
 #: virtaal/plugins/migration.py
 msgid "Migration Assistant"

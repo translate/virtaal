@@ -1499,9 +1499,9 @@ msgid "A web look-up with this name already exists."
 msgstr ""
 
 #: virtaal/plugins/migration.py
-msgid "Migrate settings from KBabel, Lokalize and/or Poedit to Virtaal."
+msgid "Migrate settings from KBabel, Lokalize and/or Poedit to Virtaal"
 msgstr ""
-"Flytja inn stillingar frá KBabel, Lokalize og/eða Poedit yfir í Virtaal."
+"Flytja inn stillingar frá KBabel, Lokalize og/eða Poedit yfir í Virtaal"
 
 #: virtaal/plugins/migration.py
 msgid "Migration Assistant"

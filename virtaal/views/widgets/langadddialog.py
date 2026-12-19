@@ -9,7 +9,8 @@
 from gi.repository import GLib, Gtk
 from translate.lang import data
 
-from virtaal.models.langmodel import LanguageModel
+from virtaal.common import pan_app
+from virtaal.models.langmodel import LanguageModel, plural_forms
 from virtaal.views.baseview import BaseView
 from virtaal.views.widgets.util import entry_value, keep_one_line
 
@@ -39,6 +40,8 @@ class LanguageAddDialog:
         keep_one_line(self.ent_plural)
         self.ent_langname.connect('changed', self._on_input_changed)
         self.ent_langcode.connect('changed', self._on_input_changed)
+        self.ent_plural.connect('changed', self._on_input_changed)
+        self.sbtn_nplurals.connect('value-changed', self._on_input_changed)
         self._update_ok_sensitivity()
 
     def _get_widgets(self):
@@ -121,9 +124,13 @@ class LanguageAddDialog:
                 entry.set_sensitive(True)
 
     def check_input_sanity(self):
-        if self._editing:
-            return ''
+        if not self._editing:
+            error = self._check_name_and_code()
+            if error:
+                return error
+        return self._check_plural()
 
+    def _check_name_and_code(self):
         if not self.langname.strip():
             return _('Enter a language name.')
 
@@ -137,9 +144,23 @@ class LanguageAddDialog:
         if any(c.isspace() for c in code):
             return _('Language code must not contain spaces.')
 
+        if not pan_app.is_language_code(code):
+            # l10n: Leave the language codes in quotes as they are.
+            return _('Enter a language code such as "af", "pt_BR" or "sr@latin".')
+
         if data.normalize_code(code) in {data.normalize_code(c) for c in LanguageModel.languages}:
             return _('Language code %s is already used.') % code
 
+        return ''
+
+    def _check_plural(self):
+        if not self.plural.strip():
+            return ''
+        forms = plural_forms(self.plural)
+        if forms is None:
+            return _('The plural expression is not valid.')
+        if forms != set(range(self.nplurals)):
+            return _('The plural expression does not match the number of plurals.')
         return ''
 
     # EVENT HANDLERS #

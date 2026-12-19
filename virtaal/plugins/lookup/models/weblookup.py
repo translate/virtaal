@@ -21,6 +21,8 @@ _PLACEHOLDER_RE = re.compile(r'%%|%\((query|querylang|nonquerylang|srclang|tgtla
 _LANG_PLACEHOLDERS = ('querylang', 'nonquerylang', 'srclang', 'tgtlang')
 _LANG_CODE_RE = re.compile(r'[A-Za-z0-9_@-]+\Z')
 _SITE_RE = re.compile(r'([A-Za-z][A-Za-z0-9+.-]*:)?(?://)?([^/?#]*)')
+# What a % in a look-up URL can start: a placeholder, %% or a URL escape such as %20.
+_VALID_PERCENT_RE = re.compile(_PLACEHOLDER_RE.pattern + r'|%[0-9A-Fa-f]{2}')
 
 
 def _fill_url(url, values):
@@ -430,6 +432,7 @@ class WebLookupAddDialog:
             'ent_url_name',
             'ent_url',
             'lbl_url_name_error',
+            'lbl_url_error',
         )
 
         for name in widget_names:
@@ -477,9 +480,40 @@ class WebLookupAddDialog:
         error = self._name_error(_slugify(entry_value(self.ent_url_name)))
         self.lbl_url_name_error.set_text(error)
         self.lbl_url_name_error.set_visible(bool(error))
-        self.btn_url_ok.set_sensitive(
-            bool(entry_value(self.ent_url_name)) and bool(entry_value(self.ent_url)) and not error
-        )
+        url_ok, note = self._check_url(entry_value(self.ent_url))
+        self.lbl_url_error.set_text(note)
+        self.lbl_url_error.set_visible(bool(note))
+        self.btn_url_ok.set_sensitive(bool(entry_value(self.ent_url_name)) and url_ok and not error)
+
+    @staticmethod
+    def _check_url(url):
+        """Whether the URL can be added, and what to tell the user about it."""
+        if not url:
+            return False, ''
+        schemes = ('http://', 'https://')
+        if not url.lower().startswith(schemes):
+            # Nothing to say yet while the scheme is being typed.
+            if any(scheme.startswith(url.lower()) for scheme in schemes):
+                return False, ''
+            return False, _('The URL must start with http:// or https://.')
+        try:
+            host = parse.urlsplit(url).hostname
+        except ValueError:
+            host = None
+        if not host:
+            # Nor while the host is.
+            return False, ''
+        if '%' in _VALID_PERCENT_RE.sub('', url):
+            return False, _(
+                # l10n: Keep %(percent)s, %(escaped)s and %(query)s as they are.
+                'Write a literal %(percent)s as %(escaped)s, and use %(query)s for the selected text.'
+            ) % {'percent': '%', 'escaped': '%25', 'query': '%(query)s'}
+        if 'query' not in {m.group(1) for m in _PLACEHOLDER_RE.finditer(url)}:
+            # l10n: Keep %(query)s as it is: the URL's place for the selected text.
+            return True, _('Without %(query)s the look-up always opens the same page.') % {
+                'query': '%(query)s'
+            }
+        return True, ''
 
     def _name_error(self, url_id):
         if url_id.startswith(BUILTIN_PREFIX):

@@ -257,6 +257,11 @@ default_config_name = "virtaal.ini"
 _LANGUAGE_CODE_RE = re.compile(r'[a-z]{2,3}(?:[_-][A-Za-z0-9]+)*(?:@[A-Za-z0-9]+)?')
 
 
+def is_language_code(code):
+    """Whether start-up keeps code as a language setting."""
+    return _LANGUAGE_CODE_RE.fullmatch(code) is not None
+
+
 def osx_lang():
     """The user's most preferred language on macOS, or None."""
     from virtaal.support.libi18n.locale import (

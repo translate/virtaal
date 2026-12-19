@@ -2093,7 +2093,8 @@ def _search_mode_for(text, regex):
     store = pypo.pofile.parsestring(b'msgid "Open file"\nmsgstr "Maak oop"\n')
     mode = SearchMode.__new__(SearchMode)
     mode.MAX_RESULTS = 200
-    mode.ent_search = SimpleNamespace(get_text=lambda: text)
+    mode.tooltips = []
+    mode.ent_search = SimpleNamespace(get_text=lambda: text, set_tooltip_text=mode.tooltips.append)
     mode.chk_casesensitive = SimpleNamespace(get_active=lambda: False)
     mode.chk_regex = SimpleNamespace(get_active=lambda: regex)
     mode.storecursor = SimpleNamespace(model=_FakeStoreModel(store.units), index=0, indices=None)
@@ -2140,6 +2141,21 @@ def test_update_search_stops_a_regular_expression_that_takes_too_long(monkeypatc
     assert mode.filter.re_search is None
     assert mode.backgrounds == [searchmode.current_theme['warning_bg']]
     assert 'stopped after 1 seconds' in caplog.text
+    assert mode.tooltips == [None]
+
+
+def test_update_search_says_why_a_regular_expression_is_invalid(monkeypatch):
+    # #4356
+    from virtaal.modes import searchmode
+
+    monkeypatch.setattr(searchmode.GLib, 'idle_add', lambda *a: None)
+    mode = _search_mode_for('fi(le', regex=True)
+
+    mode.update_search()
+
+    assert mode.tooltips == [
+        'Invalid regular expression: missing ), unterminated subpattern at position 2'
+    ]
 
 
 def test_update_search_finds_a_valid_regular_expression(monkeypatch):
@@ -2152,6 +2168,7 @@ def test_update_search_finds_a_valid_regular_expression(monkeypatch):
 
     assert mode.storecursor.indices == [0]
     assert mode.backgrounds == ['base']
+    assert mode.tooltips == [None]
 
 
 # refresh after undo/redo (#4384) #
@@ -2172,7 +2189,10 @@ def _refresh_mode(units, current, text=' asseblief', regex=False):
     mode.storecursor = Cursor(_StoreUnits(units), [])
     mode.MAX_RESULTS = 200
     mode.text = text
-    mode.ent_search = SimpleNamespace(get_text=lambda: mode.text)
+    mode.tooltips = []
+    mode.ent_search = SimpleNamespace(
+        get_text=lambda: mode.text, set_tooltip_text=mode.tooltips.append
+    )
     mode.chk_casesensitive = SimpleNamespace(get_active=lambda: False)
     mode.chk_regex = SimpleNamespace(get_active=lambda: regex)
     mode._match_text_cache = {}
@@ -2326,6 +2346,18 @@ def test_refresh_results_with_no_matches_shows_the_warning_and_stays_put():
     assert mode.storecursor.index == 0
     assert mode.filter.re_search is None
     assert mode.backgrounds == [current_theme['warning_bg']]
+
+
+def test_refresh_results_says_why_a_regular_expression_is_invalid():
+    # The box's text can differ from the last search's (#4844).
+    units = [_xliff_unit('Open please', 'Maak oopX')]
+    mode = _refresh_mode(units, current=units[0], text='(', regex=True)
+
+    mode._refresh_results()
+
+    assert mode.tooltips == [
+        'Invalid regular expression: missing ), unterminated subpattern at position 0'
+    ]
 
 
 def test_undo_and_redo_hooks_are_connected_once_and_disconnected():

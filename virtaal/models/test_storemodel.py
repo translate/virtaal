@@ -433,6 +433,7 @@ def test_saving_adds_missing_plural_forms(tmp_path, monkeypatch):
         (3, '(n != 1)'),  # form 2 never used
         (2, '(n%1000 == 201 ? 2 : (n == 0 ? 0 : 1))'),  # form 2 only from 201
         (2, '(n%1000 == 201 ? 2 + 0 : (n == 0 ? 0 : 1))'),
+        (2, '2*!1'),  # gettext raises SyntaxError
         (0, '0'),
     ]
 )

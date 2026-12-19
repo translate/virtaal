@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.1.0-dev0\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-12-19 11:55+0000\n"
+"POT-Creation-Date: 2026-12-19 13:10+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1263,6 +1263,12 @@ msgstr ""
 msgid "Replace _All"
 msgstr ""
 
+#. l10n: %s is the reason, in English, such as "missing ), unterminated subpattern"
+#: virtaal/modes/searchmode.py
+#, python-format
+msgid "Invalid regular expression: %s"
+msgstr ""
+
 #: virtaal/modes/workflowmode.py
 msgid "Workflow"
 msgstr ""
@@ -1400,6 +1406,24 @@ msgstr ""
 #. l10n: Whether the selected text should be surrounded by "quotes"
 #: virtaal/plugins/lookup/models/weblookup.py
 msgid "Quote Query"
+msgstr ""
+
+#: virtaal/plugins/lookup/models/weblookup.py
+msgid "The URL must start with http:// or https://."
+msgstr ""
+
+#. l10n: Keep %(percent)s, %(escaped)s and %(query)s as they are.
+#: virtaal/plugins/lookup/models/weblookup.py
+#, python-format
+msgid ""
+"Write a literal %(percent)s as %(escaped)s, and use %(query)s for the "
+"selected text."
+msgstr ""
+
+#. l10n: Keep %(query)s as it is: the URL's place for the selected text.
+#: virtaal/plugins/lookup/models/weblookup.py
+#, python-format
+msgid "Without %(query)s the look-up always opens the same page."
 msgstr ""
 
 #. l10n: "virtaal-" is a literal prefix - leave it untranslated
@@ -2710,9 +2734,22 @@ msgstr ""
 msgid "Language code must not contain spaces."
 msgstr ""
 
+#. l10n: Leave the language codes in quotes as they are.
+#: virtaal/views/widgets/langadddialog.py
+msgid "Enter a language code such as \"af\", \"pt_BR\" or \"sr@latin\"."
+msgstr ""
+
 #: virtaal/views/widgets/langadddialog.py
 #, python-format
 msgid "Language code %s is already used."
+msgstr ""
+
+#: virtaal/views/widgets/langadddialog.py
+msgid "The plural expression is not valid."
+msgstr ""
+
+#: virtaal/views/widgets/langadddialog.py
+msgid "The plural expression does not match the number of plurals."
 msgstr ""
 
 #: virtaal/views/widgets/langselectdialog.py

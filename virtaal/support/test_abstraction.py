@@ -310,6 +310,49 @@ def test_the_accelerator_and_placeables_together():
     assert result.target == '%(n)s &verwyder'
 
 
+@pytest.mark.parametrize(
+    ('target', 'expected'),
+    [
+        ('_Datei', 'Datei'),
+        ('Ö_ffnen', 'Öffnen'),
+        ('&Lêer', 'Lêer'),
+        ('ファイル(&F)', 'ファイル'),
+        ('文件(_F)', '文件'),
+        ('파일 (~F)', '파일'),
+        ('ファイル（&F）', 'ファイル'),
+        ('ファイル( &F )', 'ファイル'),
+        ('開く(&O)...', '開く...'),
+        ('ファイル(&1)', 'ファイル'),
+        ('_Neu (F)', 'Neu (F)'),
+        ('&_Lêer', 'Lêer'),
+    ],
+)
+def test_a_target_loses_an_accelerator_the_query_has_not(target, expected):
+    result = adapt('File', '&File', target, 80)
+
+    assert result.target == expected
+    assert result.rebuilt.accelerator
+
+
+@pytest.mark.parametrize('target', ['Tom && Jerry', 'snake__case', '_Stoor _as', 'a & b'])
+def test_a_literal_or_ambiguous_target_marker_stays(target):
+    result = adapt('File', 'File', target, 80)
+
+    assert result.target == target
+    assert not result.rebuilt.accelerator
+
+
+def test_a_query_with_several_markers_keeps_the_target_accelerator():
+    assert adapt('_Save _As', '_Save _As', '_Stoor', 80, ('_',)).target == '_Stoor'
+
+
+def test_dropping_the_accelerator_keeps_the_placeables():
+    result = adapt('Delete %(n)s', 'Delete {0}', '{0} _verwyder', 80, ('&',))
+
+    assert result.target == '%(n)s verwyder'
+    assert result.quality == 99
+
+
 def test_import_needs_no_gtk():
     code = 'import sys, virtaal.support.abstraction; print("gi" in sys.modules)'
 

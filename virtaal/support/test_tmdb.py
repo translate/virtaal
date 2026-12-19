@@ -1211,3 +1211,90 @@ def test_translate_unit_keeps_other_regions_and_scripts_apart(db_path, stored, l
     db.add_dict({'source': SHORT, 'target': 'Translated', 'context': ''}, stored, 'de')
 
     assert db.translate_unit(SHORT, looked_up, 'de') == []
+
+
+# A unit of thousands of words (#4732).
+
+LOREM = 'Lorem ipsum dolor sit amet. ' * 3600  # The UI fuzzer's "100k chars" case.
+
+
+def _long_text(lines):
+    return '\n'.join('Line %d of the document, word%d' % (i, i) for i in range(lines))
+
+
+@pytest.mark.parametrize('stored', [[], [LOREM, 'Lorem ipsum dolor sit amet.']])
+def test_a_source_of_100k_characters_gets_none_without_an_error(db_path, stored, caplog):
+    db = tmdb.TMDB(db_path)
+    db.add_list(
+        [{'source': text, 'target': 'Vertaal', 'context': ''} for text in stored], 'en', 'af'
+    )
+
+    with caplog.at_level(logging.WARNING):
+        assert db.translate_unit(LOREM, 'en', 'af') == []
+
+    assert caplog.text == ''
+
+
+def test_a_source_of_100k_characters_matches_itself_under_a_higher_max_length(db_path):
+    db = tmdb.TMDB(db_path, max_length=10**6)
+    db.add_list(
+        [
+            {'source': LOREM, 'target': 'Lang', 'context': ''},
+            {'source': 'Lorem ipsum dolor sit amet.', 'target': 'Kort', 'context': ''},
+        ],
+        'en',
+        'af',
+    )
+
+    (match,) = db.translate_unit(LOREM, 'en', 'af')
+
+    assert (match['target'], match['quality']) == ('Lang', 100)
+
+
+def test_a_source_too_long_for_any_candidate_gets_none_without_a_query(db_path, caplog):
+    db = tmdb.TMDB(db_path)
+    text = _long_text(5000)
+    db.add_list([{'source': text, 'target': text.upper(), 'context': ''}], 'en', 'af')
+    statements = []
+    db.connection.set_trace_callback(statements.append)
+
+    with caplog.at_level(logging.WARNING):
+        assert db.translate_unit(text, 'en', 'af') == []
+
+    assert statements == []
+    assert caplog.text == ''
+
+
+def test_a_long_source_is_searched_on_some_of_its_words(db_path):
+    db = tmdb.TMDB(db_path, max_length=10**6)
+    text = _long_text(5000)
+    db.add_list(
+        [
+            {'source': text, 'target': 'Lang', 'context': ''},
+            {'source': 'Line of the document', 'target': 'Kort', 'context': ''},
+        ],
+        'en',
+        'af',
+    )
+
+    (match,) = db.translate_unit(text + ' more', 'en', 'af')
+
+    assert match['target'] == 'Lang'
+
+
+def test_a_source_of_repeated_words_is_searched_on_each_once(db_path):
+    db = tmdb.TMDB(db_path)
+    statements = []
+    db.connection.set_trace_callback(statements.append)
+
+    db.translate_unit('open open open open', 'en', 'af')
+
+    assert """fulltext MATCH '"open"'""" in statements[0]
+
+
+def test_fulltext_words_are_each_word_once_the_longest_if_too_many(monkeypatch):
+    monkeypatch.setattr(tmdb, 'FULLTEXT_WORDS', 3)
+
+    assert tmdb._fulltext_words(['apple', 'apple', 'pear']) == ['apple', 'pear']
+    words = 'abc defgh ijkl mnopqr abc stu'.split()
+    assert tmdb._fulltext_words(words) == ['defgh', 'ijkl', 'mnopqr']

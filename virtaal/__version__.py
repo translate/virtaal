@@ -7,7 +7,7 @@
 
 """This file contains the version."""
 
-ver = "1.0.1"
+ver = "1.1.0-dev0"
 
 
 def _get_build_commit():

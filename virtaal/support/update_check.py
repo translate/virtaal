@@ -25,18 +25,19 @@ RELEASES_API_URL = 'https://api.github.com/repos/translate/virtaal/releases'
 
 _VERSION_RE = re.compile(
     r'^v?(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)'
-    r'(?:-(?P<pretype>alpha|beta|rc)(?P<prenum>\d*))?$'
+    r'(?:-(?P<pretype>dev|alpha|beta|rc)(?P<prenum>\d*))?$'
 )
-_PRE_ORDER = {'alpha': 0, 'beta': 1, 'rc': 2}
+_PRE_ORDER = {'dev': -1, 'alpha': 0, 'beta': 1, 'rc': 2}
 
 
 def _parse_version(version_string):
-    """Parse a plain vMAJOR.MINOR.PATCH[-alpha|beta|rcN] string into a
-    tuple that sorts correctly - a release with no pre-release
+    """Parse a plain vMAJOR.MINOR.PATCH[-dev|alpha|beta|rcN] string into
+    a tuple that sorts correctly - a release with no pre-release
     suffix always sorts after any pre-release of the same core
-    version (pre-rank 99), and alpha < beta < rc for same-numbered
-    pre-releases. Raises ValueError on anything else, rather than
-    guessing - see is_newer()'s own fail-closed handling of that."""
+    version (pre-rank 99), and dev (main between releases) < alpha <
+    beta < rc for the same core version. Raises ValueError on
+    anything else, rather than guessing - see is_newer()'s own
+    fail-closed handling of that."""
     match = _VERSION_RE.match(version_string.strip())
     if not match:
         raise ValueError('unrecognised version string: %r' % (version_string,))

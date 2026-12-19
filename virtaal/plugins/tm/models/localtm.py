@@ -476,8 +476,13 @@ class TMModel(remotetm.TMModel):
             else:
                 import signal
 
-                os.kill(self.tmserver.pid, signal.SIGTERM)
-                logging.debug("killing tmserver with pid %d" % self.tmserver.pid)
+                # Reaped since poll() by _wait_for_tmserver's wait().
+                try:
+                    os.kill(self.tmserver.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                else:
+                    logging.debug("killing tmserver with pid %d" % self.tmserver.pid)
         self.tmserver = None
 
 

@@ -41,6 +41,23 @@ def test_destroy_uses_sigterm_on_posix(monkeypatch):
     assert model.tmserver is None
 
 
+def test_destroy_accepts_a_server_reaped_after_poll(monkeypatch):
+    # poll() is None while another thread's wait() holds the lock.
+    monkeypatch.setattr(localtm, 'platform', Platform(os_name='posix'))
+
+    def kill(pid, sig):
+        raise ProcessLookupError(3, 'No such process')
+
+    monkeypatch.setattr(localtm.os, 'kill', kill)
+    model = TMModel.__new__(TMModel)
+    model.tmserver = SimpleNamespace(pid=12345, poll=lambda: None)
+    model._signal_tracker = SignalTracker()
+
+    model.destroy()
+
+    assert model.tmserver is None
+
+
 def test_destroy_uses_terminateprocess_on_windows(monkeypatch):
     monkeypatch.setattr(localtm, 'platform', Platform(os_name='nt'))
     terminated = []

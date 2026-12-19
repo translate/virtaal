@@ -795,6 +795,9 @@ DROP TRIGGER IF EXISTS sources_delete_trig;
 
         minlen = min_levenshtein_length(len(unit_source), self.min_similarity)
         maxlen = max_levenshtein_length(len(unit_source), self.min_similarity, self.max_length)
+        # No candidate's length fits, as for a unit of thousands of lines.
+        if minlen > maxlen:
+            return []
 
         # split source into words, remove punctuation and special
         # chars, keep words that are at least 3 chars long
@@ -811,7 +814,7 @@ DROP TRIGGER IF EXISTS sources_delete_trig;
             )
             # Quoted, so a word such as AND, NOT or NEAR isn't read as an
             # FTS operator (#4332). STRIP_REGEXP has removed any quote.
-            search_str = " OR ".join('"%s"' % word for word in unit_words)
+            search_str = " OR ".join('"%s"' % word for word in _fulltext_words(unit_words))
             self.cursor.execute(query, (*lang_params, minlen, maxlen, search_str))
         else:
             logger.debug("nonfulltext matching")
@@ -976,6 +979,20 @@ def _link_keys(tids_by_key, linked):
 def _alternative_key(key, tid):
     # XML and PO ids can't hold a NUL.
     return "%s\x00%d" % (key, tid)
+
+
+FULLTEXT_WORDS = 500
+"""Most words a full-text query searches on: SQLite allows 4095 terms
+(#4732), and a match for a longer text must be close to its length."""
+
+
+def _fulltext_words(words):
+    """C{words} each once, the longest if too many."""
+    words = list(dict.fromkeys(words))
+    if len(words) > FULLTEXT_WORDS:
+        longest = set(sorted(words, key=len, reverse=True)[:FULLTEXT_WORDS])
+        words = [word for word in words if word in longest]
+    return words
 
 
 def min_levenshtein_length(length, min_similarity):

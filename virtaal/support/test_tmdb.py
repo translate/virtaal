@@ -1062,6 +1062,73 @@ def test_import_store_finds_a_tmx_source_whatever_its_tags_case(db_path):
     assert db.translate_unit(SHORT, 'en-US', 'de')[0]['target'] == 'Offne es'
 
 
+MEMORY = '/home/user/memory.tmx'
+
+
+def _alternatives(*targets):
+    """A TMX file with one tu per translation of SHORT, as Poedit's
+    export writes a source translated more than once."""
+    return _tmx(
+        *(b'<tu>' + _tuv(b'en', SHORT.encode()) + _tuv(b'af', t) + b'</tu>' for t in targets)
+    )
+
+
+def test_import_store_links_each_translation_of_one_tmx_source(db_path):
+    db = tmdb.TMDB(db_path)
+
+    counts = db.import_store(_alternatives(b'Maak dit oop', b'Open dit'), MEMORY, 'en', 'af')
+
+    assert counts == {'added': 2, 'replaced': 0, 'removed': 0}
+    assert db.store_stats(MEMORY, 'en', 'af')['units'] == 2
+    assert db.forget_store(MEMORY, 'en', 'af') == 2
+    assert _targets(db) == []
+
+
+def test_reimporting_a_tmx_with_its_translations_reordered_changes_nothing(db_path):
+    db = tmdb.TMDB(db_path)
+    db.import_store(_alternatives(b'Maak dit oop', b'Open dit'), MEMORY, 'en', 'af')
+
+    counts = db.import_store(_alternatives(b'Open dit', b'Maak dit oop'), MEMORY, 'en', 'af')
+
+    assert counts == {'added': 0, 'replaced': 0, 'removed': 0}
+    assert db.store_stats(MEMORY, 'en', 'af')['units'] == 2
+
+
+@pytest.mark.parametrize('kept', [b'Maak dit oop', b'Open dit'])
+def test_reimporting_a_tmx_without_one_translation_of_a_source_removes_it(db_path, kept):
+    db = tmdb.TMDB(db_path)
+    db.import_store(_alternatives(b'Maak dit oop', b'Open dit'), MEMORY, 'en', 'af')
+
+    counts = db.import_store(_alternatives(kept), MEMORY, 'en', 'af')
+
+    assert counts == {'added': 0, 'replaced': 0, 'removed': 1}
+    assert _targets(db) == [kept.decode()]
+    assert db.forget_store(MEMORY, 'en', 'af') == 1
+    assert _targets(db) == []
+
+
+def test_reimporting_a_tmx_with_another_translation_of_a_source_adds_it(db_path):
+    db = tmdb.TMDB(db_path)
+    db.import_store(_alternatives(b'Maak dit oop'), MEMORY, 'en', 'af')
+
+    counts = db.import_store(_alternatives(b'Maak dit oop', b'Open dit'), MEMORY, 'en', 'af')
+
+    assert counts == {'added': 1, 'replaced': 0, 'removed': 0}
+    assert _targets(db) == ['Maak dit oop', 'Open dit']
+
+
+def test_a_sync_links_each_target_of_a_repeated_key(db_path):
+    db = tmdb.TMDB(db_path)
+
+    counts = db.sync_store(
+        PO, [_unit(SHORT, 'Maak dit oop', 'k1'), _unit(LONG, 'Maak oop', 'k1')], 'en', 'af'
+    )
+
+    assert counts == {'added': 2, 'replaced': 0, 'removed': 0}
+    db.sync_store(PO, [], 'en', 'af')
+    assert _targets(db) == []
+
+
 def test_importing_a_file_with_nothing_translated_empties_its_store(db_path):
     db = tmdb.TMDB(db_path)
     db.sync_store(PO, [_unit(SHORT, 'Maak dit oop')], 'en', 'af')

@@ -502,16 +502,20 @@ DROP TRIGGER IF EXISTS sources_delete_trig;
             for (target_lang,) in self.cursor.fetchall():
                 by_target[target_lang] = {}
         for (source_lang, target_lang), units in pairs.items():
-            current = by_target.setdefault(target_lang, {})
+            tids_by_key = by_target.setdefault(target_lang, {})
             for unit in units:
                 unit = {**unit, "context": unit.get("context") or ""}
-                current[unit_key(unit)] = self._add_target(unit, source_lang, target_lang)
-        for target_lang, current in by_target.items():
+                tids = tids_by_key.setdefault(unit_key(unit), [])
+                tid = self._add_target(unit, source_lang, target_lang)
+                if tid not in tids:
+                    tids.append(tid)
+        for target_lang, tids_by_key in by_target.items():
             self.cursor.execute(
                 "SELECT unit_key, tid FROM origins WHERE store_id = ? AND lang = ?",
                 (store_id, target_lang),
             )
             linked = dict(self.cursor.fetchall())
+            current = _link_keys(tids_by_key, linked)
             for key, tid in current.items():
                 old = linked.get(key)
                 if old is None:
@@ -938,6 +942,30 @@ def unit_key(unit):
     if unit.get("context"):
         return "%s\x04%s" % (unit["context"], unit["source"])
     return unit["source"]
+
+
+def _link_keys(tids_by_key, linked):
+    """The key to link each target under: its unit's key, or for a key
+    with more targets (a TMX file's translations of one source) that key
+    and the target's id. A target already in C{linked} keeps its key."""
+    current = {}
+    for key, tids in tids_by_key.items():
+        new = []
+        for tid in tids:
+            if linked.get(key) == tid:
+                current[key] = tid
+            elif _alternative_key(key, tid) in linked:
+                current[_alternative_key(key, tid)] = tid
+            else:
+                new.append(tid)
+        for tid in new:
+            current[key if key not in current else _alternative_key(key, tid)] = tid
+    return current
+
+
+def _alternative_key(key, tid):
+    # XML and PO ids can't hold a NUL.
+    return "%s\x00%d" % (key, tid)
 
 
 def min_levenshtein_length(length, min_similarity):

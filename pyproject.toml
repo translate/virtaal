@@ -76,7 +76,8 @@ termbase = ["access-parser==0.0.6", "construct==2.10.70", "tabulate==0.10.0"]
 # grouped test's id, so --dist loadgroup splits the TestScaffolding
 # groups across workers (pytest-dev/pytest-xdist#1386).
 test = ["pytest==9.1.1", "pytest-cov==7.1.0", "pytest-xdist==3.9.0", "pytest-timeout==2.4.0"]
-docs = ["Sphinx==9.1.0; python_version >= '3.12'"]
+# Sphinx 9.2 needs Python 3.13; the docs are built on 3.14.
+docs = ["Sphinx==9.2.0; python_version >= '3.13'"]
 # Not wired into pre-commit or CI - GTK/GI stub coverage isn't good
 # enough yet for a repo-wide rollout.
 type-check = ["ty==1.4.0"]

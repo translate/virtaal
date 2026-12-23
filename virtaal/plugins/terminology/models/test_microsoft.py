@@ -188,6 +188,19 @@ def test_switching_language_loads_that_languages_file(tmp_path):
     assert sorted(os.listdir(tmp_path)) == ['af.tbx', 'de.tbx']
 
 
+def test_a_download_finishing_after_the_source_is_off_is_ignored(tmp_path):
+    # #4882: it added its terms back.
+    model = _model(tmp_path, _server())
+    model._destroyed = True
+    before = list(TerminologyPlaceable.matchers)
+
+    model._on_downloaded(str(tmp_path / 'af.tbx'), tbx('af', 'lêer'), '"v1"', 'af')
+
+    assert TerminologyPlaceable.matchers == before
+    assert not (tmp_path / 'af.tbx').exists()
+    assert model.rescans == []
+
+
 def test_a_download_for_a_language_no_longer_current_is_kept_but_not_shown(tmp_path):
     model = _model(tmp_path, _server())
     model.target_lang = 'de'

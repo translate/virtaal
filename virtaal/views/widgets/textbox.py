@@ -178,6 +178,9 @@ class TextBox(Gtk.TextView):
         self.set_input_hints(self.get_input_hints() | Gtk.InputHints.NO_EMOJI)
         self.buffer = self.get_buffer()
         self.elem = None
+        # Counts the texts set (another unit, say): set_text() keeps the
+        # same self.elem, so deferred work checks this instead.
+        self.text_generation = 0
         self.main_controller = main_controller
         self.placeables_controller = main_controller.placeables_controller
         self.refresh_cursor_pos = -1
@@ -300,6 +303,7 @@ class TextBox(Gtk.TextView):
 
         if text is not self.elem:
             # If text is self.elem, we are busy with a refresh and we should remember the selected element.
+            self.text_generation += 1
             self.selected_elem = None
             self.selected_elem_index = None
 
@@ -1275,12 +1279,12 @@ class TextBox(Gtk.TextView):
         target_cursor_pos = cursor_pos + (affected_leaf.gui_info.length() - plain_len)
         self.refresh_cursor_pos = target_cursor_pos
 
-        scheduled_elem = self.elem
+        generation = self.text_generation
         self._render_pending = True
 
         def do_refresh():
             self._render_pending = False
-            if self.elem is scheduled_elem:
+            if self.text_generation == generation:
                 # Placing the cursor drops a suggestion's selection: show
                 # it again after, at the corrected cursor.
                 suggestion = self.suggestion if self.suggestion_is_visible() else None
@@ -1290,6 +1294,8 @@ class TextBox(Gtk.TextView):
                 self.place_cursor(target_cursor_pos)
                 if suggestion is not None:
                     self.suggestion = {**suggestion, 'offset': target_cursor_pos}
+            elif self.refresh_cursor_pos == target_cursor_pos:
+                self.refresh_cursor_pos = -1
             return False
 
         GLib.idle_add(do_refresh)

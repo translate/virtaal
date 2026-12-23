@@ -482,7 +482,7 @@ class TestTerminologyModelsStartup(TestScaffolding):
         termdir = tmp_path / 'pontoon'
         termdir.mkdir()
         old = termdir / 'en__af.tbx'
-        old.write_bytes(b'')
+        old.write_bytes(b'<tbx xmlns="urn:iso:std:iso:30042:ed-2"/>')
         stale = time.time() - 4 * 24 * 60 * 60
         os.utime(old, (stale, stale))
         (tmp_path / 'terminology.ini').write_text('[pontoon]\nen__af.tbx = abc123\n')

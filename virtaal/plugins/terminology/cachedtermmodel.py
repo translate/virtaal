@@ -28,6 +28,10 @@ from .models.basetermmodel import BaseTerminologyModel
 THREE_DAYS = 60 * 60 * 24 * 3
 
 
+class DamagedCacheError(ValueError):
+    """A cached file that no longer reads as its format."""
+
+
 class CachedRemoteTerminologyModel(BaseTerminologyModel):
     """Terminology downloaded per language pair from a server and cached
     as a local file in C{TERMDIR}, refreshed when older than C{REFRESH_AGE}."""
@@ -42,6 +46,7 @@ class CachedRemoteTerminologyModel(BaseTerminologyModel):
     """Extension for a language pair with no cached file yet."""
     REFRESH_AGE = THREE_DAYS
     """Seconds before a cached file is checked again."""
+    term_controller = None
 
     # INITIALIZERS #
     def __init__(self, internal_name, controller):
@@ -85,6 +90,8 @@ class CachedRemoteTerminologyModel(BaseTerminologyModel):
             logging.debug('Loading terminology from %s' % (filename))
             try:
                 self.store = self._load_store(filename)
+            except DamagedCacheError:
+                logging.warning('Terminology file "%s" is damaged, downloading it again', filename)
             except Exception:
                 logging.exception('Skipping terminology file "%s"' % (filename))
         loaded = self.store is not None or not os.path.isfile(filename)
@@ -146,6 +153,9 @@ class CachedRemoteTerminologyModel(BaseTerminologyModel):
         srclang/tgtlang were requested."""
         if srclang is None or (srclang, tgtlang) == (self.source_lang, self.target_lang):
             self.init_matcher(filename)
+            # The download ends after the unit was shown: mark its terms.
+            if self.term_controller is not None:
+                self.term_controller.rescan_current_unit()
 
     # METHODS #
     def update_terms(self, srclang=None, tgtlang=None):

@@ -15,6 +15,7 @@ from virtaal.common.utils import collation_key
 from virtaal.support.multiterm import MissingReaderError
 from virtaal.support.trados_compat import TERMINOLOGY_FORMATS
 from virtaal.views.baseview import BaseView
+from virtaal.views.mainview import run_native
 from virtaal.views.theme import current_theme, set_widget_bg_color
 from virtaal.views.widgets.wordatcursor import WordAtCursorSelector
 
@@ -343,7 +344,7 @@ class FileSelectDialog:
         last_dir = pan_app.settings.general["lastdir"] or ""
         if os.path.isdir(last_dir):
             self.add_chooser.set_current_folder(last_dir)
-        response = self.add_chooser.run()
+        response = run_native(self.add_chooser)
         self.add_chooser.hide()
 
         # GtkFileChooserNative returns ACCEPT on a real accept, never OK.

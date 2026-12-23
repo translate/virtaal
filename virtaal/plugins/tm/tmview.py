@@ -14,6 +14,7 @@ from virtaal.common import GObjectWrapper, SignalTracker, pan_app
 from virtaal.common.pan_app import ngettext
 from virtaal.support.translate_compat import forceunicode
 from virtaal.views.baseview import BaseView
+from virtaal.views.mainview import run_native
 from virtaal.views.widgets.menuclicks import point_in as _point_in
 from virtaal.views.widgets.popupwidgetbutton import PopupWidgetButton
 from virtaal.views.widgets.wayland import set_popup_parent
@@ -423,7 +424,7 @@ class TMView(BaseView, GObjectWrapper):
         """The files the user picks to import, or an empty list."""
         chooser = self._build_import_chooser()
         try:
-            if chooser.run() != Gtk.ResponseType.ACCEPT:
+            if run_native(chooser) != Gtk.ResponseType.ACCEPT:
                 return []
             filenames = chooser.get_filenames()
         finally:

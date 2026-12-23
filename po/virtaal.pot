@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.1.0-dev0\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-12-23 16:25+0000\n"
+"POT-Creation-Date: 2026-12-23 20:59+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -129,6 +129,10 @@ msgstr ""
 
 #: share/virtaal/virtaal.ui
 msgid "_Redo"
+msgstr ""
+
+#: share/virtaal/virtaal.ui
+msgid "Select _All"
 msgstr ""
 
 #: share/virtaal/virtaal.ui

@@ -10,6 +10,7 @@ import os
 from gi.repository import GLib, Gtk
 
 from virtaal.support import priorityfile
+from virtaal.views.mainview import run_native
 from virtaal.views.widgets.popupmenubutton import (
     POS_NW_SW,
     PopupMenuButton,
@@ -234,7 +235,7 @@ class PriorityMode(BaseMode):
         chooser.add_filter(all_filter)
         if filename:
             chooser.set_current_folder(os.path.dirname(filename))
-        response = chooser.run()
+        response = run_native(chooser)
         path = chooser.get_filename()
         chooser.destroy()
         # GtkFileChooserNative returns ACCEPT on a real accept, never OK.

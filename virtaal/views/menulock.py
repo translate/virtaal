@@ -5,8 +5,9 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
-"""Greys out a window's menu items while a dialog over it has the focus:
-macOS keeps the main window's menu bar live then (#4611)."""
+"""Greys out a window's menu items while a dialog or a native file panel
+over it has the focus: macOS keeps the main window's menu bar live then
+(#4611, #5376)."""
 
 from gi.repository import Gtk
 
@@ -25,14 +26,17 @@ class MenuLock:
     def locked(self):
         return bool(self._saved)
 
-    def lock(self):
+    def lock(self, enable=False):
+        """Grey out the items; with C{enable}, make the kept ones sensitive."""
         if self.locked:
             return
         for item in self._items(self._get_menu_shell()):
-            if any(item is kept for kept in self._keep):
+            kept = any(item is wanted for wanted in self._keep)
+            if kept and not enable:
                 continue
+            enabled = kept
             self._saved[item] = item.get_sensitive()
-            Gtk.Widget.set_sensitive(item, False)
+            Gtk.Widget.set_sensitive(item, enabled)
             # Keep what Virtaal sets while greyed, to put it back on unlock.
             item.set_sensitive = lambda sensitive, item=item: self._saved.__setitem__(
                 item, bool(sensitive)

@@ -250,10 +250,12 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
         self.mnu_cut = maingui.get_object('mnu_cut')
         self.mnu_copy = maingui.get_object('mnu_copy')
         self.mnu_paste = maingui.get_object('mnu_paste')
+        self.mnu_select_all = maingui.get_object('mnu_select_all')
 
         self.mnu_cut.connect('activate', self._on_cut)
         self.mnu_copy.connect('activate', self._on_copy)
         self.mnu_paste.connect('activate', self._on_paste)
+        self.mnu_select_all.connect('activate', self._on_select_all)
 
         # And now for the "Transfer from source" and placeable selection menu items
         self.mnu_next = maingui.get_object('mnu_placnext')
@@ -294,6 +296,9 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
         Gtk.AccelMap.add_entry("<Virtaal>/Edit/Cut", Gdk.KEY_x, Gdk.ModifierType.CONTROL_MASK)
         Gtk.AccelMap.add_entry("<Virtaal>/Edit/Copy", Gdk.KEY_c, Gdk.ModifierType.CONTROL_MASK)
         Gtk.AccelMap.add_entry("<Virtaal>/Edit/Paste", Gdk.KEY_v, Gdk.ModifierType.CONTROL_MASK)
+        Gtk.AccelMap.add_entry(
+            "<Virtaal>/Edit/Select All", Gdk.KEY_a, Gdk.ModifierType.CONTROL_MASK
+        )
 
         accel_group = menu_edit.get_accel_group()
         if not accel_group:
@@ -308,6 +313,7 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
         self.mnu_cut.set_accel_path("<Virtaal>/Edit/Cut")
         self.mnu_copy.set_accel_path("<Virtaal>/Edit/Copy")
         self.mnu_paste.set_accel_path("<Virtaal>/Edit/Paste")
+        self.mnu_select_all.set_accel_path("<Virtaal>/Edit/Select All")
         self.controller.main_controller.view.sync_menubar()
 
         # Disable the menu items to start with, because we can't assume that a
@@ -353,6 +359,18 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
             other.emit('paste-clipboard')
         elif focused is not None:
             focused.emit('paste-clipboard')
+
+    def _on_select_all(self, menuitem):
+        if send_to_native_window('selectAll:'):
+            return
+        main_window = self.controller.main_controller.view.main_window
+        focus = (_active_dialog(main_window) or main_window).get_focus()
+        if isinstance(focus, Gtk.TextView):
+            focus.emit('select-all', True)
+        elif isinstance(focus, Gtk.Editable):
+            focus.select_region(0, -1)
+        elif isinstance(focus, Gtk.Label) and focus.get_selectable():
+            focus.select_region(0, -1)
 
     def _on_next_placeable(self, *args):
         target = self.targets[self.focused_target_n]

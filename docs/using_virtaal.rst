@@ -168,9 +168,11 @@ what the translation memory has.
 
 Machine translation keeps your placeables too: Virtaal asks the service to
 leave them untranslated and puts your own placeables in its suggestion. Should
-the service lose or repeat one, the suggestion has each placeable once, with any
-lost one at the end, and hovering over it shows what the service gave. Moses
-suggestions are shown as they come.
+the service lose or repeat one, the suggestion has each placeable once, with
+any lost one at the end, and hovering over it shows what the service gave.
+Moses suggestions keep the placeables as Moses gives them. Every service gets
+your text without its accelerator key, so that it recognises the word, and
+Virtaal doesn't put the key back: add your own where your language wants it.
 
 .. _using_virtaal#navigation:
 

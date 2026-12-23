@@ -41,7 +41,7 @@ class KeyedMTModel(BaseTMModel):
 
     protection = None
     """How the source's placeables are marked up for the service, as an
-    mtplaceables style; None to send the text as it is."""
+    mtplaceables style; None to send it without placeable markup."""
 
     client = None
     _stopped = False
@@ -190,8 +190,9 @@ class KeyedMTModel(BaseTMModel):
 
     def _protect(self, query_str):
         if self.protection is None:
-            return mtplaceables.Protected(query_str, (), False)
-        return self.protection.protect(query_str)
+            text = mtplaceables.without_accelerator(query_str, self._accel_markers())
+            return mtplaceables.Protected(text, (), False, text)
+        return self.protection.protect(query_str, self._accel_markers())
 
     def _found(self, query_str, protected, text):
         if text is None:

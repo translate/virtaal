@@ -192,7 +192,7 @@ class TMModel(BaseTMModel):
             self.emit('match-found', query_str, self.cache[query_str])
         elif not self._awaiting(query_str):
             values = {
-                'q': self.protection.protect(query_str).text,
+                'q': self.protection.protect(query_str, self._accel_markers()).text,
                 'langpair': "%s|%s" % pair,
                 'markUnknown': "no",
                 'format': 'html',
@@ -269,7 +269,9 @@ class TMModel(BaseTMModel):
             return
         if not query_str.endswith("\n"):
             target = _chop_newline(target)
-        restored = self.protection.restore(target, self.protection.protect(query_str))
+        restored = self.protection.restore(
+            target, self.protection.protect(query_str, self._accel_markers())
+        )
         if restored.returned != restored.text:
             logging.debug('Apertium: placeables moved in %r', target)
         # l10n: Try to keep this as short as possible. Feel free to transliterate in CJK languages for optimal vertical display.

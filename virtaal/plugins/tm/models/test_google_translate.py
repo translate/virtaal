@@ -526,3 +526,14 @@ def test_got_translation_adds_a_lost_placeable_and_marks_the_suggestion():
     (match,) = model.cache['Copy %1 to %2']
     assert match['target'] == '%2 na %1'
     assert match['tm_target'] == '%2 na'
+
+
+def test_query_leaves_the_accelerator_out():
+    from urllib.parse import parse_qs, urlsplit
+
+    model = _sending_model()
+
+    model.query(None, SimpleNamespace(source='Sa_ve'))
+
+    (q,) = parse_qs(urlsplit(model.client.added[0].url).query)['q']
+    assert q == 'Save'

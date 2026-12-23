@@ -149,6 +149,11 @@ class BaseTMModel(BaseModel, Configurable):
         ):
             self.query(self.controller, unit)
 
+    def _accel_markers(self):
+        """The current file's accelerator markers, as the TM has them."""
+        markers = getattr(getattr(self, 'controller', None), '_accel_markers', None)
+        return markers() if callable(markers) else ()
+
     def has_cached(self, query_str):
         """Whether a query for query_str needs no wait."""
         return query_str in self.cache or self._awaiting(query_str)

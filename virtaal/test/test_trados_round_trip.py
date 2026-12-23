@@ -383,6 +383,10 @@ class TestTradosRoundTrip(TestScaffolding):
 
         assert not target.get_editable()
         assert not view._widgets['state'].get_sensitive()
+        # A padlock beside its status (#5375).
+        image = view._widgets['state'].btn_popup.get_image()
+        assert image.get_icon_name()[0] == 'changes-prevent-symbolic'
+        assert image.get_visible()
         assert not view.mnu_transfer.get_sensitive()
         assert "Locked: this translation can't be changed." in (
             view._widgets['notes']['translator'].get_text()
@@ -409,6 +413,7 @@ class TestTradosRoundTrip(TestScaffolding):
         assert str(unit.rich_target[0]) == str(factory.getobject(COMMENTS).units[0].rich_target[0])
         assert view.targets[0].get_editable()
         assert view._widgets['state'].get_sensitive()
+        assert view._widgets['state'].btn_popup.get_image() is None
         assert view.mnu_transfer.get_sensitive()
         # Showing an indented segment leaves it as it is.
         _unit._modified = True

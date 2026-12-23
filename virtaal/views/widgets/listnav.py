@@ -77,6 +77,14 @@ class ListNavigator(Gtk.HBox):
         self.pack_start(self.btn_popup, True, True, 0)
         self.pack_start(self.btn_forward, False, False, 0)
 
+    def set_locked(self, locked):
+        """Show a padlock beside the selected item's name, or not."""
+        image = None
+        if locked:
+            image = Gtk.Image.new_from_icon_name('changes-prevent-symbolic', Gtk.IconSize.MENU)
+        self.btn_popup.set_image(image)
+        self.btn_popup.set_always_show_image(locked)
+
     def set_tooltips_text(self, backward, default, forward):
         """Set tooltips for the widgets."""
         self.btn_back.set_tooltip_text(backward)

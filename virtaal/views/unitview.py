@@ -1113,6 +1113,7 @@ class UnitView(Gtk.EventBox, GObjectWrapper, Gtk.CellEditable, BaseView):
             select_name=state_name,
         )
         self._widgets['state'].set_sensitive(not self.locked)
+        self._widgets['state'].set_locked(self.locked)
         self._widgets['state'].show_all()
 
     def _unselectable_states(self):

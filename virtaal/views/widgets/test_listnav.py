@@ -404,3 +404,17 @@ def test_set_unselectable_greys_new_rows_and_updates_the_arrows():
 
     assert not navigator.btn_forward.get_sensitive()
     assert not navigator.btn_back.get_sensitive()
+
+
+def test_set_locked_shows_a_padlock_beside_the_name_and_takes_it_away():
+    nav = ListNavigator()
+
+    nav.set_locked(True)
+
+    image = nav.btn_popup.get_image()
+    assert image.get_icon_name()[0] == 'changes-prevent-symbolic'
+    assert nav.btn_popup.get_always_show_image()
+
+    nav.set_locked(False)
+
+    assert nav.btn_popup.get_image() is None

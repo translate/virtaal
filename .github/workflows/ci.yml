@@ -1160,11 +1160,12 @@ jobs:
     # Whether this run needs the full macOS set: both test-macos legs
     # and both build-macos-app legs. macOS runners are few and shared,
     # and a burst of pull request runs starves the merge queue's macOS
-    # jobs until its entries time out. So a pull request runs only the
-    # macos-15 test leg (the oldest macOS the app is built for) and no
-    # macOS build, unless it changes a file matching MACOS_PATHS. The
-    # merge queue, main, tags and manual runs always get the full set.
-    # A push to main the merge queue already tested runs no test-macos.
+    # jobs until its entries time out. So a pull request runs no macOS
+    # job unless it changes a file matching MACOS_PATHS (the full set)
+    # or MACOS_TEST_PATHS (only the macos-15 test leg, the oldest macOS
+    # the app is built for). The merge queue, main, tags and manual
+    # runs always get the full set. A push to main the merge queue
+    # already tested runs no test-macos.
     #
     # Also whether build-macos-app notarizes: never on a pull request,
     # and in the merge queue only when the queued change matches
@@ -1182,6 +1183,7 @@ jobs:
       actions: read
     outputs:
       full: ${{ steps.scope.outputs.full }}
+      test: ${{ steps.scope.outputs.test }}
       tested: ${{ steps.queue.outputs.tested }}
       notarize: ${{ steps.scope.outputs.notarize }}
       intel: ${{ steps.macports.outputs.intel }}
@@ -1233,8 +1235,18 @@ jobs:
             (^|/)uv\.lock$
             (^|/)requirements[^/]*\.txt$
             ^virtaal/.*(mac|osx|quartz)
+          # App code with macOS-only branches: a pull request changing
+          # one runs the macos-15 test leg.
+          MACOS_TEST_PATHS: |
+            ^virtaal/common/platform\.py$
+            ^virtaal/plugins/migration\.py$
+            ^virtaal/support/(bug_report|dictionary_source|enchant_compat|fontcoverage|keyrepeat|openmailto|relaunch|reveal|update_check)\.py$
+            ^virtaal/support/libi18n/locale\.py$
+            ^virtaal/views/mainview\.py$
+            ^virtaal/views/widgets/shortcutswindow\.py$
         run: |
           full=true
+          test=true
           notarize=true
           listed=false
           # A rename counts under its old name too: moving a file out of a
@@ -1269,19 +1281,27 @@ jobs:
             elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
               echo "No macOS-relevant files changed."
               full=false
+              patterns=$(sed '/^$/d' <<<"$MACOS_TEST_PATHS")
+              if matched=$(grep -iE -e "$patterns" <<<"$files"); then
+                echo "Files with macOS-only code changed:"
+                echo "$matched"
+              else
+                test=false
+              fi
             else
               echo "No macOS-relevant files changed; not notarizing."
               notarize=false
             fi
           fi
           echo "full=$full" | tee -a "$GITHUB_OUTPUT"
+          echo "test=$test" | tee -a "$GITHUB_OUTPUT"
           echo "notarize=$notarize" | tee -a "$GITHUB_OUTPUT"
 
   test-macos:
     # The oldest macOS the app is built for, and the newest; pull
-    # requests only the oldest, unless macos-scope says otherwise.
+    # requests none or only the oldest, unless macos-scope says otherwise.
     needs: macos-scope
-    if: needs.macos-scope.outputs.tested != 'true'
+    if: needs.macos-scope.outputs.tested != 'true' && needs.macos-scope.outputs.test == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -1821,13 +1841,14 @@ jobs:
           SCOPE: ${{ needs.macos-scope.result }}
           FULL: ${{ needs.macos-scope.outputs.full }}
           TESTED: ${{ needs.macos-scope.outputs.tested }}
+          TEST_SCOPE: ${{ needs.macos-scope.outputs.test }}
           TEST: ${{ needs.test-macos.result }}
           BUILD: ${{ needs.build-macos-app.result }}
         run: |
-          # build-macos-app is skipped by design only on a pull request
-          # macos-scope found no macOS file in, test-macos only on a push
-          # the merge queue already tested. Any other skip means a job
-          # it needs didn't succeed.
+          # build-macos-app and test-macos are skipped by design only on
+          # a pull request macos-scope found no macOS file in, and
+          # test-macos on a push the merge queue already tested. Any other
+          # skip means a job it needs didn't succeed.
           build=success
           if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$SCOPE" = success ] && [ "$FULL" = false ]; then
             build=skipped
@@ -1836,7 +1857,10 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = push ] && [ "$SCOPE" = success ] && [ "$TESTED" = true ]; then
             test=skipped
           fi
-          echo "macos-scope: $SCOPE (full=$FULL, tested=$TESTED), test-macos: $TEST (expected $test), build-macos-app: $BUILD (expected $build)"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$SCOPE" = success ] && [ "$TEST_SCOPE" = false ]; then
+            test=skipped
+          fi
+          echo "macos-scope: $SCOPE (full=$FULL, test=$TEST_SCOPE, tested=$TESTED), test-macos: $TEST (expected $test), build-macos-app: $BUILD (expected $build)"
           # A cancelled test-macos, or on a pull request or in the merge
           # queue a cancelled build-macos-app, is left to the leg check
           # below; a leg no runner picked up makes it abandoned.
@@ -1864,7 +1888,9 @@ jobs:
           # Only the jobs that should have run: the action reads just the
           # keys, and a skipped job counts as not succeeded.
           needs: >-
-            ${{ needs.macos-scope.outputs.full == 'false'
+            ${{ needs.macos-scope.outputs.test == 'false'
+            && '{"macos-scope": {}}'
+            || needs.macos-scope.outputs.full == 'false'
             && '{"test-macos": {}}'
             || github.event_name == 'push'
             && needs.macos-scope.outputs.tested == 'true'
@@ -2415,21 +2441,22 @@ jobs:
         # that checks it.
         env:
           NEEDS: ${{ toJSON(needs) }}
-          TESTED: ${{ github.event_name == 'push' && needs.macos-scope.outputs.tested == 'true' }}
+          MACOS_SKIPPED: ${{ github.event_name == 'push' && needs.macos-scope.outputs.tested == 'true' || github.event_name == 'pull_request' && needs.macos-scope.outputs.test == 'false' }}
         run: |
-          if jq -e 'to_entries | any(.value.result == "failure" or (.value.result == "cancelled" and (.key != "test-macos" or env.TESTED == "true")))' <<<"$NEEDS" >/dev/null; then
+          if jq -e 'to_entries | any(.value.result == "failure" or (.value.result == "cancelled" and (.key != "test-macos" or env.MACOS_SKIPPED == "true")))' <<<"$NEEDS" >/dev/null; then
             echo "::error::One or more required jobs did not succeed."
             exit 1
           fi
       - name: List the jobs that should have run
         id: legs
         # test-macos is skipped by design on a push the merge queue
-        # already tested (macos-scope); every other skip fails below.
+        # already tested and on a pull request with no macOS file
+        # (macos-scope); every other skip fails below.
         env:
           NEEDS: ${{ toJSON(needs) }}
-          TESTED: ${{ github.event_name == 'push' && needs.macos-scope.outputs.tested == 'true' }}
+          MACOS_SKIPPED: ${{ github.event_name == 'push' && needs.macos-scope.outputs.tested == 'true' || github.event_name == 'pull_request' && needs.macos-scope.outputs.test == 'false' }}
         run: |
-          needs=$(jq -c 'if env.TESTED == "true" then del(.["test-macos"]) else . end' <<<"$NEEDS")
+          needs=$(jq -c 'if env.MACOS_SKIPPED == "true" then del(.["test-macos"]) else . end' <<<"$NEEDS")
           echo "needs=$needs" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:

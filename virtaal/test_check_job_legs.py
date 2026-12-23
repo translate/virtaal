@@ -230,3 +230,53 @@ def test_all_legs_unstarted_passes_with_warnings(check, tmp_path, capsys):
     assert "::warning::test-macos (macos-latest): no runner picked it up" in out
     assert "::error::" not in out
     assert check.main(["x", str(path), "test-macos", "build-macos-app"]) == 1
+
+
+def _skipped(name):
+    """A job its `if:` skipped (main push run 51258454664's test-macos)."""
+    return {
+        "name": name,
+        "status": "completed",
+        "conclusion": "skipped",
+        "runner_name": None,
+        "steps": [],
+    }
+
+
+# Main push run 51258454664: the merge queue had tested the commit, so
+# test-macos was skipped. A pull request with no macOS file skips it too.
+SKIPPED_TEST_MACOS = [
+    _started("pre-commit", "success"),
+    _started("docs-and-translations", "success"),
+    _started("appdata-screenshots", "success"),
+    _started("test (3.11)", "success"),
+    _started("test (3.15)", "success"),
+    _started("test-windows", "success"),
+    _started("macos-scope", "success"),
+    _skipped("test-macos"),
+]
+CORE_CHECKS = [
+    "pre-commit",
+    "docs-and-translations",
+    "appdata-screenshots",
+    "test",
+    "test-windows",
+    "macos-scope",
+    "test-macos",
+]
+
+
+def test_expected_test_macos_skip_passes(check):
+    """core checks leaves test-macos out when its skip is by design."""
+    names = [name for name in CORE_CHECKS if name != "test-macos"]
+    assert check.problems(SKIPPED_TEST_MACOS, names, ["test-macos"]) == []
+    # The macos gate checks only macos-scope on such a pull request.
+    assert check.problems(SKIPPED_TEST_MACOS, ["macos-scope"], ["test-macos"]) == []
+
+
+def test_unexpected_test_macos_skip_fails(check):
+    """In the merge queue, or on a push it hasn't tested, a skip fails."""
+    assert check.problems(SKIPPED_TEST_MACOS, CORE_CHECKS, ["test-macos"]) == [
+        "test-macos: skipped"
+    ]
+    assert check.unstarted(SKIPPED_TEST_MACOS, CORE_CHECKS, ["test-macos"]) == []

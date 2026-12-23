@@ -261,6 +261,17 @@ class TestResume(RecoveryScaffolding):
 
         assert not _pump(lambda: view.targets[0].get_cursor_position() == 4, seconds=0.5)
 
+    def test_moving_the_text_cursor_in_the_first_unit_is_written(self):
+        self.store_controller.open_file(
+            self._po(text=PO.replace('"Open"\nmsgstr ""', '"Open"\nmsgstr "Oop"'))
+        )
+        self.unit_controller.load_unit(self.store_controller.store[0])
+        self.recovery._cancel_debounce()
+
+        self.unit_controller.view.targets[0].place_cursor(2)
+
+        assert _pump(lambda: self._session()['position']['text_offset'] == 2)
+
     def test_moving_before_the_resumed_unit_is_selected_stays_put(self):
         path = self._po()
         self._orphan(path, position=_at(3, 'Quit'))

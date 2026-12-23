@@ -82,6 +82,7 @@ class RecoveryController:
         # A resumed unit not selected yet: the cursor isn't where the slot says.
         self._selecting = False
         self._watching_editor = False
+        self._watching_targets = False
         # Whether the document's units can be journalled and replayed.
         self._replayable = False
         self._baseline_ok = True
@@ -610,6 +611,11 @@ class RecoveryController:
 
     def _track_cursor(self):
         self._untrack_cursor()
+        view = getattr(self._unit_controller, 'view', None)
+        if view is not None and not self._watching_targets:
+            # The unit controller makes its view after registering.
+            self._watching_targets = True
+            view.connect('targets-created', lambda *_a: self._watch_text_cursors())
         cursor = self.store_controller.cursor
         if cursor is None:
             return

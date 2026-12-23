@@ -8,6 +8,12 @@ inputs:
   needs:
     description: "The calling job's toJSON(needs); its keys name the jobs to check."
     required: true
+  allow-unstarted:
+    description: >-
+      Space-separated jobs whose legs GitHub cancelled before any runner
+      picked them up only warn (macOS runner shortages).
+    required: false
+    default: ""
 runs:
   using: composite
   steps:
@@ -15,8 +21,11 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
         NEEDS: ${{ inputs.needs }}
+        ALLOW_UNSTARTED: ${{ inputs.allow-unstarted }}
       run: |
         gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" \
           --paginate > "$RUNNER_TEMP/jobs.json"
         mapfile -t jobs < <(jq -r 'keys[]' <<<"$NEEDS")
-        python3 devsupport/testing/check_job_legs.py "$RUNNER_TEMP/jobs.json" "${jobs[@]}"
+        allow=()
+        for job in $ALLOW_UNSTARTED; do allow+=(--allow-unstarted "$job"); done
+        python3 devsupport/testing/check_job_legs.py "${allow[@]}" "$RUNNER_TEMP/jobs.json" "${jobs[@]}"

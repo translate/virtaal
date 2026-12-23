@@ -92,3 +92,141 @@ def test_main_exit_status(check, tmp_path, capsys):
     )
     assert check.main(["x", str(path), "test-macos"]) == 1
     assert "::error::test-macos (macos-15): cancelled" in capsys.readouterr().out
+
+
+def _unstarted(name):
+    """A leg GitHub cancelled before any runner picked it up (run 51116069851)."""
+    return {
+        "name": name,
+        "status": "completed",
+        "conclusion": "cancelled",
+        "runner_name": "",
+        "runner_id": 0,
+        "steps": [],
+    }
+
+
+def _started(name, conclusion):
+    return {
+        "name": name,
+        "status": "completed",
+        "conclusion": conclusion,
+        "runner_name": "GitHub Actions 1000225115",
+        "runner_id": 1000225115,
+        "steps": [{"name": "Set up job", "status": "completed", "conclusion": "success"}],
+    }
+
+
+def test_unstarted_leg_allowed_warns(check):
+    jobs = [_unstarted("test-macos (macos-15)"), _job("test-macos (macos-latest)")]
+    assert check.problems(jobs, ["test-macos"], ["test-macos"]) == []
+    assert check.unstarted(jobs, ["test-macos"], ["test-macos"]) == [
+        "test-macos (macos-15): no runner picked it up, so it never ran"
+    ]
+
+
+def test_unstarted_leg_of_other_job_fails(check):
+    """Only the named jobs are allowed: build-macos-app still has to run."""
+    jobs = [_job("test-macos (macos-15)"), _unstarted("build-macos-app (macos-15, arm64)")]
+    names = ["test-macos", "build-macos-app"]
+    assert check.problems(jobs, names, ["test-macos"]) == [
+        "build-macos-app (macos-15, arm64): cancelled"
+    ]
+    assert check.unstarted(jobs, names, ["test-macos"]) == []
+
+
+def test_pull_request_run_51293615250(check):
+    """No arm64 runner for either test-macos leg or the arm64 build."""
+    jobs = [
+        _started("macos-scope", "success"),
+        _unstarted("build-macos-app (macos-15, arm64, homebrew)"),
+        _started("build-macos-app (macos-15-intel, x86_64, macports)", "success"),
+        _unstarted("test-macos (macos-latest)"),
+        _unstarted("test-macos (macos-15)"),
+    ]
+    names = ["test-macos", "build-macos-app"]
+    assert check.problems(jobs, names, ["test-macos"]) == [
+        "build-macos-app (macos-15, arm64, homebrew): cancelled"
+    ]
+    assert len(check.unstarted(jobs, names, ["test-macos"])) == 2
+    assert check.problems(jobs, ["macos-scope", "test-macos"], ["test-macos"]) == []
+
+
+# The macos gate's allow-unstarted: build-macos-app only on pull_request
+# and merge_group, so main and tags still need every build leg.
+ALLOW_PR = ["test-macos", "build-macos-app"]
+ALLOW_PUSH = ["test-macos"]
+
+
+def test_pull_request_run_51078279084(check):
+    """Every arm64 leg dropped; the Intel build ran."""
+    jobs = [
+        _started("macos-scope", "success"),
+        _unstarted("build-macos-app (macos-15, arm64, homebrew)"),
+        _unstarted("test-macos (macos-15)"),
+        _started("build-macos-app (macos-15-intel, x86_64, macports)", "success"),
+        _unstarted("test-macos (macos-latest)"),
+    ]
+    names = ["test-macos", "build-macos-app"]
+    assert check.problems(jobs, names, ALLOW_PR) == []
+    assert check.unstarted(jobs, names, ALLOW_PR) == [
+        "test-macos (macos-15): no runner picked it up, so it never ran",
+        "test-macos (macos-latest): no runner picked it up, so it never ran",
+        "build-macos-app (macos-15, arm64, homebrew): no runner picked it up, so it never ran",
+    ]
+    assert check.problems(jobs, names, ALLOW_PUSH) == [
+        "build-macos-app (macos-15, arm64, homebrew): cancelled"
+    ]
+
+
+@pytest.mark.parametrize("allow", [ALLOW_PR, ALLOW_PUSH])
+@pytest.mark.parametrize("conclusion", ["cancelled", "failure", "timed_out"])
+def test_started_build_leg_not_successful_fails(check, allow, conclusion):
+    jobs = [
+        _started("build-macos-app (macos-15, arm64, homebrew)", conclusion),
+        _started("build-macos-app (macos-15-intel, x86_64, macports)", "success"),
+    ]
+    assert check.problems(jobs, ["build-macos-app"], allow) == [
+        "build-macos-app (macos-15, arm64, homebrew): %s" % conclusion
+    ]
+
+
+def test_unstarted_leg_not_allowed_fails(check):
+    jobs = [_unstarted("test-macos (macos-15)")]
+    assert check.problems(jobs, ["test-macos"]) == ["test-macos (macos-15): cancelled"]
+
+
+@pytest.mark.parametrize("conclusion", ["cancelled", "failure", "timed_out"])
+def test_started_leg_not_successful_fails(check, conclusion):
+    """A leg that ran and then failed, timed out or was cancelled blocks."""
+    jobs = [_started("test-macos (macos-15)", conclusion), _job("test-macos (macos-latest)")]
+    assert check.problems(jobs, ["test-macos"], ["test-macos"]) == [
+        "test-macos (macos-15): %s" % conclusion
+    ]
+    assert check.unstarted(jobs, ["test-macos"], ["test-macos"]) == []
+
+
+def test_runner_without_steps_fails(check):
+    """Not "never started" once a runner has the leg."""
+    job = dict(_unstarted("test-macos (macos-15)"), runner_name="GitHub Actions 1")
+    assert check.problems([job], ["test-macos"], ["test-macos"]) == [
+        "test-macos (macos-15): cancelled"
+    ]
+
+
+def test_all_legs_unstarted_passes_with_warnings(check, tmp_path, capsys):
+    """Merge-queue run 51137892596: neither test-macos leg got a runner."""
+    jobs = [
+        _unstarted("test-macos (macos-15)"),
+        _unstarted("test-macos (macos-latest)"),
+        _started("build-macos-app (macos-15, arm64, homebrew)", "success"),
+    ]
+    path = tmp_path / "jobs.json"
+    path.write_text(json.dumps({"jobs": jobs}), encoding="utf-8")
+    argv = ["x", "--allow-unstarted", "test-macos", str(path), "test-macos", "build-macos-app"]
+    assert check.main(argv) == 0
+    out = capsys.readouterr().out
+    assert "::warning::test-macos (macos-15): no runner picked it up" in out
+    assert "::warning::test-macos (macos-latest): no runner picked it up" in out
+    assert "::error::" not in out
+    assert check.main(["x", str(path), "test-macos", "build-macos-app"]) == 1

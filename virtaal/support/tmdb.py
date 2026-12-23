@@ -54,10 +54,10 @@ from virtaal.support.abstraction import abstract, adapt
 logger = logging.getLogger(__name__)
 STRIP_REGEXP = re.compile(r"\W", re.UNICODE)
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 """PRAGMA user_version of the schema below; 0 is a file an older Virtaal made."""
 
-SCHEMA_ABSTRACTION = {1: 1}
+SCHEMA_ABSTRACTION = {1: 1, 2: 2}
 """The abstraction algorithm whose abstracts each schema version stores.
 A new algorithm needs a new schema version, whose migration clears the
 abstracts for the backfill to recompute, so that one file never mixes
@@ -133,7 +133,11 @@ SCHEMA_V1 = (
     "ALTER TABLE targets ADD COLUMN abstract VARCHAR DEFAULT NULL",
 )
 
-MIGRATIONS = {1: SCHEMA_V0 + SCHEMA_V1}
+# Abstraction 2 takes the format placeholders {name}, {{count}}, %@ and
+# their kin as variables.
+SCHEMA_V2 = CLEAR_ABSTRACTS
+
+MIGRATIONS = {1: SCHEMA_V0 + SCHEMA_V1, 2: SCHEMA_V2}
 """The statements bringing a file up to each schema version from the one
 before. A later version that changes only the abstraction algorithm
 migrates with CLEAR_ABSTRACTS."""

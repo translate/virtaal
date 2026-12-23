@@ -390,6 +390,22 @@ def old_tmdb():
             connection.close()
 
 
+def test_a_v1_file_recomputes_its_abstracts_for_abstraction_2(db_path, monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr(tmdb, 'SCHEMA_VERSION', 1)
+        patch.delitem(tmdb.MIGRATIONS, 2)
+        db = tmdb.TMDB(db_path)
+        db.add_dict({'source': '{n} files', 'target': '{n} lêers', 'context': ''}, 'en', 'af')
+        _close(db_path)
+
+    db = tmdb.TMDB(db_path)
+
+    assert db._user_version() == 2
+    assert _abstracts(db, 'sources') == [('{n} files', None)]
+    assert db.backfill_abstracts() == 2
+    assert _abstracts(db, 'sources') == [('{n} files', '\ue001 files')]
+
+
 def _close(db_path):
     for connection, _cursor in tmdb.TMDB._tm_dbs.pop(db_path, {}).values():
         connection.close()
@@ -429,7 +445,7 @@ def test_a_file_an_older_virtaal_made_is_migrated(db_path, old_tmdb):
 
     db = tmdb.TMDB(db_path)
 
-    assert db._user_version() == 1
+    assert db._user_version() == tmdb.SCHEMA_VERSION
     tids = [tid for (tid,) in db.cursor.execute('SELECT tid FROM targets ORDER BY tid')]
     assert _origins(db) == [(0, 'af', str(tid), tid) for tid in tids]
     assert db.cursor.execute('SELECT store_id, path, kind FROM stores').fetchall() == [
@@ -462,7 +478,7 @@ def test_a_backup_that_fails_does_not_stop_the_migration(db_path, old_tmdb, capl
         db = tmdb.TMDB(db_path)
 
     assert 'Could not back up' in caplog.text
-    assert db._user_version() == 1
+    assert db._user_version() == tmdb.SCHEMA_VERSION
     assert not os.path.exists(db_path[: -len('.db')] + '-v0.db')
 
 
@@ -491,7 +507,7 @@ def test_a_failed_migration_leaves_the_older_file_as_it_was(db_path, old_tmdb, r
     connection.set_authorizer(None)
     assert cursor.execute('PRAGMA user_version').fetchone() == (0,)
     assert cursor.execute("SELECT name FROM sqlite_master WHERE name = 'stores'").fetchall() == []
-    assert tmdb.TMDB(db_path)._user_version() == 1
+    assert tmdb.TMDB(db_path)._user_version() == tmdb.SCHEMA_VERSION
 
 
 def test_a_file_another_process_migrated_meanwhile_is_left_alone(db_path, old_tmdb, monkeypatch):
@@ -541,7 +557,7 @@ def test_two_processes_migrate_the_same_file_at_once(db_path, old_tmdb):
             process.kill()
             process.wait()
     db = tmdb.TMDB(db_path)
-    assert db._user_version() == 1
+    assert db._user_version() == tmdb.SCHEMA_VERSION
     assert _count(db, 'stores') == 1
     assert len(_origins(db)) == 200
 
@@ -1173,7 +1189,7 @@ def test_an_older_virtaal_works_on_a_file_with_stores(db_path, old_tmdb):
     assert old.translate_unit(LONG, 'en', 'af')[0]['target'] == 'Maak die gekose lêer oop'
     assert _count(old, 'targets') == 2
     db = tmdb.TMDB(db_path)
-    assert db._user_version() == 1
+    assert db._user_version() == tmdb.SCHEMA_VERSION
     assert db.store_stats(PO, 'en', 'af')['units'] == 1
     assert db.store_stats('', 'en', 'af')['units'] == 1
 
@@ -1421,13 +1437,16 @@ def test_an_in_memory_database_has_nothing_to_backfill():
 
 @pytest.fixture
 def next_algorithm(monkeypatch):
-    """A schema version 2 for a changed abstraction algorithm, which
-    upper-cases."""
+    """The next schema version, for a changed abstraction algorithm
+    which upper-cases."""
+    version = tmdb.SCHEMA_VERSION + 1
 
     def apply():
-        monkeypatch.setattr(tmdb, 'SCHEMA_VERSION', 2)
-        monkeypatch.setitem(tmdb.MIGRATIONS, 2, tmdb.CLEAR_ABSTRACTS)
-        monkeypatch.setitem(tmdb.SCHEMA_ABSTRACTION, 2, 2)
+        monkeypatch.setattr(tmdb, 'SCHEMA_VERSION', version)
+        monkeypatch.setitem(tmdb.MIGRATIONS, version, tmdb.CLEAR_ABSTRACTS)
+        monkeypatch.setitem(
+            tmdb.SCHEMA_ABSTRACTION, version, tmdb.SCHEMA_ABSTRACTION[version - 1] + 1
+        )
         monkeypatch.setattr(tmdb, 'abstract', lambda text: (text.upper(), []))
 
     return apply
@@ -1441,7 +1460,7 @@ def test_a_new_abstraction_algorithm_recomputes_every_abstract(db_path, next_alg
 
     db = tmdb.TMDB(db_path)
 
-    assert db._user_version() == 2
+    assert db._user_version() == tmdb.SCHEMA_VERSION
     assert _abstracts(db, 'sources') == [(DELETE, None)]
     assert db.backfill_abstracts() == 2
     assert _abstracts(db, 'sources') == [(DELETE, DELETE.upper())]

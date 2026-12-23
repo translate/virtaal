@@ -8,6 +8,7 @@
 """Placeables marked up for machine translation and restored from the
 reply, with what the service lost added and what it repeated dropped."""
 
+import importlib
 import time
 
 import pytest
@@ -277,3 +278,19 @@ def test_a_placeable_the_source_ran_into_a_word_stays_so():
     _protected, restored = _round_trip(XML, 'Open %sfile now', 'Maak nou <x id="0"/>lêer oop')
 
     assert restored.text == 'Maak nou %slêer oop'
+
+
+@pytest.mark.parametrize(
+    'service', ['deepl', 'microsoft_translator', 'google_translate', 'apertium']
+)
+def test_each_service_keeps_format_placeholders_out_of_translation(service):
+    protection = importlib.import_module('virtaal.plugins.tm.models.' + service).TMModel.protection
+    text = 'Hello {name}, saved %@ and {0:N2}'
+
+    protected, restored = _round_trip(protection, text)
+
+    assert 'Hello ' in protected.text
+    assert ' {name}' not in protected.text
+    assert ' %@' not in protected.text
+    assert ' {0:N2}' not in protected.text
+    assert restored == Restored(text, text)

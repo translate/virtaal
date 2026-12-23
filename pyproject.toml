@@ -37,7 +37,7 @@ dependencies = [
     # The levenshtein extra brings RapidFuzz, the fast fuzzy matcher
     # behind TM suggestions; without it translate-toolkit falls back to
     # a slow pure-Python one.
-    "translate-toolkit[levenshtein]==3.21.3",
+    "translate-toolkit[levenshtein]==3.21.4",
     # translate-toolkit gates Fluent (.ftl) support behind its own
     # "fluent" extra rather than a plain dependency - without this,
     # translate.storage.factory still lists "Fluent file" in the
@@ -80,10 +80,10 @@ test = ["pytest==9.1.1", "pytest-cov==7.1.0", "pytest-xdist==3.9.0", "pytest-tim
 docs = ["Sphinx==9.2.0; python_version >= '3.13'"]
 # Not wired into pre-commit or CI - GTK/GI stub coverage isn't good
 # enough yet for a repo-wide rollout.
-type-check = ["ty==1.4.0"]
+type-check = ["ty==1.5.0"]
 # Building these needs GTK3's headers (apt, gvsbuild); macOS uses
 # Homebrew's instead.
-gtk = ["pycairo==1.29.2", "pygobject==3.58.1"]
+gtk = ["pycairo==1.29.2", "pygobject==3.58.2"]
 # The release builds. setuptools and wheel: they install Virtaal with
 # --no-build-isolation.
 build-app = [
@@ -92,7 +92,7 @@ build-app = [
     "wheel==0.48.0",
     "dmgbuild==2.0.0; sys_platform == 'darwin'",
 ]
-lint = ["prek==0.6.1", "pylint==4.2.0", "ruff==0.17.7"]
+lint = ["prek==0.6.1", "pylint==4.2.0", "ruff==0.17.8"]
 # update-asset-manifest.yml's check, which doesn't install Virtaal.
 manifest = ["lxml==6.2.1", "PyYAML==6.0.4"]
 

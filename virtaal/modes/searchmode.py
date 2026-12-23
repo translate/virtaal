@@ -832,6 +832,8 @@ class SearchMode(BaseMode):
             self.controller.select_default_mode()
         else:
             self.controller.select_mode(previous)
+        # The search entry that had the focus is gone.
+        self.controller._focus_translation()
         return True
 
     def _set_search_bg(self, color):

@@ -246,12 +246,32 @@ def test_got_languages_disables_all_on_a_malformed_response():
 # got_error()
 
 
-def test_got_error_disables_all_queries():
+@pytest.mark.parametrize('status', [400, 401, 403])
+def test_got_error_disables_all_queries_for_a_refused_key(status):
     model = _model()
 
-    model.got_error('500 server error', 'hello')
+    model.got_error(status, 'hello')
 
     assert model._languages == set()
+
+
+@pytest.mark.parametrize('status', [413, 429, 500, 503])
+def test_got_error_leaves_the_service_on_for_one_refused_unit(status):
+    # #4896: a 413 or a 429 turned Google off until a restart.
+    model = _model()
+
+    model.got_error(status, 'hello')
+
+    assert model._languages == {'en', 'af'}
+
+
+def test_a_failed_languages_request_turns_the_service_off(monkeypatch):
+    model = _model_fetching_languages(monkeypatch)
+
+    model.client.added[0].emit('http-server-error', 503)
+
+    assert model._languages == set()
+    assert model.languages_known
 
 
 # Setting the API key from Configure… (#1519).
@@ -379,12 +399,46 @@ def test_a_reply_after_a_language_change_is_dropped():
     assert len(model.client.added) == 2
 
 
-def test_a_unit_too_long_for_the_url_is_not_sent():
-    # A cut text would be translated only in part (#4896).
+def test_a_unit_too_long_for_the_url_is_posted():
+    # #4896: it was never shown.
+    model = _sending_model()
+    emitted = []
+    model.connect('match-found', lambda m, q, r: emitted.append((q, r[0]['target'])))
+    long_source = 'x' * 3000
+
+    model.query(None, SimpleNamespace(source=long_source))
+
+    (req,) = model.client.added
+    assert req.url == model.post_url % {'key': 'test-key'}
+    assert json.loads(req.data) == {
+        'q': [long_source],
+        'source': 'en',
+        'target': 'af',
+        'format': 'html',
+    }
+    req.emit('http-success', _reply('lank'))
+    assert emitted == [(long_source, 'lank')]
+
+
+def test_a_unit_whose_encoded_text_is_too_long_for_the_url_is_posted():
+    # The limit is on the URL, so the encoded length counts: 400 such
+    # characters are 2400 once percent-encoded.
+    model = _sending_model()
+    model.query(None, SimpleNamespace(source='\u0436' * 400))
+
+    (req,) = model.client.added
+    assert req.url == model.post_url % {'key': 'test-key'}
+    # Sent as UTF-8, unescaped.
+    assert '\u0436' * 400 in req.data.decode('utf-8')
+
+
+def test_a_unit_over_googles_request_limit_is_not_sent(monkeypatch):
+    # A cut text would be translated only in part.
+    monkeypatch.setattr(TMModel, 'MAX_CHARS', 3000)
     model = _sending_model()
     emitted = []
     model.connect('match-found', lambda m, q, r: emitted.append(r))
-    long_source = 'x' * 3000
+    long_source = 'x' * 3001
 
     model.prefetch(SimpleNamespace(source=long_source))
     assert model.client.added == []
@@ -393,15 +447,6 @@ def test_a_unit_too_long_for_the_url_is_not_sent():
 
     assert model.client.added == []
     assert all(matches == [] for matches in emitted)
-
-
-def test_a_unit_whose_encoded_text_is_too_long_is_not_sent():
-    # The limit is on the URL, so the encoded length counts: 400 such
-    # characters are 2400 once percent-encoded.
-    model = _sending_model()
-    model.query(None, SimpleNamespace(source='\u0436' * 400))
-
-    assert model.client.added == []
 
 
 def test_a_unit_just_under_the_url_limit_is_sent_whole():
@@ -459,14 +504,16 @@ def test_a_new_key_drops_a_preload_in_flight(monkeypatch, tmp_path, signal, resu
     assert 'key=new-key' in model.client.added[-1].url
 
 
-def test_a_unit_too_long_for_the_url_sends_nothing_with_a_key(monkeypatch, tmp_path):
+def test_a_unit_too_long_for_the_url_is_posted_once_with_a_key(monkeypatch, tmp_path):
     model = _model_with_languages(monkeypatch, tmp_path, 'some-key')
     sent = len(model.client.added)
 
     model.prefetch(SimpleNamespace(source='x' * 3000))
+    assert len(model.client.added) == sent + 1
     model.query(None, SimpleNamespace(source='x' * 3000))
 
-    assert len(model.client.added) == sent
+    assert len(model.client.added) == sent + 1
+    assert model.client.added[-1].url == model.post_url % {'key': 'some-key'}
 
 
 # The text goes as HTML, its placeables in translate="no" spans (#1423).

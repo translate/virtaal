@@ -50,7 +50,13 @@ class TMModel(BaseTMModel):
     # The API reads the text as HTML.
     protection = Spans('<span translate="no">', '</span>', always=True)
 
+    MAX_CHARS = 30000
+    """The most characters Google translates in one request."""
+    STOP_STATUSES = (400, 401, 403)
+    """HTTP statuses for a refused key or a used-up quota: no more queries."""
+
     translate_url = "https://www.googleapis.com/language/translate/v2?key=%(key)s&q=%(message)s&source=%(from)s&target=%(to)s"
+    post_url = "https://www.googleapis.com/language/translate/v2?key=%(key)s"
     languages_url = "https://www.googleapis.com/language/translate/v2/languages?key=%(key)s"
 
     # INITIALIZERS #
@@ -74,7 +80,12 @@ class TMModel(BaseTMModel):
         self.client.add(langreq)
         langreq.connect('http-success', self._for_key(key, self.got_languages))
         for signal in ('http-client-error', 'http-server-error', 'http-failed'):
-            langreq.connect(signal, self._for_key(key, lambda status: self.got_error(status, None)))
+            langreq.connect(
+                signal,
+                self._for_key(
+                    key, lambda status: self._disable_all("Got an error response: %s" % status)
+                ),
+            )
 
     def _for_key(self, key, handler):
         """A signal handler calling handler(value), unless the key changed since."""
@@ -111,18 +122,34 @@ class TMModel(BaseTMModel):
                 'from': source_lang,
                 'to': target_lang,
             }
-            # Google's Terms of Service says the whole URL must be less than
-            # "2K" characters. A cut text would be translated only in part,
-            # so a longer unit isn't sent: no answer, and nothing billed.
-            if len(real_url) >= 2000:
-                logging.debug('Google Translate: unit too long to send (%d)', len(real_url))
+            if len(protected.text) > self.MAX_CHARS:
+                # A cut text would be translated only in part.
+                logging.debug('Google Translate: unit too long to send (%d)', len(protected.text))
                 self.cache[query_str] = []
                 return
-
-            req = RESTRequest(real_url, '')
-            self.client.add(req)
+            # Google's Terms of Service says the whole URL must be less than
+            # "2K" characters: a longer text is posted.
+            if len(real_url) < 2000:
+                req = RESTRequest(real_url, '')
+            else:
+                req = RESTRequest(
+                    self.post_url % {'key': quote_plus(self.config['api_key'])},
+                    '',
+                    method='POST',
+                    data=json.dumps(
+                        {
+                            'q': [protected.text],
+                            'source': source_lang,
+                            'target': target_lang,
+                            'format': 'html',
+                        },
+                        ensure_ascii=False,
+                    ).encode('utf-8'),
+                    headers=['Content-Type: application/json; charset=utf-8'],
+                )
             # Google's Terms of Service says we need a proper HTTP referrer
             req.curl.setopt(pycurl.REFERER, virtaal_referrer)
+            self.client.add(req)
             cache = self._await_reply(query_str, req)
             key = self.config['api_key']
             req.connect(
@@ -184,7 +211,12 @@ class TMModel(BaseTMModel):
         self.set_languages_known()
 
     def got_error(self, val, query_str):
-        self._disable_all("Got an error response: %s" % val)
+        """One query refused: stop only for a refused key or a used-up
+        quota, not for one unit refused or too many requests."""
+        if val in self.STOP_STATUSES:
+            self._disable_all("Got an error response: %s" % val)
+        else:
+            logging.debug('Google Translate: no translation (HTTP %s)', val)
 
     def _disable_all(self, reason):
         self._languages = set()

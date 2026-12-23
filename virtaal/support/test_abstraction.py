@@ -445,3 +445,17 @@ def test_a_format_placeholder_adapts_like_printf(query, source, target, expected
 def test_a_format_placeholder_is_one_variable(text, expected):
     assert [(p.raw, p.start, p.end) for p in placeables(text)] == expected
     assert {p.marker for p in placeables(text)} == {abstraction.VARIABLE}
+
+
+@pytest.mark.parametrize(
+    ('text', 'expected'),
+    [
+        ('&Save', 'Save'),
+        ('Sa_ve', 'Save'),
+        ('ファイル(&F)', 'ファイル'),
+        ('Save', 'Save'),
+        ('_A_B', '_A_B'),
+    ],
+)
+def test_without_accelerator(text, expected):
+    assert abstraction.without_accelerator(text) == expected

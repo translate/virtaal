@@ -272,6 +272,11 @@ class TMController(BaseController):
         if adapted.target != target:
             match['target'] = adapted.target
             match['tm_target'] = target
+        if adapted.rebuilt.accelerator:
+            # The suggestion has the unit's accelerator now: the source
+            # line shouldn't mark the stored one as a difference.
+            match['shown_source'] = abstraction.without_accelerator(source)
+            match['shown_query'] = abstraction.without_accelerator(query_str)
         return match
 
     def destroy(self):

@@ -82,6 +82,10 @@ _MARKERS = {cls: marker for cls, marker in _CLASSES}
 # A string holding one of these is left raw, so a marker is never ambiguous.
 _RESERVED_RE = re.compile('[\ue000-\ue0ff]')
 
+MAX_PARSED = 10000
+"""Longer text is left raw: translate-toolkit's placeable parsers take time
+quadratic in a long run of text (half a minute for a 128 KB word)."""
+
 # "100% done": a space flag right before a letter is a word, not "% d".
 _SPACE_FLAG_RE = re.compile(r'%[ ][A-Za-z]\Z')
 _URL_TRAILING = '.,;:!?)'
@@ -185,7 +189,7 @@ class _Analysis(NamedTuple):
 
 @lru_cache(maxsize=2048)
 def _analyse(text):
-    if _RESERVED_RE.search(text):
+    if len(text) > MAX_PARSED or _RESERVED_RE.search(text):
         return _Analysis(((None, text),), (), None, raw=True)
     pieces = []
     placeables = []

@@ -364,6 +364,13 @@ def test_import_needs_no_gtk():
     )
 
 
+def test_a_very_long_text_is_left_raw():
+    text = 'x' * abstraction.MAX_PARSED + ' %s'
+
+    assert abstract(text) == (text, [])
+    assert placeables(text) == []
+
+
 def test_a_long_word_is_quick_without_the_rest_of_virtaal():
     # The TM server process loads this module alone; translate-toolkit's
     # e-mail regex took 20 s on a 4096-letter word (#4335).

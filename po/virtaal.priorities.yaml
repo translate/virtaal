@@ -222,6 +222,7 @@ domains:
     - Re_vert to Saved
     - Report a _Bug
     - Search
+    - Select _All
     - Settings…
     - Show Lo_gs
     - Suggestions for This _Unit
@@ -276,6 +277,7 @@ domains:
     - Fuzzy
     - GConf values
     - Highlighting and insertion of placeables
+    - Insert _Suggestion
     - Load Priority File…
     - Local TM
     - Long

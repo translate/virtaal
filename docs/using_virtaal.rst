@@ -155,8 +155,10 @@ same effect. These replace the whole target. To insert a suggestion at the
 cursor instead, or over the selected text, keeping the rest of the target,
 press :kbd:`Ctrl+Shift+1`, :kbd:`Ctrl+Shift+2`, etc. (:kbd:`Ctrl`, not
 :kbd:`Cmd`, on macOS), or right-click the suggestion and choose
-:guilabel:`Insert at Cursor`. :doc:`suggestions` lists the sources and how to
-turn each on.
+:guilabel:`Insert at Cursor`. Right-clicking in the translation also lists the
+suggestions under :guilabel:`Insert Suggestion`, a translation memory
+suggestion with its match percentage.
+:doc:`suggestions` lists the sources and how to turn each on.
 
 A translation memory suggestion for text that differs from yours only in its
 :doc:`placeables <placeables>` or its accelerator key is adapted to your text.

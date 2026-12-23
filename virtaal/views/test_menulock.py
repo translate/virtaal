@@ -101,3 +101,25 @@ def test_unlock_without_lock_changes_nothing():
     MenuLock(lambda: bar).unlock()
 
     assert _sensitive(items) == before
+
+
+def test_lock_can_make_the_kept_items_sensitive():
+    # #5376: over a native file panel only the Edit items it takes stay,
+    # even one greyed for the main window.
+    bar, items = _menus()
+    items['Paste'].set_sensitive(False)
+    lock = MenuLock(lambda: bar, keep=[items['Paste']])
+
+    lock.lock(enable=True)
+
+    assert _sensitive(items) == {
+        'File': True,
+        'Open': False,
+        'Save': False,
+        'Recent': False,
+        'a.po': False,
+        'Edit': True,
+        'Paste': True,
+    }
+    lock.unlock()
+    assert not items['Paste'].get_sensitive()

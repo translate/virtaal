@@ -155,6 +155,30 @@ def send_to_native_window(action):
     return True
 
 
+# The main window's MenuLocks for a dialog and for a native panel, which
+# leaves only the Edit items the panel takes, once the macOS menu bar is
+# set up.
+_panel_menus = None
+
+
+def run_native(chooser):
+    """C{chooser.run()} for a native file chooser. On macOS the menu bar
+    stays live over its panel: only the Edit items it takes, sent to it,
+    stay usable (#5376)."""
+    if _panel_menus is None:
+        return chooser.run()
+    dialog_lock, panel_lock = _panel_menus
+    was_locked = dialog_lock.locked
+    dialog_lock.unlock()
+    panel_lock.lock(enable=True)
+    try:
+        return chooser.run()
+    finally:
+        panel_lock.unlock()
+        if was_locked:
+            dialog_lock.lock()
+
+
 def _disable_window_tabbing():
     """macOS adds Show Tab Bar and Show All Tabs to the View menu while
     automatic window tabbing is on; Virtaal has one window (#4615)."""
@@ -975,6 +999,7 @@ class MainView(BaseView):
                 'mnu_cut',
                 'mnu_copy',
                 'mnu_paste',
+                'mnu_select_all',
                 'mnu_documentation',
                 'mnu_localization_guide',
                 'mnu_report_bug',
@@ -984,6 +1009,19 @@ class MainView(BaseView):
             )
         ]
         self._menu_lock = MenuLock(lambda: self.menu_structure, keep)
+        global _panel_menus
+        panel_items = [
+            self.gui.get_object(name)
+            for name in (
+                'mnu_undo',
+                'mnu_redo',
+                'mnu_cut',
+                'mnu_copy',
+                'mnu_paste',
+                'mnu_select_all',
+            )
+        ]
+        _panel_menus = self._menu_lock, MenuLock(lambda: self.menu_structure, panel_items)
         self.main_window.connect('notify::is-active', self._on_main_window_active)
 
     def _on_main_window_active(self, window, pspec):
@@ -1316,7 +1354,7 @@ class MainView(BaseView):
         # below): FileChooserNative isn't a Gtk.Window, so it can't
         # itself be passed to another dialog's set_transient_for later.
         chooser.set_transient_for(self._top_window)
-        response = chooser.run() == Gtk.ResponseType.ACCEPT
+        response = run_native(chooser) == Gtk.ResponseType.ACCEPT
         chooser.hide()
 
         if response:
@@ -1397,7 +1435,7 @@ class MainView(BaseView):
         while True:
             # Not tracked as the new _top_window - see show_open_dialog.
             self.save_chooser.set_transient_for(self._top_window)
-            response = self.save_chooser.run()
+            response = run_native(self.save_chooser)
             self.save_chooser.hide()
 
             if response != Gtk.ResponseType.ACCEPT:

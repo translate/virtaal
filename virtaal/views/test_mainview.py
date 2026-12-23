@@ -4215,6 +4215,65 @@ def test_menus_stay_when_another_application_takes_the_focus(monkeypatch):
     assert view._menu_lock.calls == []
 
 
+PANEL_ITEMS = ('mnu_undo', 'mnu_redo', 'mnu_cut', 'mnu_copy', 'mnu_paste', 'mnu_select_all')
+
+
+def _panel_menus(monkeypatch):
+    """The menu locks _grey_menus_behind_dialogs() sets up, over a menu bar
+    with File > Save, Help > About and an Edit menu with each item a native
+    panel takes, as with no file open; and the items by name."""
+    bar = Gtk.MenuBar()
+    items = {}
+    for top, names in (
+        ('File', ['mnu_save']),
+        ('Edit', list(PANEL_ITEMS)),
+        ('Help', ['mnu_about']),
+    ):
+        menu_item, menu = Gtk.MenuItem(label=top), Gtk.Menu()
+        for name in names:
+            items[name] = Gtk.MenuItem(label=name)
+            menu.append(items[name])
+        menu_item.set_submenu(menu)
+        bar.append(menu_item)
+    # Select All stays sensitive.
+    for name in PANEL_ITEMS[:-1]:
+        items[name].set_sensitive(False)
+    view = mainview.MainView.__new__(mainview.MainView)
+    view.gui = SimpleNamespace(get_object=lambda name: items.get(name) or Gtk.MenuItem())
+    view.menu_structure = bar
+    view.main_window = SimpleNamespace(connect=lambda *args: None)
+    monkeypatch.setattr(mainview, '_panel_menus', None)
+    view._grey_menus_behind_dialogs()
+    return view._menu_lock, items
+
+
+@pytest.mark.parametrize('dialog_open', [False, True], ids=['main window', 'over a dialog'])
+def test_a_native_panel_leaves_only_the_edit_items_it_takes(monkeypatch, dialog_open):
+    # #5376: on macOS Cmd+S saved the file behind File > Open's panel, and
+    # Cmd+V couldn't paste into it with no file open.
+    dialog_lock, items = _panel_menus(monkeypatch)
+    before = {name: item.get_sensitive() for name, item in items.items()}
+    if dialog_open:
+        dialog_lock.lock()
+    during = []
+    chooser = SimpleNamespace(
+        run=lambda: during.append({n: i.get_sensitive() for n, i in items.items()}) or 'answer'
+    )
+
+    assert mainview.run_native(chooser) == 'answer'
+
+    assert during == [{name: name in PANEL_ITEMS for name in items}]
+    assert dialog_lock.locked is dialog_open
+    dialog_lock.unlock()
+    assert {name: item.get_sensitive() for name, item in items.items()} == before
+
+
+def test_a_native_panel_off_macos_just_runs(monkeypatch):
+    monkeypatch.setattr(mainview, '_panel_menus', None)
+
+    assert mainview.run_native(SimpleNamespace(run=lambda: 'answer')) == 'answer'
+
+
 def test_window_tabbing_is_turned_off(monkeypatch):
     # #4615: macOS adds Show Tab Bar and Show All Tabs to the View menu otherwise.
     calls = []

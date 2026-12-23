@@ -198,6 +198,7 @@ class _FakeSetupMenusGui:
             'mnu_cut',
             'mnu_copy',
             'mnu_paste',
+            'mnu_select_all',
             'mnu_placnext',
             'mnu_placprev',
             'mnu_transfer',
@@ -248,6 +249,11 @@ def test_cut_copy_paste_disabled_before_any_store_event():
     assert not view.mnu_cut.get_sensitive()
     assert not view.mnu_copy.get_sensitive()
     assert not view.mnu_paste.get_sensitive()
+    # A dialog's text field takes it with no file open too.
+    assert view.mnu_select_all.get_sensitive()
+    # Cmd+A on macOS, where GtkosxApplication maps Ctrl to Cmd.
+    found, key = Gtk.AccelMap.lookup_entry('<Virtaal>/Edit/Select All')
+    assert found and (key.accel_key, key.accel_mods) == (Gdk.KEY_a, Gdk.ModifierType.CONTROL_MASK)
 
 
 class _FakeBuffer:
@@ -483,6 +489,45 @@ def test_clipboard_actions_go_to_a_native_window_with_the_focus(
     assert getattr(target, 'emitted', []) == []
     assert clipboard.texts == []
     assert native_window == [appkit_action]
+
+
+def _select_all_view(focus):
+    view = UnitView.__new__(UnitView)
+    main_window = SimpleNamespace(get_focus=lambda: focus)
+    view.controller = SimpleNamespace(
+        main_controller=SimpleNamespace(view=SimpleNamespace(main_window=main_window))
+    )
+    return view
+
+
+def test_select_all_goes_to_a_native_window_with_the_focus(native_window):
+    # #5376: macOS text fields take Select All from the Edit menu.
+    textview = Gtk.TextView()
+    textview.connect('select-all', lambda *args: pytest.fail('main window selected'))
+
+    _select_all_view(textview)._on_select_all(None)
+
+    assert native_window == ['selectAll:']
+
+
+def test_select_all_selects_the_focused_text():
+    textview = Gtk.TextView()
+    textview.get_buffer().set_text('Maak oop')
+
+    _select_all_view(textview)._on_select_all(None)
+
+    start, end = textview.get_buffer().get_selection_bounds()
+    assert (start.get_offset(), end.get_offset()) == (0, 8)
+
+
+def test_select_all_selects_a_dialogs_text_field(dialog_entry):
+    entry, _emitted = dialog_entry
+    entry.set_text('Maak oop')
+    view = _select_all_view(Gtk.TextView())
+
+    view._on_select_all(None)
+
+    assert entry.get_selection_bounds() == (0, 8)
 
 
 def test_paste_does_nothing_when_the_dialog_has_no_text_field_focused(monkeypatch):

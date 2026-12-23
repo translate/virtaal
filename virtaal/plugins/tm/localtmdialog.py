@@ -16,6 +16,7 @@ from gi.repository import GLib, GObject, Gtk, Pango
 from virtaal.common import pan_app
 from virtaal.common.pan_app import ngettext
 from virtaal.support import tmdb
+from virtaal.views.mainview import run_native
 
 (
     COL_STORE,
@@ -393,7 +394,7 @@ class LocalTMDialog:
             chooser.set_current_folder(last_dir)
         chooser.set_current_name(default_name)
         try:
-            if chooser.run() != Gtk.ResponseType.ACCEPT:
+            if run_native(chooser) != Gtk.ResponseType.ACCEPT:
                 return None
             filename = chooser.get_filename()
         finally:

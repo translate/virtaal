@@ -6,6 +6,7 @@
 # the AUTHORS.md file for copyright and authorship information.
 
 import logging
+import xmlrpc.client as xmlrpclib
 from types import SimpleNamespace
 
 from gi.repository import GObject
@@ -34,6 +35,9 @@ class _FakeMosesClient:
 
     def set_multilang(self):
         self.multilang = True
+
+    def serves(self, target_lang):
+        return True
 
     def translate_unit(self, query_str, callback, target_lang):
         self.translated.append((query_str, callback, target_lang))
@@ -156,6 +160,50 @@ def test_query_delegates_to_the_matching_language_pairs_client():
     assert (query_str, target_lang) == ('bonjour', 'en')
     callback('bonjour', 'hello')
     assert model.cache['bonjour']['target'] == 'hello'
+
+
+def test_one_unknown_system_leaves_the_other_pairs_on_a_shared_server(monkeypatch):
+    # #4711: after one fault every pair went without 'system', and a
+    # shared server answered in its default language.
+    from virtaal.support import mosesclient
+
+    sent = []
+    monkeypatch.setattr(mosesclient.MosesClient, 'add', lambda self, request: sent.append(request))
+    model = _model()
+    model.config = {'en->af': 'http://moses', 'en->fr': 'http://moses'}
+    model._init_plugin()
+    model.source_lang, model.target_lang = 'en', 'af'
+    model.query(None, SimpleNamespace(source='one'))
+    fault = xmlrpclib.dumps(
+        xmlrpclib.Fault(1, 'Unknown translation system id: af'), methodresponse=True
+    )
+    sent[0].emit('http-success', fault)
+
+    model.query(None, SimpleNamespace(source='two'))
+    assert len(sent) == 1
+
+    model.target_lang = 'fr'
+    model.query(None, SimpleNamespace(source='three'))
+    (params,), _method = xmlrpclib.loads(sent[1].data)
+    assert params['system'] == 'fr'
+
+
+def test_a_cached_suggestion_still_shows_once_its_language_is_stopped(monkeypatch):
+    from virtaal.support import mosesclient
+
+    monkeypatch.setattr(mosesclient.MosesClient, 'add', lambda self, request: None)
+    model = _model()
+    model.config = {'en->af': 'http://moses', 'en->fr': 'http://moses'}
+    model._init_plugin()
+    model.source_lang, model.target_lang = 'en', 'af'
+    model.cache['one'] = {'source': 'one', 'target': 'een', 'tmsource': 'Moses'}
+    model.clients['en']['af'].unknown_systems.add('af')
+    emitted = []
+    model.connect('match-found', lambda m, q, r: emitted.append(q))
+
+    model.query(None, SimpleNamespace(source='one'))
+
+    assert emitted == ['one']
 
 
 def test_handle_response_ignores_an_empty_response():

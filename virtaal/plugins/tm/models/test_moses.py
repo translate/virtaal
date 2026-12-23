@@ -213,3 +213,16 @@ def test_a_reply_after_a_language_change_is_dropped():
     assert model.cache == {}
     assert emitted == []
     assert not model.has_cached('bonjour')
+
+
+def test_the_accelerator_is_left_out_of_the_text_sent():
+    model, client = _sending_model()
+    found = []
+    model.connect('match-found', lambda m, query, matches: found.append((query, matches)))
+
+    model.query(None, SimpleNamespace(source='Enr_egistrer'))
+
+    [(sent, callback, _target_lang)] = client.translated
+    assert sent == 'Enregistrer'
+    callback(sent, 'Save')
+    assert [(query, m[0]['target']) for query, m in found] == [('Enr_egistrer', 'Save')]

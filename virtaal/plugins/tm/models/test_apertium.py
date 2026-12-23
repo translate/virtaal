@@ -713,3 +713,16 @@ def test_got_translation_adds_a_lost_placeable_and_marks_the_suggestion():
 
     (match,) = model.cache['Delete %s']
     assert (match['target'], match['tm_target']) == ('Skrap %s', 'Skrap')
+
+
+def test_query_leaves_the_accelerator_out():
+    from urllib.parse import parse_qs, urlsplit
+
+    added = []
+    model = _model()
+    model.client = SimpleNamespace(add=lambda req: added.append(req))
+
+    model.query(None, SimpleNamespace(source='Sa_ve'))
+
+    (q,) = parse_qs(urlsplit(added[0].url).query)['q']
+    assert q == 'Save'

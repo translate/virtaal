@@ -5,11 +5,11 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
-import functools
 import logging
 
 from virtaal.common import pan_app
 
+from ..mtplaceables import without_accelerator
 from .basetmmodel import BaseTMModel
 
 
@@ -73,8 +73,13 @@ class TMModel(BaseTMModel):
                 return
 
             client = self.clients[srclang][tgtlang]
-            callback = functools.partial(self._handle_response, cache=self.cache)
-            request = client.translate_unit(query_str, callback, self.target_lang)
+            cache = self.cache
+
+            def callback(_sent, response):
+                self._handle_response(query_str, response, cache=cache)
+
+            sent = without_accelerator(query_str, self._accel_markers())
+            request = client.translate_unit(sent, callback, self.target_lang)
             self._await_reply(query_str, request)
 
     def requests_in_flight(self):

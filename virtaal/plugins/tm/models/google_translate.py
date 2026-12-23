@@ -104,7 +104,7 @@ class TMModel(BaseTMModel):
         if query_str in self.cache:
             self.emit('match-found', query_str, self.cache[query_str])
         elif not self._awaiting(query_str):
-            protected = self.protection.protect(query_str)
+            protected = self.protection.protect(query_str, self._accel_markers())
             real_url = self.translate_url % {
                 'key': self.config['api_key'],
                 'message': quote_plus(protected.text.encode('utf-8')),
@@ -161,7 +161,7 @@ class TMModel(BaseTMModel):
             self._disable_all("Error with json response: %s" % e)
             return
 
-        protected = self.protection.protect(query_str)
+        protected = self.protection.protect(query_str, self._accel_markers())
         restored = self.protection.restore(text, protected)
         if restored.returned != restored.text:
             logging.debug('Google Translate: placeables moved in %r', text)

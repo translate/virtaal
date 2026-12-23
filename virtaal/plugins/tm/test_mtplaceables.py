@@ -230,6 +230,26 @@ def test_a_restored_suggestion_shows_what_came_back_only_if_it_differs():
     assert flagged['tm_target'] == 'Verwyder'
 
 
+# The unit's accelerator stops a service recognising the word ("Sa_ve").
+
+
+@pytest.mark.parametrize('style', [XML, SPANS, ALWAYS, WRAPPED])
+def test_the_accelerator_is_not_sent(style):
+    protected = style.protect('Sa_ve %s', ('_',))
+
+    assert 'Save' in protected.text
+    assert '_' not in protected.text
+
+
+def test_a_bracketed_accelerator_is_not_sent_at_all():
+    assert XML.protect('File (&F)', ('&',)).text == 'File'
+
+
+def test_only_the_files_own_marker_is_taken_out():
+    assert XML.protect('R&D', ('_',)).text == 'R&D'
+    assert XML.protect('R&D').text == 'RD', 'any style when the file names none'
+
+
 # DeepL moves a tag to the end and runs it into the last word.
 
 

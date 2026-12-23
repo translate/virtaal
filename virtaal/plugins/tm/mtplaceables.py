@@ -53,6 +53,16 @@ def _escape(text):
     return html.escape(text, quote=False)
 
 
+def without_accelerator(text, accel_markers=()):
+    """text without its accelerator, which stops a service recognising the
+    word: one marker of accel_markers, or of any style if that is empty."""
+    found = abstraction.accelerator(text)
+    if found is None or (accel_markers and found[1] not in accel_markers):
+        return text
+    # A bracketed one such as "(&F)" goes whole.
+    return abstraction._without_accelerator(text, found[0])
+
+
 class _Style:
     always = False
     """Whether to send markup even when the text has no placeables: for a
@@ -61,7 +71,8 @@ class _Style:
     """Whether a placeable comes back as its own text, so that text found
     loose in the reply is that placeable."""
 
-    def protect(self, text):
+    def protect(self, text, accel_markers=()):
+        text = without_accelerator(text, accel_markers)
         found = tuple(abstraction.placeables(text))
         if not found and not self.always:
             return Protected(text, (), False, text)

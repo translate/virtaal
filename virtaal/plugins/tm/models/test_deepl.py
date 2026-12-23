@@ -707,6 +707,17 @@ def test_a_tag_deepl_repeated_is_dropped(monkeypatch, tmp_path):
     assert match['tm_target'] == 'Maak %s nou %s oop'
 
 
+def test_the_accelerator_is_left_out_of_the_text_sent(monkeypatch, tmp_path):
+    model = _ready(monkeypatch, tmp_path)
+    found = _matches(model)
+
+    (request,) = _query(model, 'Sa_ve')
+    assert json.loads(request.data.decode('utf-8'))['text'] == ['Save']
+    request.emit('http-success', _translation_reply('Guardar'))
+
+    assert found == [('Sa_ve', [{'source': 'Sa_ve', 'target': 'Guardar', 'tmsource': 'DeepL'}])]
+
+
 def test_a_tag_deepl_moved_to_the_end_keeps_its_space(monkeypatch, tmp_path):
     # As DeepL's XML handling returned it in a hand test.
     model = _ready(monkeypatch, tmp_path)

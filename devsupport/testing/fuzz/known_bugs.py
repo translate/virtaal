@@ -84,16 +84,6 @@ KNOWN_BUGS = [
         platforms=['fedora'],
         strict=False,
     ),
-    # A plain search over a long text with decomposed accents maps every
-    # match back through translate-toolkit's real_index().
-    dict(
-        issue=5178,
-        sweep='random',
-        kind='timeout',
-        match='getmatches',
-        cases=['search', 'switch_mode', 'undo', 'redo'],
-        strict=False,
-    ),
     # With the AT-SPI client connected: after whichever action is running.
     dict(
         issue=5176,

@@ -573,6 +573,22 @@ def test_a_machine_translation_shows_only_its_target():
     assert mt.get_property('matchdata')['quality'] == 0
 
 
+def test_the_source_line_marks_only_what_the_suggestion_still_differs_in():
+    # An accelerator the suggestion was adapted to isn't a difference (#5415).
+    widget = Gtk.TreeView()
+    plain = _match_renderer(source='&Save', query_str='Sa_ve')
+    adapted = _match_renderer(
+        source='&Save', query_str='Sa_ve', shown_source='Save', shown_query='Save'
+    )
+
+    plain.do_get_size(widget, None)
+    adapted.do_get_size(widget, None)
+
+    assert plain.source_layout.get_attributes().get_attributes()
+    assert adapted.source_layout.get_text() == 'Save'
+    assert not adapted.source_layout.get_attributes().get_attributes()
+
+
 def test_match_text_is_right_aligned_in_a_right_to_left_view():
     widget = Gtk.TreeView()
     widget.set_direction(Gtk.TextDirection.RTL)

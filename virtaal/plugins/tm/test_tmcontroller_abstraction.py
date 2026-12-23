@@ -215,6 +215,17 @@ def test_the_accelerator_takes_the_style_marker():
     assert match['target'] == 'Maak lêer &oop'
     assert match['tm_target'] == 'Maak lêer _oop'
     assert match['quality'] == 99
+    # The source line shows no accelerator difference (#5415).
+    assert (match['shown_source'], match['shown_query']) == ('Open file', 'Open file')
+
+
+def test_an_accelerator_in_another_place_is_no_difference_once_adapted():
+    controller = _controller('Sa_ve', accelmarkers=['_', '&'])
+
+    (match,) = _accept(controller, [{'source': '&Save', 'target': '&Guardar', 'quality': 80}])
+
+    assert match['target'] == '_Guardar'
+    assert (match['shown_source'], match['shown_query']) == ('Save', 'Save')
 
 
 def test_without_style_markers_the_accelerator_stays():
@@ -227,6 +238,8 @@ def test_without_style_markers_the_accelerator_stays():
     assert match['target'] == 'Maak lêer _oop'
     assert 'tm_target' not in match
     assert match['quality'] == 99
+    # Not adapted: the accelerator difference is the suggestion's too.
+    assert 'shown_source' not in match
 
 
 def test_an_accelerator_the_unit_has_not_is_removed():
@@ -242,6 +255,7 @@ def test_an_accelerator_the_unit_has_not_is_removed():
 
     assert [(m['target'], m['quality']) for m in matches] == [('ファイル', 100)]
     assert matches[0]['tm_target'] == 'ファイル(&F)'
+    assert matches[0]['shown_source'] == 'File'
 
 
 def test_the_switch_turns_it_off():

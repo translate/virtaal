@@ -273,6 +273,14 @@ def abstract(text):
     return ''.join(out), list(analysis.placeables)
 
 
+def without_accelerator(text):
+    """text without its accelerator, if it has one: its marker, or a
+    bracketed one such as C{(&F)} whole."""
+    text = str(text)
+    accel = _analyse(text).accelerator
+    return text if accel is None else _without_accelerator(text, accel[0])
+
+
 def _by_class(placeables_):
     classes = {}
     for placeable in placeables_:

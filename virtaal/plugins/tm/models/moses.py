@@ -64,15 +64,15 @@ class TMModel(BaseTMModel):
     def query(self, tmcontroller, unit):
         srclang = pan_app.config_key(self.source_lang or '')
         tgtlang = pan_app.config_key(self.target_lang or '')
-        if srclang in self.clients and tgtlang in self.clients[srclang]:
+        client = self.clients.get(srclang, {}).get(tgtlang)
+        if client is not None:
             query_str = str(unit.source)  # cast in case of multistrings
             if query_str in self.cache:
                 self.emit('match-found', query_str, [self.cache[query_str]])
                 return
-            if self._awaiting(query_str):
+            if self._awaiting(query_str) or not client.serves(self.target_lang):
                 return
 
-            client = self.clients[srclang][tgtlang]
             cache = self.cache
 
             def callback(_sent, response):

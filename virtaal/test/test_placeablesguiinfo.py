@@ -12,11 +12,13 @@ from translate.storage import factory
 from translate.storage.placeables.strelem import StringElem
 
 from virtaal.controllers.placeablescontroller import PlaceablesController
+from virtaal.views import theme
 from virtaal.views.placeablesguiinfo import (
     BxGUI,
     ExGUI,
     GPlaceableGUI,
     NewlineGUI,
+    PhGUI,
     StringElemGUI,
     UnknownXMLGUI,
     UrlGUI,
@@ -329,3 +331,22 @@ def test_update_style_sets_the_base_class_colours_from_the_widget():
     assert StringElemGUI.fg
     assert StringElemGUI.bg
     window.destroy()
+
+
+@pytest.mark.parametrize('dark', [False, True])
+def test_inline_code_colours_follow_the_theme(dark, monkeypatch):
+    # #4853: light backgrounds under a dark theme's light text.
+    guis = (PhGUI, BxGUI, ExGUI, GPlaceableGUI, XPlaceableGUI, UnknownXMLGUI)
+    monkeypatch.setattr(theme, 'INVERSE', theme.INVERSE)
+    monkeypatch.setattr(theme, 'current_theme', dict(theme.current_theme))
+    for gui in (StringElemGUI, UrlGUI, NewlineGUI, *guis):
+        for attr in ('fg', 'bg'):
+            if attr in vars(gui):
+                monkeypatch.setattr(gui, attr, vars(gui)[attr])
+    fg = '#eeeeec' if dark else '#000000'
+
+    theme.set_inverse() if dark else theme.set_default()
+    update_style(Gtk.TextView())
+
+    for gui in guis:
+        assert theme.has_good_contrast(gui.bg, fg), gui

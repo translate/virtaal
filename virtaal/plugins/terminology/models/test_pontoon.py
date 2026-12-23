@@ -391,6 +391,52 @@ def test_update_terms_refetches_a_fresh_file_that_does_not_load(tmp_path, monkey
     assert model.store.getunits() == []
 
 
+@pytest.mark.parametrize(
+    'damage', [lambda tbx: tbx[: len(tbx) // 2], lambda tbx: b''], ids=['truncated', 'empty']
+)
+def test_update_terms_refetches_a_cached_file_damaged_since_it_was_saved(tmp_path, caplog, damage):
+    # #5269: it loaded as an empty glossary and kept its ETag, so the
+    # server answered 304 to every refresh.
+    (tmp_path / 'en__af.tbx').write_bytes(damage(_tbx()))
+    model = _model(tmp_path, source_lang='en', target_lang='af', config={'en__af.tbx': 'abc'})
+    fetched = []
+    model._check_for_update = lambda srclang, tgtlang: fetched.append((srclang, tgtlang))
+
+    model.update_terms('en', 'af')
+
+    assert fetched == [('en', 'af')]
+    assert model.config == {}
+    # Expected, so a warning without a traceback.
+    (record,) = [r for r in caplog.records if 'en__af.tbx' in r.getMessage()]
+    assert (record.levelname, record.exc_info) == ('WARNING', None)
+    assert 'damaged, downloading it again' in record.getMessage()
+
+
+@pytest.mark.parametrize(
+    ('langs', 'rescans'), [(('en', 'af'), 1), (('en', 'de'), 0)], ids=['current', 'changed since']
+)
+def test_a_finished_download_marks_the_terms_of_the_unit_shown(tmp_path, langs, rescans):
+    # The unit was shown before the download ended: no terms until it was left.
+    done = []
+    model = _model(
+        tmp_path,
+        source_lang='en',
+        target_lang='af',
+        term_controller=SimpleNamespace(rescan_current_unit=lambda: done.append(True)),
+    )
+    model.init_matcher = lambda filename='': None
+
+    model._process_header(
+        _FakeRequest(),
+        _tbx(),
+        localfile=str(tmp_path / 'en__af.tbx'),
+        srclang=langs[0],
+        tgtlang=langs[1],
+    )
+
+    assert len(done) == rescans
+
+
 def test_update_terms_fetches_when_the_local_file_is_stale_or_missing(tmp_path):
     model = _model(tmp_path, source_lang='en', target_lang='af')
     fetched = []

@@ -15,7 +15,7 @@ from translate.storage.base import TranslationStore
 from virtaal.common import pan_app
 from virtaal.support.dictionary_source import lookup_codes
 
-from ..cachedtermmodel import CachedRemoteTerminologyModel
+from ..cachedtermmodel import CachedRemoteTerminologyModel, DamagedCacheError
 
 
 class TerminologyModel(CachedRemoteTerminologyModel):
@@ -59,7 +59,12 @@ class TerminologyModel(CachedRemoteTerminologyModel):
             # targets the older MARTIF-rooted TBX) - see this
             # class's own docstring. Parsed directly here instead.
             with open(filename, 'rb') as f:
-                return _parse_tbx_basic(f.read(), filename)
+                content = f.read()
+            # A cached file damaged since it was saved: not loading it
+            # drops its ETag, so it is downloaded again.
+            if not _is_tbx(content):
+                raise DamagedCacheError('not a TBX file')
+            return _parse_tbx_basic(content, filename)
         return factory.getobject(filename)
 
     def _skips_language_pair(self, srclang, tgtlang):

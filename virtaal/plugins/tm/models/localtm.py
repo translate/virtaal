@@ -47,6 +47,8 @@ class TMModel(remotetm.TMModel):
     _held_calls = ()
     # Stores with a request under way, each with those waiting for it.
     _syncing = None
+    # Store key -> what to call once its next sync is sent and taken.
+    _after_sync = None
 
     # INITIALIZERS #
     def __init__(self, internal_name, controller):
@@ -201,7 +203,14 @@ class TMModel(remotetm.TMModel):
 
         LocalTMDialog(self, parent).show()
 
-    def push_store(self, store_controller):
+    def push_store(self, store_controller, on_done=None):
+        """Sync the saved file into the local TM, then C{on_done()} once
+        the server has taken it, even if a later save takes this one's
+        place."""
+        if on_done is not None:
+            if self._after_sync is None:
+                self._after_sync = {}
+            self._after_sync.setdefault(store_key(store_controller), []).append(on_done)
         if self.tmclient is not None:
             self._sync_store(store_controller)
         elif self._held_queries is not None:
@@ -230,6 +239,9 @@ class TMModel(remotetm.TMModel):
                 target_lang,
             )
             self.forget_cached()
+            for on_done in (self._after_sync or {}).pop(key, ()):
+                if request is not None:
+                    request.connect('http-success', lambda *_args, f=on_done: f())
             return request
 
         self._one_at_a_time(key, send, latest_only=True)

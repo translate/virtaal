@@ -351,6 +351,8 @@ class LocalTMDialog:
             if waiting[0]:
                 return
             self._removing = False
+            if len(failed) < len(rows):
+                self.model.controller.local_tm_changed()
             if not self._closed:
                 self._update_buttons()
                 if len(failed) < len(rows):

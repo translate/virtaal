@@ -351,7 +351,12 @@ class TMView(BaseView, GObjectWrapper):
             if units and not self.confirm_exclude(name, units):
                 self._set_add_on_save(True)
                 return
-            model.set_exclude(store_controller, True, lambda: None, lambda: later(*remove_failed))
+            model.set_exclude(
+                store_controller,
+                True,
+                lambda: later(self.controller.local_tm_changed),
+                lambda: later(*remove_failed),
+            )
 
         model.store_status(
             store_controller,
@@ -367,7 +372,9 @@ class TMView(BaseView, GObjectWrapper):
             )
         else:
             # Saved as it is: add it now, as saving it would.
-            model.push_store(store_controller)
+            model.push_store(
+                store_controller, lambda: GLib.idle_add(self.controller.local_tm_changed)
+            )
 
     def confirm_exclude(self, name, units):
         """Whether the user wants the open file's C{units} translations

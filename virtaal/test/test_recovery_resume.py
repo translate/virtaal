@@ -777,6 +777,16 @@ class TestEndSession(UnsavedScaffolding):
         assert self.notices == []
         assert self.store_controller.cursor.index == 3
 
+    def test_a_cancelled_logout_is_not_a_logout(self):
+        self.store_controller.open_file(self._po())
+        self._type(0, 'Oop')
+        self.recovery.end_session('os-shutdown')
+
+        self.recovery.cancel_end_session()
+
+        assert not self.recovery._ending
+        assert self._session()['end_reason'] is None
+
     def test_ending_while_the_crash_notice_waits_keeps_asking(self):
         self.store_controller.open_file(self._po())
         self._type(0, 'Oop')

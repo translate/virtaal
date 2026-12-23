@@ -110,6 +110,7 @@ class Virtaal:
         self.defer = _Deferer()
         self.main_controller = main_controller
         self._install_signal_handlers()
+        self._join_desktop_session()
         import os
 
         self._arm_startup_exit(os.environ.get('VIRTAAL_STARTUP_EXIT', ''))
@@ -212,6 +213,57 @@ class Virtaal:
             signals.append(signal.SIGHUP)
         for sig in signals:
             GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, handle_signal, sig)
+
+    def _keep_work_for_next_start(self, reason):
+        """The session is ending with nobody to answer a dialog: copy
+        unsaved edits aside and keep the recovery slot."""
+        main_controller = self.main_controller
+        main_controller.store_controller.save_unsaved_copies()
+        recovery = getattr(main_controller, 'recovery_controller', None)
+        if recovery is not None:
+            recovery.end_session(reason)
+
+    def _join_desktop_session(self):
+        """At a GNOME logout the display closes before any signal comes,
+        and GTK ends the process with it: the session manager says so
+        first. Linux only."""
+        if platform.is_windows or platform.is_mac:
+            return
+        from virtaal.cli import APP_ID
+        from virtaal.support.sessionclient import SessionClient
+
+        kept = []
+
+        def on_query_end():
+            if not kept:
+                kept.append(True)
+                self._keep_work_for_next_start('os-shutdown')
+
+        def quit_now():
+            self.main_controller.quit(force=True)
+            return GLib.SOURCE_REMOVE
+
+        def on_end():
+            # Stop can come with no query first.
+            on_query_end()
+            GLib.idle_add(quit_now)
+
+        def on_cancel():
+            kept.clear()
+            recovery = getattr(self.main_controller, 'recovery_controller', None)
+            if recovery is not None:
+                recovery.cancel_end_session()
+
+        session = SessionClient.register(APP_ID, on_query_end, on_end, on_cancel)
+        if session is None:
+            return
+        self._session_client = session
+
+        def on_quit(_main_controller):
+            if not kept:
+                session.unregister()
+
+        self.main_controller.connect('quit', on_quit)
 
     def _open_with_file(self, startupfile):
         # Things needed for opening a file, including inter-dependencies

@@ -56,12 +56,15 @@ unless the notice offering to recover unsaved changes was still showing: those
 changes are offered again.
 
 On Linux and macOS, if Virtaal is closed from outside while a file has unsaved
-changes (closing the terminal it was started from, ``kill``, or on Linux
-logging out or shutting down), it doesn't change the file. As well as
-restoring your changes at the next start, it keeps a copy with them in the ``unsaved`` folder of Virtaal's configuration
-directory (listed at the top of this page, for example ``~/.virtaal/unsaved/``
-on Linux). If it can't write the copy, it asks whether to save your changes, as
-usual. This doesn't happen on Windows. Each copy is named after the time,
+changes (closing the terminal it was started from, ``kill``, or, on Linux,
+logging out or shutting down in GNOME), it doesn't change the file. As well as restoring your
+changes at the next start, it keeps a copy with them in the ``unsaved`` folder
+of Virtaal's configuration directory (listed at the top of this page, for
+example ``~/.virtaal/unsaved/`` on Linux). If it can't write the copy after
+``kill`` or closing the terminal, it asks whether to save your changes, as
+usual. Logging out of another Linux desktop ends Virtaal the way a crash does:
+the next start offers the unsaved changes in the notice, and there is no copy.
+This doesn't happen on Windows. Each copy is named after the time,
 the target language and the file, for example
 ``20261123-101500-af-messages.po``, and the ``.json`` file beside it says which
 file it came from. Open the copy in Virtaal and use File > Save As to save it

@@ -235,6 +235,10 @@ class SelectView(Gtk.TreeView, GObjectWrapper):
             return
         vadj = self.props.vadjustment
         if vadj:
+            # The rebuild left the value as it was but drew the rows from
+            # the top, and setting the same value again changes nothing.
+            if vadj.get_value() == value != vadj.get_lower():
+                vadj.set_value(vadj.get_lower())
             vadj.set_value(value)
 
     def get_selected_item(self):

@@ -180,6 +180,10 @@ class FileSelectDialog:
         col.pack_start(cell, True)
         col.add_attribute(cell, 'text', self.COL_FILE)
         col.set_expand(True)
+        # Sized to the whole path, it pushed Extendable out of view: the
+        # path is shortened to the room left instead.
+        col.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
+        col.set_fixed_width(100)
         col.set_sort_column_id(0)
         self.tvw_termfiles.append_column(col)
 

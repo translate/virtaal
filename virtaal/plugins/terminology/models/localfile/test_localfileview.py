@@ -265,6 +265,31 @@ def test_treeview_scrolled_window_is_not_focusable(monkeypatch):
     assert not dialog.tvw_termfiles.get_parent().get_can_focus()
 
 
+def test_a_long_path_leaves_the_extendable_column_in_view(
+    monkeypatch, tmp_path, destroy_new_windows
+):
+    # #5379: the File column asked for the whole path, pushing
+    # Extendable past the dialog's right edge.
+    from virtaal.views import baseview
+
+    monkeypatch.setattr(baseview, '_builders', {})
+    monkeypatch.setattr(FileSelectDialog, '_init_add_chooser', lambda self: None)
+    deep = tmp_path.joinpath(*['a-rather-long-folder-name'] * 6)
+    deep.mkdir(parents=True)
+    glossary = deep / 'glossary.po'
+    glossary.write_text('')
+    model = SimpleNamespace(
+        controller=None, config={'files': [str(glossary)], 'extendfile': str(glossary)}
+    )
+    dialog = FileSelectDialog(model=model)
+    dialog.dialog.show_all()
+    for _ in range(200):
+        Gtk.main_iteration_do(False)
+
+    hadjustment = dialog.tvw_termfiles.get_parent().get_hadjustment()
+    assert hadjustment.get_upper() <= hadjustment.get_page_size()
+
+
 class _FakeAddChooser:
     def __init__(self, response, filenames=()):
         self._response = response

@@ -332,15 +332,20 @@ class TMController(BaseController):
             return None
         return inlinecodes.rebuild(source_markup, target_markup, sources[0])
 
-    def insert_match(self, match_data):
-        """Insert the match's text at the cursor in the focused target,
-        keeping the rest of the target and its placeables."""
-        unit_view = self.main_controller.unit_controller.view
-        target_n = unit_view.focused_target_n
-        if target_n is None:
-            return
-        textbox = unit_view.targets[target_n]
-        textbox.insert_text(forceunicode(match_data['target']))
+    def match_text(self, match_data):
+        """The text picking the match gives the current unit."""
+        return forceunicode(match_data['target'])
+
+    def insert_match(self, match_data, textbox=None):
+        """Insert the match's text at the cursor in C{textbox} or else the
+        focused target, keeping the rest of the target and its placeables."""
+        if textbox is None:
+            unit_view = self.main_controller.unit_controller.view
+            target_n = unit_view.focused_target_n
+            if target_n is None:
+                return
+            textbox = unit_view.targets[target_n]
+        textbox.insert_text(self.match_text(match_data))
         textbox.grab_focus()
 
     def send_tm_query(self, unit=None):

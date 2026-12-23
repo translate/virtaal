@@ -1955,6 +1955,12 @@ msgstr ""
 msgid "_Show token"
 msgstr ""
 
+#. l10n: A submenu of the target's context menu: the translation suggestions, to insert
+#. one at the cursor or over the selected text
+#: virtaal/plugins/tm/tmview.py
+msgid "Insert _Suggestion"
+msgstr ""
+
 #: virtaal/plugins/tm/tmview.py
 msgid "Translation _Suggestions"
 msgstr ""

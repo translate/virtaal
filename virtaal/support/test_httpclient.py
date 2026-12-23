@@ -187,18 +187,87 @@ def test_add_declines_once_the_queue_is_full(monkeypatch):
     idle = []
     monkeypatch.setattr(GLib, 'idle_add', lambda func, *args: idle.append((func, args)))
     client = _client()
-    client.requests = {object() for _ in range(16)}
+    for n in range(client.MAX_ACTIVE + client.MAX_WAITING):
+        assert client.add(_FakeRequest(curl=n)) is True
     request = _FakeRequest(curl='handle')
 
     assert client.add(request) is False
 
     assert request not in client.requests
-    assert client.curl.added == []
+    assert 'handle' not in client.curl.added
     # Reported from the main loop: get() connects the callbacks after add().
     assert request.failures == 0
     for func, args in idle:
         assert func(*args) is False
     assert request.failures == 1
+
+
+def _sent(client, count):
+    requests = [_FakeRequest(curl='handle %d' % n) for n in range(count)]
+    for request in requests:
+        assert client.add(request) is True
+    return requests
+
+
+def test_a_request_past_the_most_sent_at_once_waits_its_turn(monkeypatch):
+    # #4866: it was dropped, and its caller waited for good.
+    monkeypatch.setattr(GLib, 'timeout_add', lambda interval, func: None)
+    client = _client()
+    requests = _sent(client, client.MAX_ACTIVE + 2)
+    first, waiting = requests[0], requests[-2:]
+    assert client.curl.added == [r.curl for r in requests[:-2]]
+    assert set(waiting) <= client.requests
+
+    first.handle_result = lambda: None
+    client.curl.info_read_result = (0, [SimpleNamespace(request=first)], [])
+    client.curl.perform_result = (pycurl.E_MULTI_OK, 0)
+
+    assert client.perform() is True
+    assert client.curl.added[-1] == waiting[0].curl
+    assert waiting[1].curl not in client.curl.added
+    assert first not in client.requests
+
+
+def test_a_waiting_request_is_sent_when_one_sent_fails(monkeypatch):
+    monkeypatch.setattr(GLib, 'timeout_add', lambda interval, func: None)
+    client = _client()
+    requests = _sent(client, client.MAX_ACTIVE + 1)
+
+    handle = SimpleNamespace(request=requests[0])
+    client.curl.info_read_result = (0, [], [(handle, 7, 'refused')])
+    client.perform()
+
+    assert client.curl.added[-1] == requests[-1].curl
+
+
+def test_a_request_made_in_a_reply_callback_counts_the_answered_one_gone(monkeypatch):
+    # With the queue full, the answered one's slot is the follow-up's.
+    monkeypatch.setattr(GLib, 'timeout_add', lambda interval, func: None)
+    client = _client()
+    requests = _sent(client, client.MAX_ACTIVE + client.MAX_WAITING)
+    added = []
+    requests[0].handle_result = lambda: added.append(client.add(_FakeRequest(curl='follow-up')))
+    client.curl.info_read_result = (0, [SimpleNamespace(request=requests[0])], [])
+
+    client.perform()
+
+    assert added == [True]
+
+
+def test_the_pump_stops_once_the_waiting_ones_are_answered(monkeypatch):
+    monkeypatch.setattr(GLib, 'timeout_add', lambda interval, func: None)
+    client = _client()
+    requests = _sent(client, client.MAX_ACTIVE + 1)
+    for request in requests:
+        request.handle_result = lambda: None
+
+    client.curl.info_read_result = (0, [SimpleNamespace(request=r) for r in requests[:-1]], [])
+    assert client.perform() is True
+    client.curl.info_read_result = (0, [SimpleNamespace(request=requests[-1])], [])
+    assert client.perform() is False
+
+    assert client.requests == set()
+    assert client.running is False
 
 
 def test_add_queues_the_request_and_starts_the_pump(monkeypatch):

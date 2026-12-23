@@ -1837,6 +1837,17 @@ jobs:
             test=skipped
           fi
           echo "macos-scope: $SCOPE (full=$FULL, tested=$TESTED), test-macos: $TEST (expected $test), build-macos-app: $BUILD (expected $build)"
+          # A cancelled test-macos, or on a pull request or in the merge
+          # queue a cancelled build-macos-app, is left to the leg check
+          # below; a leg no runner picked up makes it abandoned.
+          if [ "$test" = success ]; then
+            case $TEST in cancelled | abandoned) TEST=success ;; esac
+          fi
+          case $GITHUB_EVENT_NAME in pull_request | merge_group)
+            if [ "$build" = success ]; then
+              case $BUILD in cancelled | abandoned) BUILD=success ;; esac
+            fi ;;
+          esac
           if [ "$SCOPE" != success ] || [ "$TEST" != "$test" ] || [ "$BUILD" != "$build" ]; then
             echo "::error::test-macos or build-macos-app did not succeed."
             exit 1
@@ -1859,6 +1870,11 @@ jobs:
             && needs.macos-scope.outputs.tested == 'true'
             && '{"build-macos-app": {}}'
             || '{"test-macos": {}, "build-macos-app": {}}' }}
+          # GitHub cancels a macOS leg no runner picked up; that leg only
+          # warns. main and tags still need every build-macos-app leg.
+          allow-unstarted: >-
+            ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+            && 'test-macos build-macos-app' || 'test-macos' }}
 
   publish-translation-progress:
     # The "Translate Virtaal" page on gh-pages reads progress.json from
@@ -2395,8 +2411,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Fail if any required job failed
+        # A cancelled test-macos is left to the leg check below, when
+        # that checks it.
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          TESTED: ${{ github.event_name == 'push' && needs.macos-scope.outputs.tested == 'true' }}
         run: |
-          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+          if jq -e 'to_entries | any(.value.result == "failure" or (.value.result == "cancelled" and (.key != "test-macos" or env.TESTED == "true")))' <<<"$NEEDS" >/dev/null; then
             echo "::error::One or more required jobs did not succeed."
             exit 1
           fi
@@ -2420,6 +2441,7 @@ jobs:
         uses: $/.github/actions/job-legs
         with:
           needs: ${{ steps.legs.outputs.needs }}
+          allow-unstarted: test-macos
 
   release:
     # Fires only on a v* tag push. Deliberately depends on the

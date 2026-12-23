@@ -28,6 +28,18 @@ def _shown(text):
     return shown, shown != text
 
 
+def _list_top(widget):
+    """The screen y of the top of the unit list widget is in, or None."""
+    treeview = widget.get_ancestor(Gtk.TreeView)
+    area = treeview.get_parent() if treeview is not None else None
+    toplevel = area.get_toplevel() if area is not None else None
+    window = toplevel.get_window() if toplevel is not None else None
+    position = area.translate_coordinates(toplevel, 0, 0) if window is not None else None
+    if position is None:
+        return None
+    return window.get_origin().y + position[1]
+
+
 class TMWindow(Gtk.Window):
     """Constructs the main TM window and all its children."""
 
@@ -186,8 +198,11 @@ class TMWindow(Gtk.Window):
 
         if geom is not None:
             x = max(geom.x, min(x, geom.x + geom.width - width))
+            # Above, stay in the unit list: off the menus and any notice bar.
+            list_top = _list_top(widget)
+            top = geom.y if list_top is None else max(geom.y, list_top)
             room_below = geom.y + geom.height - below_y
-            room_above = above_bottom - geom.y
+            room_above = above_bottom - top
             min_height = min(height, self.MIN_HEIGHT)
             if height <= room_below:
                 y = below_y
@@ -198,12 +213,12 @@ class TMWindow(Gtk.Window):
                 # matches scroll) rather than clamp it over the unit.
                 if room_above > room_below:
                     height = room_above
-                    y = geom.y
+                    y = top
                 else:
                     height = room_below
                     y = below_y
             else:
-                y = max(geom.y, min(below_y, geom.y + geom.height - height))
+                y = max(top, min(below_y, geom.y + geom.height - height))
 
         # GTK keeps a window that may show a scroll bar at least as tall as
         # the scroll bar, which leaves white below a short row: hide it when

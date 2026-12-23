@@ -312,6 +312,23 @@ def test_update_geometry_flips_above_the_source_when_there_is_no_room_below():
     window.destroy()
 
 
+def test_update_geometry_stays_below_the_top_of_the_unit_list(monkeypatch):
+    # A notice bar above the list, such as crash recovery's, stays uncovered.
+    window, source, target = _make_source_and_target('bottom')
+    tmwindow = _make_tmwindow_with_matches(n=3)
+    list_top = _top(source) - 20
+    monkeypatch.setattr(tmwidgets, '_list_top', lambda widget: list_top, raising=False)
+
+    tmwindow.update_geometry(target)
+    _process_events()
+
+    top, _bottom_y = _popup_span(tmwindow)
+    assert top >= list_top
+
+    tmwindow.destroy()
+    window.destroy()
+
+
 # Too many matches to fit above or below a unit in a short window: the
 # popup must shrink rather than cover the unit.
 

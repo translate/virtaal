@@ -1,14 +1,14 @@
 {
  "format": 1,
- "generated": "2026-12-19T02:19:48Z",
- "commit": "3d7501ffed7e26a21c4330cb29f40286404da99b",
+ "generated": "2026-12-23T16:25:00Z",
+ "commit": "5ed6a03cb825504ca898f6b16d28d2184201f39a",
  "tolerance": 3,
  "fifty_percent_until": "1.1",
  "libraries": true,
  "totals": {
   "core": 109,
   "rest": 89,
-  "level2": 243,
+  "level2": 242,
   "level3": 145
  },
  "languages": [
@@ -41,7 +41,7 @@
    "core_missing": 39,
    "rest_missing": 13,
    "needed": 49,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -52,7 +52,7 @@
    "core_missing": 26,
    "rest_missing": 9,
    "needed": 32,
-   "level2_missing": 126,
+   "level2_missing": 125,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -129,7 +129,7 @@
    "core_missing": 26,
    "rest_missing": 8,
    "needed": 31,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -140,7 +140,7 @@
    "core_missing": 26,
    "rest_missing": 8,
    "needed": 31,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -151,7 +151,7 @@
    "core_missing": 26,
    "rest_missing": 9,
    "needed": 32,
-   "level2_missing": 90,
+   "level2_missing": 89,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -173,7 +173,7 @@
    "core_missing": 37,
    "rest_missing": 8,
    "needed": 42,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -195,7 +195,7 @@
    "core_missing": 40,
    "rest_missing": 11,
    "needed": 48,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 56,
    "ships": "50%"
   },
@@ -206,7 +206,7 @@
    "core_missing": 26,
    "rest_missing": 8,
    "needed": 31,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -217,7 +217,7 @@
    "core_missing": 26,
    "rest_missing": 8,
    "needed": 31,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -239,7 +239,7 @@
    "core_missing": 32,
    "rest_missing": 9,
    "needed": 38,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -250,7 +250,7 @@
    "core_missing": 26,
    "rest_missing": 9,
    "needed": 32,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -305,7 +305,7 @@
    "core_missing": 36,
    "rest_missing": 9,
    "needed": 42,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -316,7 +316,7 @@
    "core_missing": 32,
    "rest_missing": 8,
    "needed": 37,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -327,7 +327,7 @@
    "core_missing": 26,
    "rest_missing": 9,
    "needed": 32,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -338,7 +338,7 @@
    "core_missing": 26,
    "rest_missing": 8,
    "needed": 31,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -360,7 +360,7 @@
    "core_missing": 26,
    "rest_missing": 9,
    "needed": 32,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -371,7 +371,7 @@
    "core_missing": 27,
    "rest_missing": 8,
    "needed": 32,
-   "level2_missing": 126,
+   "level2_missing": 125,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -382,7 +382,7 @@
    "core_missing": 37,
    "rest_missing": 8,
    "needed": 42,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -393,7 +393,7 @@
    "core_missing": 26,
    "rest_missing": 8,
    "needed": 31,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -459,7 +459,7 @@
    "core_missing": 26,
    "rest_missing": 8,
    "needed": 31,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   },
@@ -470,10 +470,10 @@
    "core_missing": 36,
    "rest_missing": 9,
    "needed": 42,
-   "level2_missing": 123,
+   "level2_missing": 122,
    "level3_missing": 55,
    "ships": "50%"
   }
  ],
- "packs": "https://github.com/translate/virtaal/actions/runs/50430438526"
+ "packs": "https://github.com/translate/virtaal/actions/runs/51374766086"
 }

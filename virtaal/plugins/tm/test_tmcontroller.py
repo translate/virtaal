@@ -48,6 +48,24 @@ def _tmmodel(display_name='Some TM'):
     return SimpleNamespace(display_name=display_name)
 
 
+def test_a_late_reply_for_the_unit_left_behind_shows_nothing():
+    # #4797: moving to a translated unit clears the suggestions; a reply
+    # for the earlier unit's query still showed them.
+    controller = _make_controller(current_query='hello')
+    controller.unit = SimpleNamespace(istranslated=lambda: True, hasplural=lambda: False)
+    controller._delay_id = None
+    controller.view.active = True
+    controller.view.clear = lambda: None
+
+    controller.update_suggestions()
+    controller.accept_response(
+        _tmmodel(), 'hello', [{'source': 'hello', 'target': 'hallo', 'quality': 90}]
+    )
+
+    assert controller.matches == []
+    assert controller.displayed == []
+
+
 def test_accept_response_ignores_a_response_after_the_file_was_closed():
     controller = _make_controller(storecursor=None)
 
@@ -661,7 +679,7 @@ def _controller_for_start_query(**overrides):
         storecursor=SimpleNamespace(deref=lambda: pytest.fail('must not re-derive a cached unit')),
         **overrides,
     )
-    controller.view = SimpleNamespace(hide=lambda: None)
+    controller.view = SimpleNamespace(clear=lambda: None)
     return controller
 
 
@@ -695,7 +713,7 @@ def test_start_query_derives_the_unit_from_the_cursor_when_none_cached(monkeypat
     controller.main_controller = SimpleNamespace(
         unit_controller=SimpleNamespace(view=SimpleNamespace(connect=lambda *a: 'sig'))
     )
-    controller.view = SimpleNamespace(hide=lambda: None)
+    controller.view = SimpleNamespace(clear=lambda: None)
 
     controller.start_query()
 
@@ -788,7 +806,7 @@ def _suggestions_controller(unit, active=True, summoned=False, isvisible=False):
         active=active,
         summoned=summoned,
         isvisible=isvisible,
-        hide=lambda: events.append('hide'),
+        clear=lambda: events.append('clear'),
         mnu_suggestions=SimpleNamespace(
             set_active=lambda v: pytest.fail('must not change the toggle')
         ),
@@ -800,9 +818,9 @@ def _suggestions_controller(unit, active=True, summoned=False, isvisible=False):
     'translated, active, expected',
     [
         (False, True, ['query']),
-        (True, True, ['hide']),  # translated units only get suggestions on request
-        (False, False, ['hide']),
-        (True, False, ['hide']),
+        (True, True, ['clear']),  # translated units only get suggestions on request
+        (False, False, ['clear']),
+        (True, False, ['clear']),
     ],
 )
 def test_on_cursor_changed_never_changes_the_toggle(translated, active, expected):
@@ -829,7 +847,7 @@ def test_a_locked_trados_segment_gets_no_suggestions_unasked():
 
     controller.update_suggestions()
 
-    assert events == ['hide']
+    assert events == ['clear']
 
 
 @pytest.mark.parametrize('active', [True, False])
@@ -925,10 +943,10 @@ def _controller_with_nplurals(nplurals, unit):
         (('een', ''), 2, ['query']),
         (('', 'twee'), 2, ['query']),
         (('een', 'twee'), 3, ['query']),  # a form the file doesn't store yet
-        (('een', 'twee'), 2, ['hide']),
-        (('een', 'twee', ''), 2, ['hide']),  # a stored form the editor doesn't show
-        (('een', 'twee'), 0, ['hide']),  # no plural count known: the stored forms
-        (('1', '2', '3', '4', '5', '6'), 7, ['hide']),  # the editor shows six forms at most
+        (('een', 'twee'), 2, ['clear']),
+        (('een', 'twee', ''), 2, ['clear']),  # a stored form the editor doesn't show
+        (('een', 'twee'), 0, ['clear']),  # no plural count known: the stored forms
+        (('1', '2', '3', '4', '5', '6'), 7, ['clear']),  # the editor shows six forms at most
     ],
 )
 def test_a_plural_unit_with_an_empty_form_gets_suggestions(make_unit, forms, nplurals, expected):

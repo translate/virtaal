@@ -349,6 +349,10 @@ or updates it without one if the copy can't be made.
 An older Virtaal can still use the updated file, and the copy can be deleted
 once you no longer need it.
 
+If ``tm.db`` can't be read, Virtaal moves it aside as ``tm-damaged.db`` (or
+``tm-damaged-2.db``, and so on, if that name is taken) and starts a new one,
+and says where the old file went.
+
 It is safe to delete and/or rename the file.
 
 .. _using_virtaal#trados:

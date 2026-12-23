@@ -2576,6 +2576,13 @@ msgstr ""
 
 #: virtaal/views/mainview.py
 #, python-format
+msgid ""
+"Your translation memory could not be read, so Virtaal started a new one. The "
+"old file was kept at: %s"
+msgstr ""
+
+#: virtaal/views/mainview.py
+#, python-format
 msgid "Couldn't open '%(file)s': %(reason)s"
 msgstr ""
 

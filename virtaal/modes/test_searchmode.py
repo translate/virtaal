@@ -738,24 +738,32 @@ def test_on_close_search_ignores_a_call_when_not_the_current_mode():
 
 def test_on_close_search_returns_to_the_default_mode_without_a_previous_one():
     mode = SearchMode.__new__(SearchMode)
-    mode.controller = SimpleNamespace(current_mode=mode, previous_mode=None)
     calls = []
-    mode.controller.select_default_mode = lambda: calls.append(True)
+    mode.controller = SimpleNamespace(
+        current_mode=mode,
+        previous_mode=None,
+        select_default_mode=lambda: calls.append('default'),
+        _focus_translation=lambda: calls.append('focus'),
+    )
 
     assert mode._on_close_search() is True
-    assert calls == [True]
+    # Enter then moves on from the unit (#5359).
+    assert calls == ['default', 'focus']
 
 
 def test_on_close_search_returns_to_the_mode_used_before_searching():
     mode = SearchMode.__new__(SearchMode)
     incomplete = object()
-    selected = []
+    calls = []
     mode.controller = SimpleNamespace(
-        current_mode=mode, previous_mode=incomplete, select_mode=selected.append
+        current_mode=mode,
+        previous_mode=incomplete,
+        select_mode=calls.append,
+        _focus_translation=lambda: calls.append('focus'),
     )
 
     assert mode._on_close_search() is True
-    assert selected == [incomplete]
+    assert calls == [incomplete, 'focus']
 
 
 # _on_replace_clicked() #

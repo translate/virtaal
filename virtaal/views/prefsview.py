@@ -268,12 +268,19 @@ class PreferencesView(BaseView, GObjectWrapper):
         # show() explicitly first, run() alone doesn't guarantee that.
         self._widgets['dialog'].show()
         self._widgets['dialog'].present()
+        self._focus_tabs()
         transient_for = self._widgets['dialog'].get_transient_for()
         self._widgets['dialog'].run()
         self._widgets['dialog'].hide()
         if transient_for is not None:
             GLib.idle_add(transient_for.present)
         self.emit('prefs-done')
+
+    def _focus_tabs(self):
+        """Focus the tabs, on the page shown last: Left and Right switch
+        pages, Down and Tab go into the page. The dialog is only hidden on
+        closing, and would keep the focus on Close, where Enter closes it."""
+        self.gui.get_object('notebook1').grab_focus()
 
     # EVENT HANDLERS #
     def _on_placeable_toggled(self, sview, item):

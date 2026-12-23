@@ -39,6 +39,7 @@ def test_run_restores_the_parents_focus_on_close(monkeypatch):
     view.plugins_select = _FakeSelectView()
     view.controller = type('_FakeController', (), {'update_prefs_gui_data': lambda self: None})()
     view.emit = lambda *args: None
+    view._focus_tabs = lambda: None
     calls = []
     monkeypatch.setattr(dialog, 'run', lambda: Gtk.ResponseType.CLOSE)
     monkeypatch.setattr(parent, 'present', lambda: calls.append('parent'))
@@ -594,6 +595,38 @@ def test_show_initialises_the_gui_on_first_call(monkeypatch):
     view.show()
 
     assert view._widgets  # _init_gui() populated it
+
+
+def _focus_on_reopening(monkeypatch, page_of):
+    """The focus when Preferences reopens on the page C{page_of(view)}
+    after it was closed with a click on Close."""
+    view = _load_full_view(monkeypatch)
+    view.controller.update_prefs_gui_data = lambda: None
+    view.emit = lambda *args: None
+    monkeypatch.setattr(prefsview.GLib, 'idle_add', lambda func, *args: None)
+    dialog = view._widgets['dialog']
+    focused = []
+    monkeypatch.setattr(dialog, 'run', lambda: focused.append(dialog.get_focus()))
+    notebook = view.gui.get_object('notebook1')
+    view.show()
+    notebook.set_current_page(page_of(view))
+    view.gui.get_object('btn_close1').grab_focus()
+
+    view.show()
+
+    assert focused[0] is notebook  # on first opening too
+    return view, focused[-1]
+
+
+@pytest.mark.parametrize('page', [0, 1, 2])
+def test_preferences_reopen_with_the_focus_on_the_tabs(monkeypatch, page):
+    # #5306: on Close, Enter closed it again; on the tabs, Left/Right switch
+    # pages and Down goes into the page.
+    view, focus = _focus_on_reopening(monkeypatch, lambda view: page)
+
+    assert focus is view.gui.get_object('notebook1')
+    assert focus is not view.gui.get_object('btn_close1')
+    assert view.gui.get_object('notebook1').get_current_page() == page
 
 
 def test_on_placeable_toggled_enables_the_parser(monkeypatch):

@@ -177,7 +177,7 @@ def test_v2_matches_are_scored_on_the_raw_text():
     model, emitted = _v2_model()
 
     model.query(None, SimpleNamespace(source=QUERY))
-    model.tmclient.sent[0].reply({'abstraction': ABSTRACTION_VERSION, 'matches': [dict(STORED)]})
+    model.tmclient.sent[0].reply([dict(STORED)])
 
     [(query_str, [match])] = emitted
     assert query_str == QUERY
@@ -195,7 +195,7 @@ def test_a_v2_reply_after_the_cache_is_cleared_is_not_cached():
 
     model.query(None, SimpleNamespace(source=QUERY))
     model.cache = {}
-    model.tmclient.sent[0].reply({'matches': [dict(STORED)]})
+    model.tmclient.sent[0].reply([dict(STORED)])
 
     assert model.cache == {}
 
@@ -204,7 +204,7 @@ def test_v2_matches_below_the_minimum_are_dropped():
     model, emitted = _v2_model(min_quality=100)
 
     model.query(None, SimpleNamespace(source=QUERY))
-    model.tmclient.sent[0].reply({'matches': [dict(STORED)]})
+    model.tmclient.sent[0].reply([dict(STORED)])
 
     assert emitted == []
     assert model.cache == {QUERY: None}
@@ -212,7 +212,7 @@ def test_v2_matches_below_the_minimum_are_dropped():
 
 @pytest.mark.parametrize(
     'reply',
-    [[dict(STORED)], {'matches': None}, {'matches': [{'source': 1, 'target': 'x'}]}, 'oops'],
+    [{'matches': [dict(STORED)]}, None, [{'source': 1, 'target': 'x'}], ['oops'], 'oops'],
 )
 def test_a_v2_reply_of_another_shape_is_no_matches(reply):
     model, emitted = _v2_model()
@@ -337,7 +337,7 @@ def test_prefetch_uses_v2():
     model, _emitted = _v2_model()
 
     model.prefetch(SimpleNamespace(source=QUERY))
-    model.tmclient.sent[0].reply({'matches': [dict(STORED)]})
+    model.tmclient.sent[0].reply([dict(STORED)])
     model.query(None, SimpleNamespace(source=QUERY))
 
     assert [r.api for r in model.tmclient.sent] == ['v2']

@@ -119,10 +119,9 @@ class TMModel(remotetm.TMModel):
 
     def _handle_v2_matches(self, widget, query_str, reply, cache=None, client=None):
         """Score the v2 matches, which the server scored on their abstracts,
-        on query_str and pass them on as v1 matches."""
-        matches = []
-        if isinstance(reply, dict) and isinstance(reply.get('matches'), list):
-            matches = reply['matches']
+        on query_str and pass them on as v1 matches. The reply is a list of
+        matches, as v1's is."""
+        matches = reply if isinstance(reply, list) else []
         min_quality = getattr(self.controller, 'min_quality', 0)
         scored = []
         for match in matches:

@@ -11,6 +11,7 @@ crash or a shutdown would end it."""
 
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -171,9 +172,11 @@ class _Launcher:
         self.report = str(tmp_path / 'report')
         self.root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-    def run(self, steps, *args):
+    def run(self, steps, *args, bus=None):
         env = dict(
             os.environ,
+            # No session manager unless the test brings one.
+            DBUS_SESSION_BUS_ADDRESS=bus or 'disabled:',
             HOME=str(self.home),
             XDG_CONFIG_HOME=str(self.home / '.config'),
             XDG_STATE_HOME=str(self.state),
@@ -313,3 +316,96 @@ def test_sigterm_quits_without_a_dialog_and_resumes_with_the_edits(launcher):
         'Restored 2 unsaved units from your last session.'
     ]
     assert resumed['modified']
+
+
+# A stand-in GNOME session manager in a process of its own: it ends the
+# session a few seconds after Virtaal registers, as a logout does.
+SESSION_MANAGER = textwrap.dedent(
+    r'''
+    import os, sys
+    from gi.repository import Gio, GLib
+    sys.path.insert(0, sys.argv[2])
+    from virtaal.support.test_sessionclient import CLIENT_PATH, FakeSessionManager
+
+    connection = Gio.DBusConnection.new_for_address_sync(
+        sys.argv[1],
+        Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT
+        | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION,
+        None,
+        None,
+    )
+    manager = FakeSessionManager(connection)
+    # It owns the bus name now: Virtaal may start.
+    print('ready', flush=True)
+    loop = GLib.MainLoop()
+
+    def end_session():
+        manager.emit('QueryEndSession', 1)
+        GLib.timeout_add(1000, lambda: manager.emit('EndSession', 0) or False)
+        GLib.timeout_add(5000, loop.quit)
+        return False
+
+    def wait_for_edits():
+        # The driver reports once the edits are typed.
+        if 'RegisterClient' in manager.methods() and os.path.exists(sys.argv[3]):
+            GLib.timeout_add(500, end_session)
+            return False
+        return True
+
+    GLib.timeout_add(100, wait_for_edits)
+    GLib.timeout_add(60000, loop.quit)
+    loop.run()
+    print(' '.join(manager.methods()))
+    '''
+)
+
+
+@pytest.mark.skipif(not shutil.which('dbus-daemon'), reason='needs dbus-daemon')
+def test_a_logout_keeps_the_edits_and_resumes_silently(launcher, tmp_path):
+    from virtaal.support.test_sessionclient import PrivateBus
+
+    bus = PrivateBus()
+    try:
+        script = tmp_path / 'session_manager.py'
+        script.write_text(SESSION_MANAGER, encoding='utf-8')
+        manager = subprocess.Popen(
+            [sys.executable, str(script), bus.address, launcher.root, launcher.report + '.typed'],
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            assert manager.stdout.readline().strip() == 'ready'
+            po = str(launcher.po)
+            steps = [
+                ['goto', 1],
+                ['offset', 4],
+                ['type', ' nou'],
+                ['report', 'typed'],
+                ['wait', 60],
+            ]
+
+            proc = launcher.run(steps, po, bus=bus.address)
+            calls = manager.communicate(timeout=30)[0].split()
+        finally:
+            if manager.poll() is None:
+                manager.kill()
+            manager.wait()
+            manager.stdout.close()
+    finally:
+        bus.close()
+
+    # Quit by the session's end, before the watchdog's exit 3.
+    assert proc.returncode == 0, proc.stderr[-2000:]
+    assert calls[:1] == ['RegisterClient']
+    assert calls.count('EndSessionResponse') == 2
+    assert launcher.session()['end_reason'] == 'os-shutdown'
+    copies = list((launcher.home / '.virtaal' / 'unsaved').glob('*-open.po'))
+    assert len(copies) == 1
+
+    launcher.run([['report', 'resumed'], ['kill']])
+
+    resumed = launcher.read('resumed')
+    assert resumed['targets'][1] == 'Maak nou toe'
+    assert [n['text'] for n in resumed['notices']] == [
+        'Restored 1 unsaved unit from your last session.'
+    ]

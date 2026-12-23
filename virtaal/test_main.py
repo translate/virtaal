@@ -364,6 +364,140 @@ def test_a_signal_that_asks_leaves_the_recovery_slot_to_the_quit(monkeypatch, si
     assert ('end', 'signal') not in calls
 
 
+# Virtaal._join_desktop_session() #
+
+
+class _FakeQuitSignal:
+    def __init__(self):
+        self.handlers = []
+
+    def connect(self, signal, handler):
+        self.handlers.append(handler)
+
+    def emit_quit(self):
+        for handler in self.handlers:
+            handler(self)
+
+
+def _joined_session(monkeypatch, copied=True):
+    """A Virtaal on Linux registered with a fake session manager."""
+    monkeypatch.setattr(platform, 'is_windows', False)
+    monkeypatch.setattr(platform, 'is_mac', False)
+    clients = []
+
+    class _FakeSessionClient:
+        unregistered = False
+
+        @classmethod
+        def register(cls, app_id, on_query_end, on_end, on_cancel):
+            client = cls()
+            client.app_id = app_id
+            client.callbacks = (on_query_end, on_end, on_cancel)
+            clients.append(client)
+            return client
+
+        def unregister(self):
+            self.unregistered = True
+
+    monkeypatch.setattr('virtaal.support.sessionclient.SessionClient', _FakeSessionClient)
+    idle = []
+    monkeypatch.setattr(
+        'virtaal.main.GLib', SimpleNamespace(idle_add=idle.append, SOURCE_REMOVE=False)
+    )
+    calls = []
+    v = Virtaal.__new__(Virtaal)
+    v.main_controller = _FakeQuitSignal()
+    v.main_controller.quit = lambda force=False: calls.append(('quit', force))
+    v.main_controller.store_controller = SimpleNamespace(
+        save_unsaved_copies=lambda: calls.append('copy') or copied
+    )
+    v.main_controller.recovery_controller = SimpleNamespace(
+        end_session=lambda reason: calls.append(('end', reason)),
+        cancel_end_session=lambda: calls.append('cancel'),
+    )
+    v._join_desktop_session()
+    return v, clients, calls, idle
+
+
+@pytest.mark.parametrize('system', ['is_windows', 'is_mac'])
+def test_join_desktop_session_is_linux_only(monkeypatch, system):
+    monkeypatch.setattr(platform, 'is_windows', system == 'is_windows')
+    monkeypatch.setattr(platform, 'is_mac', system == 'is_mac')
+    monkeypatch.setattr(
+        'virtaal.support.sessionclient.SessionClient.register',
+        lambda *args: pytest.fail('must not register'),
+    )
+
+    Virtaal.__new__(Virtaal)._join_desktop_session()
+
+
+def test_a_queried_logout_keeps_the_work_once(monkeypatch):
+    _v, [client], calls, _idle = _joined_session(monkeypatch)
+    on_query_end, _on_end, _on_cancel = client.callbacks
+
+    on_query_end()
+    on_query_end()
+
+    assert client.app_id == 'io.github.translate.Virtaal'
+    assert calls == ['copy', ('end', 'os-shutdown')]
+
+
+def test_a_failed_copy_still_keeps_the_recovery_slot(monkeypatch):
+    _v, [client], calls, _idle = _joined_session(monkeypatch, copied=False)
+
+    client.callbacks[0]()
+
+    assert calls == ['copy', ('end', 'os-shutdown')]
+
+
+def test_the_session_end_quits_without_asking(monkeypatch):
+    _v, [client], calls, idle = _joined_session(monkeypatch)
+
+    client.callbacks[0]()
+    client.callbacks[1]()
+    [quit_now] = idle
+    quit_now()
+
+    assert calls == ['copy', ('end', 'os-shutdown'), ('quit', True)]
+
+
+def test_a_stop_with_no_query_first_still_keeps_the_work(monkeypatch):
+    _v, [client], calls, idle = _joined_session(monkeypatch)
+
+    client.callbacks[1]()
+    idle[0]()
+
+    assert calls == ['copy', ('end', 'os-shutdown'), ('quit', True)]
+
+
+def test_a_cancelled_logout_goes_back_to_normal(monkeypatch):
+    _v, [client], calls, _idle = _joined_session(monkeypatch)
+    on_query_end, _on_end, on_cancel = client.callbacks
+
+    on_query_end()
+    on_cancel()
+    on_query_end()
+
+    assert calls == ['copy', ('end', 'os-shutdown'), 'cancel', 'copy', ('end', 'os-shutdown')]
+
+
+def test_a_quit_the_user_asked_for_leaves_the_session(monkeypatch):
+    v, [client], _calls, _idle = _joined_session(monkeypatch)
+
+    v.main_controller.emit_quit()
+
+    assert client.unregistered
+
+
+def test_a_quit_at_logout_stays_registered_to_the_end(monkeypatch):
+    v, [client], _calls, _idle = _joined_session(monkeypatch)
+
+    client.callbacks[0]()
+    v.main_controller.emit_quit()
+
+    assert not client.unregistered
+
+
 # Virtaal._open_with_file() / ._open_with_welcome() #
 
 
@@ -760,6 +894,7 @@ def _stub_virtaal_construction(monkeypatch, startupfile_exists=True, resume_file
     monkeypatch.setattr('virtaal.support.crash_dialog.install', lambda: None)
     monkeypatch.setattr('gc.disable', lambda: None)
     monkeypatch.setattr(Virtaal, '_install_signal_handlers', lambda self: None)
+    monkeypatch.setattr(Virtaal, '_join_desktop_session', lambda self: None)
     monkeypatch.setattr(main_module, '_Deferer', _FakeDeferer)
     monkeypatch.setattr('os.path.exists', lambda path: startupfile_exists)
 

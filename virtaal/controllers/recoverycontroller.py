@@ -514,6 +514,14 @@ class RecoveryController:
     _ending = False
 
     @_guarded
+    def cancel_end_session(self):
+        """A logout end_session() was called off: back to normal."""
+        self._ending = False
+        if self.slot is not None:
+            self.slot.data['end_reason'] = None
+            self._write()
+
+    @_guarded
     def _on_quit(self, main_controller):
         if self._ending:
             self._cancel_debounce()

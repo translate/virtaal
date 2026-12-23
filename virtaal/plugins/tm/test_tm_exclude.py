@@ -60,8 +60,10 @@ class _Model:
         else:
             on_done()
 
-    def push_store(self, store_controller):
+    def push_store(self, store_controller, on_done=None):
         self.pushed.append(store_controller.filename)
+        if on_done is not None:
+            on_done()
 
 
 def _labels(mainview):
@@ -73,8 +75,10 @@ def _tmview(store_controller=None):
     view.controller = SimpleNamespace(
         main_controller=SimpleNamespace(
             view=_MainView(), store_controller=store_controller or _StoreController()
-        )
+        ),
+        changed=[],
     )
+    view.controller.local_tm_changed = lambda: view.controller.changed.append(True)
     view.mnu_suggestions = Gtk.CheckMenuItem()
     view.mnu_summon = Gtk.MenuItem()
     view.hide = lambda: None
@@ -285,6 +289,7 @@ def test_a_tm_that_never_answers_leaves_the_item_usable():
     _untick(view)
     assert view.mnu_add_on_save.get_active()
     assert mainview.errors == ["Couldn't remove 'af.po' from the translation memory."]
+    assert view.controller.changed == []
 
 
 def test_saving_under_another_name_asks_about_the_new_file():
@@ -334,9 +339,12 @@ def test_unticking_a_file_that_added_translations_asks_first(accept):
     if accept:
         assert model.set == [('/home/user/af.po', True)]
         assert not view.mnu_add_on_save.get_active()
+        # The open unit's suggestions may have come from the file.
+        assert view.controller.changed == [True]
     else:
         assert model.set == []
         assert view.mnu_add_on_save.get_active()
+        assert view.controller.changed == []
 
 
 @pytest.mark.parametrize('fail_status', [True, False])
@@ -351,6 +359,7 @@ def test_unticking_when_the_tm_fails_ticks_it_again_and_says_so(fail_status):
 
     assert view.mnu_add_on_save.get_active()
     assert mainview.errors == ["Couldn't remove 'af.po' from the translation memory."]
+    assert view.controller.changed == []
 
 
 def test_ticking_a_saved_file_again_adds_it_now():
@@ -363,6 +372,7 @@ def test_ticking_a_saved_file_again_adds_it_now():
     assert model.set == [('/home/user/af.po', False)]
     assert model.pushed == ['/home/user/af.po']
     assert mainview.notices == []
+    assert view.controller.changed == [True]
 
 
 def test_ticking_a_changed_file_again_adds_it_on_save():
@@ -375,6 +385,7 @@ def test_ticking_a_changed_file_again_adds_it_on_save():
     assert model.set == [('/home/user/af.po', False)]
     assert model.pushed == []
     assert mainview.notices == ["'af.po' will be added to the translation memory when you save it."]
+    assert view.controller.changed == []
 
 
 def test_ticking_when_the_tm_fails_unticks_it_again_and_says_so():
@@ -518,6 +529,25 @@ def test_unticking_and_ticking_again_with_the_real_local_tm(tmp_path, monkeypatc
         assert units() == 2
         assert app.tmdb.translate_unit('Open', 'en', 'af')[0]['target'] == 'Maak oop'
         assert mainview.errors == []
+
+        # Called once the server has it, also when a later save takes
+        # its place in the queue.
+        pushed = []
+        model.push_store(store_controller)
+        model.push_store(store_controller, lambda: pushed.append(units()))
+        model.push_store(store_controller)
+        assert pushed == []
+        send_all()
+        assert pushed == [2]
+
+        # And when it waits for the server to start.
+        client = model.tmclient
+        model.tmclient, model._held_queries, model.tmserver = None, [], 'the-process'
+        model.push_store(store_controller, lambda: pushed.append('held'))
+        monkeypatch.setattr(tmclient, 'TMClient', lambda url, token: client)
+        model._tmserver_started('the-process', 'the-url', 'the-token')
+        send_all()
+        assert pushed == [2, 'held']
     finally:
         while test_tmserver._servers:
             test_tmserver._servers.pop().stop()

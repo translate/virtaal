@@ -64,7 +64,10 @@ def tm(tmp_path, monkeypatch):
     model.source_lang = 'en'
     model.target_lang = 'af'
     model.cache = {}
-    model.controller = SimpleNamespace(main_controller=SimpleNamespace(view=_MainView()))
+    model.controller = SimpleNamespace(
+        main_controller=SimpleNamespace(view=_MainView()), changed=[]
+    )
+    model.controller.local_tm_changed = lambda: model.controller.changed.append(True)
     model.tmclient = tmclient.TMClient('http://127.0.0.1:%d' % port, test_tmserver.TOKEN)
     requests = []
     monkeypatch.setattr(model.tmclient, 'add', lambda request: requests.append(request) or True)
@@ -244,6 +247,37 @@ def test_remove_after_confirming_removes_the_file_and_refreshes(tm, tmp_path, mo
     assert app.tmdb.translate_unit('cow', 'en', 'af') == []
     # other.po's stays.
     assert app.tmdb.translate_unit('cat', 'en', 'af')[0]['target'] == 'kat'
+    dialog.dialog.destroy()
+
+
+def test_remove_looks_the_open_unit_up_again_once(tm, tmp_path, monkeypatch):
+    app, model, pump = tm
+    _seed(app, tmp_path)
+    dialog = _open(model, pump)
+    monkeypatch.setattr(dialog, 'confirm_remove', lambda rows: True)
+    _select(dialog, 'af.po', 'project.zip:doc.po (file not found)')
+
+    dialog.dialog.response(RESPONSE_REMOVE)
+    assert model.controller.changed == []
+    pump()
+
+    # Its suggestions may have come from a removed file.
+    assert model.controller.changed == [True]
+    dialog.dialog.destroy()
+
+
+def test_a_failed_remove_leaves_the_suggestions_alone(tm, tmp_path, monkeypatch):
+    app, model, pump = tm
+    _seed(app, tmp_path)
+    dialog = _open(model, pump)
+    monkeypatch.setattr(dialog, 'confirm_remove', lambda rows: True)
+    _select(dialog, 'af.po')
+    app.tmdb.forget_store(os.path.join(str(tmp_path), 'af.po'), 'en', 'af')
+
+    dialog.dialog.response(RESPONSE_REMOVE)
+    pump()
+
+    assert model.controller.changed == []
     dialog.dialog.destroy()
 
 

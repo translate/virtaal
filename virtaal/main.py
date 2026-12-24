@@ -226,11 +226,10 @@ class Virtaal:
     def _join_desktop_session(self):
         """At a GNOME logout the display closes before any signal comes,
         and GTK ends the process with it: the session manager says so
-        first. Linux only."""
-        if platform.is_windows or platform.is_mac:
+        first. Windows ends the process with no signal at all: a hidden
+        window hears it first. Not macOS, whose quit handler is told."""
+        if platform.is_mac:
             return
-        from virtaal.cli import APP_ID
-        from virtaal.support.sessionclient import SessionClient
 
         kept = []
 
@@ -248,13 +247,25 @@ class Virtaal:
             on_query_end()
             GLib.idle_add(quit_now)
 
+        def on_end_now():
+            on_query_end()
+            quit_now()
+
         def on_cancel():
             kept.clear()
             recovery = getattr(self.main_controller, 'recovery_controller', None)
             if recovery is not None:
                 recovery.cancel_end_session()
 
-        session = SessionClient.register(APP_ID, on_query_end, on_end, on_cancel)
+        if platform.is_windows:
+            from virtaal.support.winsession import SessionWindow
+
+            session = SessionWindow.create(on_query_end, on_end_now, on_cancel)
+        else:
+            from virtaal.cli import APP_ID
+            from virtaal.support.sessionclient import SessionClient
+
+            session = SessionClient.register(APP_ID, on_query_end, on_end, on_cancel)
         if session is None:
             return
         self._session_client = session

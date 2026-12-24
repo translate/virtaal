@@ -379,9 +379,9 @@ class _FakeQuitSignal:
             handler(self)
 
 
-def _joined_session(monkeypatch, copied=True):
+def _joined_session(monkeypatch, copied=True, windows=False):
     """A Virtaal on Linux registered with a fake session manager."""
-    monkeypatch.setattr(platform, 'is_windows', False)
+    monkeypatch.setattr(platform, 'is_windows', windows)
     monkeypatch.setattr(platform, 'is_mac', False)
     clients = []
 
@@ -419,16 +419,71 @@ def _joined_session(monkeypatch, copied=True):
     return v, clients, calls, idle
 
 
-@pytest.mark.parametrize('system', ['is_windows', 'is_mac'])
-def test_join_desktop_session_is_linux_only(monkeypatch, system):
-    monkeypatch.setattr(platform, 'is_windows', system == 'is_windows')
-    monkeypatch.setattr(platform, 'is_mac', system == 'is_mac')
+def test_join_desktop_session_leaves_macos_to_its_quit_handler(monkeypatch):
+    monkeypatch.setattr(platform, 'is_windows', False)
+    monkeypatch.setattr(platform, 'is_mac', True)
     monkeypatch.setattr(
         'virtaal.support.sessionclient.SessionClient.register',
         lambda *args: pytest.fail('must not register'),
     )
 
     Virtaal.__new__(Virtaal)._join_desktop_session()
+
+
+def test_on_windows_the_session_end_quits_before_the_window_procedure_returns(monkeypatch):
+    windows = []
+
+    class _FakeSessionWindow:
+        unregistered = False
+
+        @classmethod
+        def create(cls, on_query_end, on_end, on_cancel):
+            window = cls()
+            window.callbacks = (on_query_end, on_end, on_cancel)
+            windows.append(window)
+            return window
+
+        def unregister(self):
+            self.unregistered = True
+
+    monkeypatch.setattr('virtaal.support.winsession.SessionWindow', _FakeSessionWindow)
+    monkeypatch.setattr(
+        'virtaal.support.sessionclient.SessionClient.register',
+        lambda *args: pytest.fail('no GNOME session manager on Windows'),
+    )
+    _v, _clients, calls, idle = _joined_session(monkeypatch, windows=True)
+    [window] = windows
+
+    window.callbacks[0]()
+    window.callbacks[1]()
+
+    # Not on an idle: Windows may end the process once WM_ENDSESSION returns.
+    assert idle == []
+    assert calls == ['copy', ('end', 'os-shutdown'), ('quit', True)]
+    _v.main_controller.emit_quit()
+    assert not window.unregistered
+
+
+def test_on_windows_a_quit_the_user_asked_for_closes_the_window(monkeypatch):
+    windows = []
+
+    class _FakeSessionWindow:
+        unregistered = False
+
+        @classmethod
+        def create(cls, *callbacks):
+            windows.append(cls())
+            return windows[-1]
+
+        def unregister(self):
+            self.unregistered = True
+
+    monkeypatch.setattr('virtaal.support.winsession.SessionWindow', _FakeSessionWindow)
+    v, _clients, _calls, _idle = _joined_session(monkeypatch, windows=True)
+
+    v.main_controller.emit_quit()
+
+    assert windows[0].unregistered
 
 
 def test_a_queried_logout_keeps_the_work_once(monkeypatch):

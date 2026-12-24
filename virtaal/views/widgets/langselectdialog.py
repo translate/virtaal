@@ -5,10 +5,10 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
-from gi.repository import Gdk, GLib, GObject, Gtk
+from gi.repository import Gdk, GObject, Gtk
 
 from virtaal.common.utils import collation_key
-from virtaal.views.baseview import BaseView
+from virtaal.views.baseview import BaseView, run_dialog
 
 
 class LanguageSelectDialog:
@@ -141,15 +141,8 @@ class LanguageSelectDialog:
         self._select_lang(self.tvw_targetlang, tgtlang)
 
         self.tvw_targetlang.grab_focus()
-        # present() only raises/focuses an already-realized window -
-        # show() explicitly first, run() alone doesn't guarantee that.
-        self.dialog.show()
-        self.dialog.present()
-        transient_for = self.dialog.get_transient_for()
-        response = self.dialog.run() == Gtk.ResponseType.OK
+        response = run_dialog(self.dialog) == Gtk.ResponseType.OK
         self.dialog.hide()
-        if transient_for is not None:
-            GLib.idle_add(transient_for.present)
         return response
 
     def update_languages(self, langs):

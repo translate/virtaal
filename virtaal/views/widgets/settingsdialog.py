@@ -10,7 +10,9 @@ or a server's host, port and token (#1519, #1647)."""
 
 from collections import namedtuple
 
-from gi.repository import GLib, Gtk
+from gi.repository import Gtk
+
+from virtaal.views.baseview import run_dialog
 
 TEXT, SECRET, PORT = 'text', 'secret', 'port'
 
@@ -123,14 +125,9 @@ class SettingsDialog:
 
     def run(self):
         """@returns: The new values by config key, or C{None} if cancelled."""
-        self.dialog.show()
-        self.dialog.present()
-        transient_for = self.dialog.get_transient_for()
-        response = self.dialog.run()
+        response = run_dialog(self.dialog)
         values = self.get_values() if self.is_valid() else None
         self.dialog.destroy()
-        if transient_for is not None:
-            GLib.idle_add(transient_for.present)
         if response == Gtk.ResponseType.OK:
             return values
         return None

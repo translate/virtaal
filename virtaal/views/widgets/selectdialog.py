@@ -5,10 +5,11 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
-from gi.repository import GLib, GObject, Gtk
+from gi.repository import GObject, Gtk
 from gi.repository.GObject import TYPE_PYOBJECT
 
 from virtaal.common import GObjectWrapper
+from virtaal.views.baseview import run_dialog
 
 from .selectview import SelectView
 
@@ -84,12 +85,8 @@ class SelectDialog(GObjectWrapper):
         if isinstance(parent, Gtk.Widget):
             self.set_transient_for(parent)
         self.dialog.show_all()
-        self.dialog.present()
-        transient_for = self.dialog.get_transient_for()
-        self.response = self.dialog.run()
+        self.response = run_dialog(self.dialog)
         self.dialog.hide()
-        if transient_for is not None:
-            GLib.idle_add(transient_for.present)
         self.emit('selection-done', self.sview.get_all_items())
         return self.response
 

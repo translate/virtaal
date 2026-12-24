@@ -414,7 +414,10 @@ class _FakeConfirmDialog:
         self.props = SimpleNamespace(text=None, secondary_text=None)
 
     def set_transient_for(self, window):
-        pass
+        self._parent = window
+
+    def get_transient_for(self):
+        return self._parent
 
     def show(self):
         self.calls.append('show')
@@ -474,7 +477,10 @@ class _FakeMessageDialog:
         pass
 
     def set_transient_for(self, window):
-        pass
+        self._parent = window
+
+    def get_transient_for(self):
+        return self._parent
 
     def show(self):
         self.calls.append('show')

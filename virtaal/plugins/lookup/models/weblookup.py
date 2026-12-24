@@ -10,11 +10,11 @@ import re
 from os import path
 from urllib import parse
 
-from gi.repository import GLib, Gtk, Pango
+from gi.repository import Gtk, Pango
 
 from virtaal.common import pan_app
 from virtaal.plugins.lookup.models.baselookupmodel import BaseLookupModel
-from virtaal.views.baseview import BaseView
+from virtaal.views.baseview import BaseView, run_dialog
 from virtaal.views.widgets.util import entry_value, keep_one_line
 
 _PLACEHOLDER_RE = re.compile(r'%%|%\((query|querylang|nonquerylang|srclang|tgtlang)\)s')
@@ -361,13 +361,8 @@ class WebLookupConfigDialog:
         if isinstance(parent, Gtk.Widget):
             self.dialog.set_transient_for(parent)
 
-        self.dialog.show()
-        self.dialog.present()
-        transient_for = self.dialog.get_transient_for()
-        self.dialog.run()
+        run_dialog(self.dialog)
         self.dialog.hide()
-        if transient_for is not None:
-            GLib.idle_add(transient_for.present)
 
     # SIGNAL HANDLERS #
     def _lock_builtin_cell(self, column, cell, model, it, data=None):
@@ -451,13 +446,8 @@ class WebLookupAddDialog:
         self.ent_url_name.grab_focus()
         self._update_ok_sensitivity()
 
-        self.dialog.show()
-        self.dialog.present()
-        transient_for = self.dialog.get_transient_for()
-        response = self.dialog.run()
+        response = run_dialog(self.dialog)
         self.dialog.hide()
-        if transient_for is not None:
-            GLib.idle_add(transient_for.present)
 
         if response != Gtk.ResponseType.OK:
             return None

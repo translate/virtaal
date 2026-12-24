@@ -8,13 +8,13 @@
 import logging
 import os
 
+from translate.search.match import terminologymatcher
 from translate.storage import factory, po
 from translate.storage.placeables.terminology import TerminologyPlaceable
 
 from virtaal.common import pan_app
 from virtaal.plugins.terminology.models.basetermmodel import BaseTerminologyModel
 from virtaal.support import trados_compat  # noqa: F401 - applies its patch on import
-from virtaal.support.match_compat import terminologymatcher
 from virtaal.support.multiterm import MissingReaderError
 
 from .extendable import is_extendable

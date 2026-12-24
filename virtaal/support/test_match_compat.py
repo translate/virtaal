@@ -5,14 +5,12 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
-import importlib
-
 import pytest
 from translate.search import match
+from translate.search.match import terminologymatcher
 from translate.storage import po
 
-from virtaal.support import match_compat
-from virtaal.support.match_compat import matcher, terminologymatcher
+from virtaal.support.match_compat import matcher
 
 
 def _matched_quality(source, candidate_source):
@@ -80,7 +78,7 @@ def test_matches_orders_by_the_true_score_even_when_rounded_scores_tie():
 
 # translate/translate#3017: terminologymatcher appends the altered forms of
 # hyphenated or spaced terms unsorted, so its length binary search skipped
-# short terms once a file had any.
+# short terms once a file had any. Fixed in translate-toolkit 3.21.4.
 
 _TERMS = [
     'tab',
@@ -122,15 +120,3 @@ def test_terminologymatcher_keeps_altered_forms_after_their_originals():
 
     assert [len(s) for s in sources] == sorted((len(s) for s in sources), reverse=True)
     assert sources.index('add-on') < sources.index('add on')
-
-
-@pytest.mark.parametrize(
-    'module',
-    [
-        # autoterm and pontoon get theirs from the shared base.
-        'virtaal.plugins.terminology.cachedtermmodel',
-        'virtaal.plugins.terminology.models.localfile',
-    ],
-)
-def test_terminology_models_use_the_sorted_terminologymatcher(module):
-    assert importlib.import_module(module).terminologymatcher is match_compat.terminologymatcher

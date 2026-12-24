@@ -10,12 +10,12 @@ import shutil
 import subprocess
 from types import SimpleNamespace
 
+from translate.search.match import terminologymatcher
 from translate.storage import factory
 from translate.storage.placeables.terminology import TerminologyPlaceable
 
 from virtaal.common.configurable import Configurable
 from virtaal.plugins.terminology.models.localfile import TerminologyModel
-from virtaal.support.match_compat import terminologymatcher
 from virtaal.support.multiterm import MissingReaderError
 
 

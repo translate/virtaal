@@ -7,7 +7,7 @@
 
 """Compatibility shim around translate-toolkit's search.match matchers.
 
-Fixes three upstream bugs:
+Fixes two upstream bugs:
 
 - matcher.matches() keeps its top-N candidates in a min-heap of
   (similarity, candidate) tuples; on a similarity tie, heapq falls back
@@ -24,12 +24,7 @@ Fixes three upstream bugs:
   Round the score to a whole percent before it reaches buildunits(), so
   the note has no decimal point left to confuse the regex - #3706.
 
-- terminologymatcher.inittm() appends the altered forms of terms
-  ("add-on" -> "addon", "add on") after sorting the candidates by
-  length, and matches() binary-searches that order, so short terms such
-  as "tab" are skipped (translate/translate#3017).
-
-All are upstream bugs; drop each fix once translate-toolkit has it.
+Both are upstream bugs; drop each fix once translate-toolkit has it.
 """
 
 import heapq
@@ -38,7 +33,6 @@ from operator import itemgetter
 
 from translate.search.match import matcher as _UpstreamMatcher
 from translate.search.match import sourcelen
-from translate.search.match import terminologymatcher as _UpstreamTerminologyMatcher
 
 
 class matcher(_UpstreamMatcher):
@@ -90,12 +84,3 @@ class matcher(_UpstreamMatcher):
         bestcandidates.sort(key=itemgetter(0), reverse=True)
         bestcandidates = [(round(score), candidate) for score, candidate in bestcandidates]
         return self.buildunits(bestcandidates)
-
-
-class terminologymatcher(_UpstreamTerminologyMatcher):
-    """terminologymatcher with its candidates kept sorted by length."""
-
-    def inittm(self, store):
-        super().inittm(store)
-        # Stable, so altered forms stay after their originals.
-        self.candidates.units.sort(key=sourcelen, reverse=self.sort_reverse)

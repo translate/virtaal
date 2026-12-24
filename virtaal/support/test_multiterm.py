@@ -11,9 +11,9 @@ import os
 import sys
 
 import pytest
+from translate.search.match import terminologymatcher
 
 from virtaal.support import multiterm
-from virtaal.support.match_compat import terminologymatcher
 
 TRADOS = os.path.join('devsupport', 'testfiles', 'trados')
 MILI = os.path.join(TRADOS, 'kaur2k-termconv', 'mili_1.xml')

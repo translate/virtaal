@@ -127,6 +127,39 @@ def test_a_plain_message_is_written_as_before():
     )
 
 
+BYTES = b"""<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="af">
+<context>
+    <name>C</name>
+    <message>
+        <source>a<byte value="x1"/>b</source>
+        <translation>c<byte value="x2"/>d</translation>
+    </message>
+    <message>
+        <source>e</source>
+        <translation variants="yes"><lengthvariant>f<byte value="x3"/>g</lengthvariant><lengthvariant>h</lengthvariant></translation>
+    </message>
+</context>
+</TS>
+"""
+
+
+def test_a_byte_element_reads_as_part_of_the_target():
+    store = ts2.tsfile.parsestring(BYTES)
+    assert store.units[0].target == 'c\x02d'
+    assert store.units[1].target == 'f\x03g'
+
+
+def test_setting_a_variants_target_writes_a_byte_element():
+    store = ts2.tsfile.parsestring(BYTES)
+    store.units[1].target = 'i\x04j'
+    assert store.units[1].target == 'i\x04j'
+    data = bytes(store)
+    assert b'<lengthvariant>i<byte value="x4"/>j</lengthvariant>' in data
+    assert b'<lengthvariant>h</lengthvariant>' in data
+
+
 def test_reapplying_the_patch_keeps_one_layer():
     importlib.reload(ts2_compat)
     _original, store = _load()

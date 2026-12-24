@@ -80,6 +80,19 @@ def test_open_file_shows_a_translated_error_message_on_failure():
     assert controller.last_open_error == 'The file does not exist.'
 
 
+def test_keep_work_for_next_start_copies_unsaved_edits_and_keeps_the_slot():
+    calls = []
+    controller = MainController.__new__(MainController)
+    controller._store_controller = SimpleNamespace(save_unsaved_copies=lambda: calls.append('copy'))
+    controller.recovery_controller = SimpleNamespace(
+        end_session=lambda reason: calls.append(('end', reason))
+    )
+
+    controller.keep_work_for_next_start('os-shutdown')
+
+    assert calls == ['copy', ('end', 'os-shutdown')]
+
+
 def test_quit_closes_a_still_open_dialog_and_retries_instead_of_hanging(monkeypatch):
     # macOS's global Cmd+Q accelerator can reach quit() while a
     # Gtk.Dialog.run() (Preferences, Properties, ...) is still blocking

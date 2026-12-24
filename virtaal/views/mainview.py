@@ -621,7 +621,10 @@ class MainView(BaseView):
             Gtk.AccelMap.load(pan_app.get_abs_data_filename(["virtaal", "virtaal.accel"]))
             osxapp.ready()
             osxapp.connect("NSApplicationOpenFile", self._on_osx_openfile_event)
-            osxapp.connect("NSApplicationBlockTermination", self._on_quit)
+            from virtaal.support.macsession import SessionEndWatch
+
+            self._session_end = SessionEndWatch()
+            osxapp.connect("NSApplicationBlockTermination", self._on_osx_block_termination)
             self._osxapp = osxapp  # keep a reference; the signals need it to stay alive
             self._grey_menus_behind_dialogs()
         except (ImportError, ValueError):
@@ -2140,6 +2143,15 @@ class MainView(BaseView):
     def _on_quit(self, *args):
         self.controller.quit()
         return True
+
+    def _on_osx_block_termination(self, _osxapp):
+        """Cmd+Q asks as usual; a logout, restart or shutdown keeps the
+        work for the next start and lets macOS go on."""
+        if not self._session_end.ending():
+            return self._on_quit()
+        self.controller.keep_work_for_next_start('os-shutdown')
+        self.controller.quit(force=True)
+        return False
 
     def _on_next_unit(self, _widget=None):
         self.controller.unit_controller.view.finish_editing_and_advance()

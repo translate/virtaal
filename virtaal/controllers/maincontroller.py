@@ -459,6 +459,14 @@ class MainController(BaseController):
         """Shortcut for C{self.view.show_template_update_notice()}"""
         return self.view.show_template_update_notice(title, before, after)
 
+    def keep_work_for_next_start(self, reason):
+        """The session is ending with nobody to answer a dialog: copy
+        unsaved edits aside and keep the recovery slot."""
+        self.store_controller.save_unsaved_copies()
+        recovery = getattr(self, 'recovery_controller', None)
+        if recovery is not None:
+            recovery.end_session(reason)
+
     def quit(self, force=False):
         # Gtk.Dialog.run() has its own main loop, unaffected by
         # Gtk.main_quit() below - force any open dialog closed first.

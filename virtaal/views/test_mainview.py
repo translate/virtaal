@@ -3345,8 +3345,7 @@ def test_wait_for_draw_returns_once_the_widget_draws():
 
 
 # show_startup_open_failure_notice() - same dismissable-InfoBar pattern
-# as show_config_recovery_notice(), shown alongside the modal error
-# dialog after a failed startup-file open #
+# as show_config_recovery_notice(), after a failed start-up open #
 
 
 def test_show_startup_open_failure_notice_includes_the_reason_when_given():
@@ -3369,10 +3368,11 @@ def test_show_startup_open_failure_notice_names_the_file_with_its_path_in_the_to
     view.gui = SimpleNamespace(get_object=lambda name: vbox)
     folder = os.path.abspath(os.path.join('work', 'de')) + os.sep
 
-    view.show_startup_open_failure_notice(os.path.join('sub', 'missing.po'), None)
-    view.show_startup_open_failure_notice(folder, None)
+    labels = []
+    for filename in (os.path.join('sub', 'missing.po'), folder):
+        view.show_startup_open_failure_notice(filename, None)
+        labels.append(vbox.packed[-1].get_content_area().get_children()[0])
 
-    labels = [infobar.get_content_area().get_children()[0] for infobar in vbox.packed]
     assert [label.get_text() for label in labels] == [
         "Couldn't open 'missing.po'.",
         "Couldn't open 'de'.",
@@ -3404,6 +3404,21 @@ def test_show_startup_open_failure_notice_dismisses_on_response():
     infobar.emit('response', Gtk.ResponseType.CLOSE)  # must not raise
 
     assert infobar.get_parent() is None
+
+
+def test_show_startup_open_failure_notice_replaces_an_earlier_one():
+    # A resumed file that is missing, then its start-up open failing.
+    vbox = _FakeVboxMain()
+    view = MainView.__new__(MainView)
+    view.gui = SimpleNamespace(get_object=lambda name: vbox)
+    view.show_startup_open_failure_notice('missing.po', None)
+    destroyed = []
+    vbox.packed[0].connect('destroy', lambda w: destroyed.append(w))
+
+    view.show_startup_open_failure_notice('missing.po', 'The file does not exist.')
+
+    assert destroyed == [vbox.packed[0]]
+    assert view._startup_open_failure_infobar is vbox.packed[1]
 
 
 def test_hide_startup_open_failure_notice_destroys_a_shown_notice():

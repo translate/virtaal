@@ -53,10 +53,8 @@ class MainController(BaseController):
         self._unit_controller = None
         self._welcomescreen_controller = None
         self._opening_file = False
-        # Set alongside show_error() below on a failed open_file() -
-        # lets a caller that needs the reason (main.py's startup path)
-        # pick it up without open_file()'s own True/False contract
-        # having to change for its many other callers.
+        self._startup_failure_handler = None
+        # Why the last open_file() failed, for main.py's start-up bar.
         self.last_open_error = None
         self.view = MainView(self)
 
@@ -182,8 +180,9 @@ class MainController(BaseController):
     )
 
     # METHODS #
-    def open_file(self, filename=None, forget_dir=False):
-        """Open the file given by C{filename}.
+    def open_file(self, filename=None, forget_dir=False, quiet=False):
+        """Open the file given by C{filename}. With quiet, a failure only
+        sets last_open_error: the caller reports it.
         @returns: The filename opened, or C{None} if an error has occurred."""
         # The wait below pumps the main loop, which can re-enter this
         # same method (e.g. a macOS "open file" event arriving while
@@ -197,11 +196,11 @@ class MainController(BaseController):
             return None
         self._opening_file = True
         try:
-            return self._open_file(filename, forget_dir)
+            return self._open_file(filename, forget_dir, quiet)
         finally:
             self._opening_file = False
 
-    def _open_file(self, filename, forget_dir):
+    def _open_file(self, filename, forget_dir, quiet):
         # We might be a bit early for some of the other controllers, so
         # let's make it our problem and ensure the last ones are in the
         # main controller. Bounded, not an unconditional while - belt
@@ -250,8 +249,20 @@ class MainController(BaseController):
             import logging
 
             logging.exception('MainController.open_file(filename="%s")' % filename)
-            self.show_open_error(filename, exc)
+            if quiet:
+                self.last_open_error = str(exc)
+            else:
+                self.show_open_error(filename, exc)
             return False
+
+    def show_startup_open_failure(self, filename, reason=None):
+        """Say in a bar that filename didn't open at start-up, until
+        another file opens."""
+        self.view.show_startup_open_failure_notice(filename, reason)
+        if self._startup_failure_handler is None:
+            self._startup_failure_handler = self.store_controller.connect(
+                'store-loaded', lambda *a: self.view.hide_startup_open_failure_notice()
+            )
 
     def show_open_error(self, filename, exc):
         """Say that filename couldn't be opened, and why."""

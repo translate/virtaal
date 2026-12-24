@@ -311,6 +311,27 @@ def test_remove_declined_changes_nothing(tm, tmp_path, monkeypatch):
     dialog.dialog.destroy()
 
 
+def test_confirm_remove_takes_the_focus_and_gives_it_back(tm, monkeypatch):
+    _app, model, _pump = tm
+    dialog = LocalTMDialog(model)
+    shown = []
+    presented = []
+    monkeypatch.setattr(Gtk.MessageDialog, 'present', lambda d: presented.append(d))
+    monkeypatch.setattr(
+        Gtk.MessageDialog,
+        'run',
+        lambda d: shown.append((d.get_visible(), presented == [d])) or Gtk.ResponseType.ACCEPT,
+    )
+    idle = []
+    monkeypatch.setattr('gi.repository.GLib.idle_add', lambda func, *args: idle.append(func))
+
+    dialog.confirm_remove([({'path': '/a/af.po', 'member': ''}, {'units': 1})])
+
+    assert shown == [(True, True)]
+    assert idle == [dialog.dialog.present]
+    dialog.dialog.destroy()
+
+
 @pytest.mark.parametrize('answer, wanted', [(Gtk.ResponseType.ACCEPT, True), (-4, False)])
 def test_confirm_remove_asks_with_the_count_and_the_file(tm, monkeypatch, answer, wanted):
     _app, model, _pump = tm

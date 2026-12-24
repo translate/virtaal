@@ -6,12 +6,12 @@
 # the AUTHORS.md file for copyright and authorship information.
 
 
-from gi.repository import GLib, Gtk
+from gi.repository import Gtk
 from translate.lang import data
 
 from virtaal.common import pan_app
 from virtaal.models.langmodel import LanguageModel, plural_forms
-from virtaal.views.baseview import BaseView
+from virtaal.views.baseview import BaseView, run_dialog
 from virtaal.views.widgets.util import entry_value, keep_one_line
 
 
@@ -97,13 +97,8 @@ class LanguageAddDialog:
             self.clear()
         self._update_ok_sensitivity()
         (self.sbtn_nplurals if self._editing else self.ent_langname).grab_focus()
-        self.dialog.show()
-        self.dialog.present()
-        transient_for = self.dialog.get_transient_for()
-        response = self.dialog.run() == Gtk.ResponseType.OK
+        response = run_dialog(self.dialog) == Gtk.ResponseType.OK
         self.dialog.hide()
-        if transient_for is not None:
-            GLib.idle_add(transient_for.present)
         return response
 
     def run_edit(self, name, code, nplurals, plural):

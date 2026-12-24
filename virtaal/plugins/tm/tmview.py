@@ -13,7 +13,7 @@ from gi.repository import Gdk, GLib, GObject, Gtk
 from virtaal.common import GObjectWrapper, SignalTracker, pan_app
 from virtaal.common.pan_app import ngettext
 from virtaal.support.translate_compat import forceunicode
-from virtaal.views.baseview import BaseView
+from virtaal.views.baseview import BaseView, run_dialog
 from virtaal.views.mainview import run_native
 from virtaal.views.widgets.menuclicks import point_in as _point_in
 from virtaal.views.widgets.popupwidgetbutton import PopupWidgetButton
@@ -402,7 +402,7 @@ class TMView(BaseView, GObjectWrapper):
         dialog.add_button(_('_Remove'), Gtk.ResponseType.ACCEPT)
         dialog.set_default_response(Gtk.ResponseType.CANCEL)
         try:
-            return dialog.run() == Gtk.ResponseType.ACCEPT
+            return run_dialog(dialog) == Gtk.ResponseType.ACCEPT
         finally:
             dialog.destroy()
 

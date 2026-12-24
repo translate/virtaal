@@ -659,6 +659,9 @@ class _FakeFileSelectGtkDialog:
     def show_all(self):
         self.calls.append('show_all')
 
+    def show(self):
+        self.calls.append('show')
+
     def present(self):
         self.calls.append('present')
 
@@ -679,7 +682,7 @@ def test_run_shows_the_dialog_and_clears_selection():
     dialog.run()
 
     assert cleared == [True]
-    assert dialog.dialog.calls == ['show_all', 'present', 'run', 'hide']
+    assert dialog.dialog.calls == ['show_all', 'show', 'present', 'run', 'hide']
 
 
 def test_file_select_dialog_run_sets_the_transient_parent_when_given_a_real_widget():

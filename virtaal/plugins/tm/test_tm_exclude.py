@@ -434,6 +434,28 @@ def test_the_confirmation_names_the_file_and_count(monkeypatch):
     assert shown[0][4] is False
 
 
+@pytest.mark.parametrize('answer', [Gtk.ResponseType.ACCEPT, Gtk.ResponseType.CANCEL])
+def test_the_confirmation_takes_the_focus_and_gives_it_back(monkeypatch, answer):
+    view, mainview = _tmview()
+    del view.confirm_exclude
+    shown = []
+    presented = []
+    monkeypatch.setattr(Gtk.MessageDialog, 'present', lambda d: presented.append(d))
+    monkeypatch.setattr(
+        Gtk.MessageDialog,
+        'run',
+        lambda d: shown.append((d.get_visible(), presented == [d])) or answer,
+    )
+    idle = []
+    monkeypatch.setattr('gi.repository.GLib.idle_add', lambda func, *args: idle.append(func))
+
+    view.confirm_exclude('af.po', 1)
+
+    assert shown == [(True, True)]
+    # The main window, so its translation box, has the focus again.
+    assert idle == [mainview.main_window.present]
+
+
 # With the real model and server.
 
 

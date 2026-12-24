@@ -78,3 +78,21 @@ def test_load_builder_file_caches_by_path(monkeypatch):
     second = BaseView.load_builder_file(['a', 'b'], domain='x')
 
     assert first is second
+
+
+def test_run_dialog_focuses_the_dialog_and_then_its_parent(monkeypatch):
+    from gi.repository import Gtk
+
+    from virtaal.views.baseview import run_dialog
+
+    parent = Gtk.Window()
+    dialog = Gtk.Dialog(transient_for=parent)
+    events = []
+    monkeypatch.setattr(Gtk.Dialog, 'present', lambda d: events.append('present'))
+    monkeypatch.setattr(Gtk.Dialog, 'run', lambda d: events.append(('run', d.get_visible())) or 7)
+    monkeypatch.setattr('gi.repository.GLib.idle_add', lambda func, *args: events.append(func))
+
+    assert run_dialog(dialog) == 7
+    assert events == ['present', ('run', True), parent.present]
+    dialog.destroy()
+    parent.destroy()

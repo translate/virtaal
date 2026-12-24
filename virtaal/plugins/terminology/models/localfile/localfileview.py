@@ -14,7 +14,7 @@ from virtaal.common import SignalTracker, pan_app
 from virtaal.common.utils import collation_key
 from virtaal.support.multiterm import MissingReaderError
 from virtaal.support.trados_compat import TERMINOLOGY_FORMATS
-from virtaal.views.baseview import BaseView
+from virtaal.views.baseview import BaseView, run_dialog
 from virtaal.views.mainview import run_native
 from virtaal.views.theme import current_theme, set_widget_bg_color
 from virtaal.views.widgets.wordatcursor import WordAtCursorSelector
@@ -296,12 +296,8 @@ class FileSelectDialog:
         self.clear_selection()
 
         self.dialog.show_all()
-        self.dialog.present()
-        transient_for = self.dialog.get_transient_for()
-        self.dialog.run()
+        run_dialog(self.dialog)
         self.dialog.hide()
-        if transient_for is not None:
-            GLib.idle_add(transient_for.present)
 
     def _add_files(self, filenames):
         if filenames:
@@ -482,7 +478,6 @@ class TermAddDialog:
             self.term_model.controller.main_controller.show_error(
                 message % {'error_message': str(exc)}, parent=self.dialog
             )
-            GLib.idle_add(self.dialog.present)
             return False
         if unit is not None:
             self.term_model.controller.rescan_current_unit()

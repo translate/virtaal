@@ -6,9 +6,8 @@
 # the AUTHORS.md file for copyright and authorship information.
 
 import pytest
-from gi.repository import Gtk
+from gi.repository import GLib, Gtk
 
-from virtaal.views.widgets import settingsdialog
 from virtaal.views.widgets.settingsdialog import (
     PORT,
     SECRET,
@@ -170,7 +169,7 @@ def test_run_returns_the_values_only_on_ok(monkeypatch, response, expected):
 )
 def test_run_gives_focus_back_to_the_parents_window(monkeypatch, response):
     # The parent is a widget in the TM sources dialog; Esc is DELETE_EVENT.
-    monkeypatch.setattr(settingsdialog.GLib, 'idle_add', lambda func, *args: func(*args))
+    monkeypatch.setattr(GLib, 'idle_add', lambda func, *args: func(*args))
     window = Gtk.Window()
     child = Gtk.Box()
     window.add(child)

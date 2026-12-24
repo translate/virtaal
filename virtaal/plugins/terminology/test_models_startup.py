@@ -369,10 +369,11 @@ class TestTerminologyModelsStartup(TestScaffolding):
 
         fileselect._on_add_file_clicked(None)
 
-        # The Terminology Files dialog takes the focus back last.
+        # The Terminology Files dialog takes the focus back, not the
+        # main window behind it.
         assert events == [
             ('Error opening file', fileselect.dialog),
-            self.main_controller.view.main_window.present,
+            fileselect.dialog.present,
             fileselect.dialog.present,
         ]
         assert model.config['files'] == paths

@@ -15,7 +15,11 @@ setting the target replaces every variant with one plain text
 (translate/virtaal#4936).
 
 Here a variants target reads as its first variant, and setting it
-changes only the first variant's text, keeping the others."""
+changes only the first variant's text, keeping the others.
+
+Text is read and written with translate-toolkit's own helpers where it
+has them (3.21.4+), so a <byte> element (a character XML can't hold)
+stays part of the text."""
 
 from lxml import etree
 from translate.misc.multistring import multistring
@@ -23,6 +27,8 @@ from translate.misc.xml_helpers import safely_set_text
 from translate.storage import ts2
 
 _target = vars(ts2.tsunit).get('_virtaal_original_target', ts2.tsunit.target)
+_read_text = getattr(ts2, '_read_text', lambda node: node.text)
+_write_text = getattr(ts2, '_write_text', safely_set_text)
 
 
 def _has_variants(node):
@@ -31,21 +37,28 @@ def _has_variants(node):
 
 def _text(unit, node):
     if not _has_variants(node):
-        return node.text or ''
+        return _read_text(node) or ''
     first = node.find(unit.namespaced('lengthvariant'))
     if first is None:
         return ''
-    return first.text or ''
+    return _read_text(first) or ''
+
+
+def _write(node, text):
+    # A text node's only children are <byte> elements, rewritten here.
+    for child in list(node):
+        node.remove(child)
+    _write_text(node, text or '')
 
 
 def _set_text(unit, node, text):
     if not _has_variants(node):
-        safely_set_text(node, text or '')
+        _write(node, text)
         return
     first = node.find(unit.namespaced('lengthvariant'))
     if first is None:
         first = etree.SubElement(node, unit.namespaced('lengthvariant'))
-    safely_set_text(first, text or '')
+    _write(first, text)
 
 
 def _forms(unit, node):
@@ -82,7 +95,7 @@ def _set_target(self, target):
     for form, string in zip(forms, strings):
         _set_text(self, form, string)
     for string in strings[len(forms) :]:
-        safely_set_text(etree.SubElement(node, self.namespaced('numerusform')), string or '')
+        _write(etree.SubElement(node, self.namespaced('numerusform')), string)
     for form in forms[len(strings) :]:
         node.remove(form)
 

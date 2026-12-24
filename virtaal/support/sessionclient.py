@@ -30,13 +30,15 @@ class SessionClient:
 
     on_query_end: the session may end; keep the work now.
     on_end: the session is ending; quit without asking.
-    on_cancel: a queried end was called off."""
+    on_cancel: a queried end was called off.
+    on_unavailable: no session manager answered."""
 
-    def __init__(self, connection, app_id, on_query_end, on_end, on_cancel):
+    def __init__(self, connection, app_id, on_query_end, on_end, on_cancel, on_unavailable=None):
         self._connection = connection
         self._on_query_end = on_query_end
         self._on_end = on_end
         self._on_cancel = on_cancel
+        self._on_unavailable = on_unavailable
         self.client_path = None
         self._subscription = None
         self._manager = None
@@ -62,14 +64,16 @@ class SessionClient:
         )
 
     @classmethod
-    def register(cls, app_id, on_query_end, on_end, on_cancel, connection=None):
+    def register(
+        cls, app_id, on_query_end, on_end, on_cancel, connection=None, on_unavailable=None
+    ):
         """A client, or None with no session bus."""
         try:
             connection = connection or Gio.bus_get_sync(Gio.BusType.SESSION, None)
         except GLib.Error as exc:
             logging.debug('No session bus: %s', exc.message)
             return None
-        return cls(connection, app_id, on_query_end, on_end, on_cancel)
+        return cls(connection, app_id, on_query_end, on_end, on_cancel, on_unavailable)
 
     def _on_registered(self, connection, result):
         try:
@@ -81,6 +85,8 @@ class SessionClient:
             # No session manager: nothing warns of a logout.
             logging.debug('Not registered with a session manager: %s', exc)
             self._unsubscribe()
+            if self._on_unavailable is not None:
+                self._on_unavailable()
             return
         # Only the session manager that answered may end the session.
         self._manager = reply.get_sender()

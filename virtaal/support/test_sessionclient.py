@@ -232,6 +232,20 @@ def test_without_a_session_manager_nothing_happens(bus):
     client.unregister()  # must not raise
 
 
+def test_without_a_session_manager_it_says_so(bus):
+    unavailable = []
+    SessionClient.register(
+        APP_ID,
+        None,
+        None,
+        None,
+        connection=bus.connect(),
+        on_unavailable=lambda: unavailable.append(True),
+    )
+
+    assert pump(lambda: unavailable == [True])
+
+
 def test_without_a_session_bus_there_is_no_client(monkeypatch):
     def no_bus(*args):
         raise GLib.Error('no bus')

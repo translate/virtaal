@@ -26,7 +26,9 @@ if len(sys.argv) > 2 and sys.argv[1] == '--run-module':
         import faulthandler
 
         delay, path = stack_dump.split(':', 1)
-        faulthandler.dump_traceback_later(int(delay), file=open(path, 'w'))
+        # Left open: faulthandler writes to it when the delay runs out.
+        dump = open(path, 'w')  # noqa: SIM115
+        faulthandler.dump_traceback_later(int(delay), file=dump)
     runpy.run_module(module_name, run_name='__main__')
     sys.exit(0)
 

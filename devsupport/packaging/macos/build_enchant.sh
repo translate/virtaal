@@ -8,8 +8,8 @@
 set -eu
 
 OUT="$1"
-ENCHANT_VERSION=2.8.21
-ENCHANT_SHA256=dd2a762697c463148a8f59867089a5ebf2dd1449d869f93764b76c12bcf8acc0
+ENCHANT_VERSION=2.8.22
+ENCHANT_SHA256=f3e79415f72d9a164093fda774f38744549ce7ce8203e644e3034d858204b32d
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PATCH="$HERE/enchant-library-spelling.patch"
 PREFIX=/opt/virtaal-enchant

@@ -377,7 +377,9 @@ def _plugin_for_init(tmp_path, has_anything, accepts=True):
     prompted = []
     shown = []
     plugin.main_controller = SimpleNamespace(
-        show_prompt=lambda title, message: prompted.append((title, message)) or accepts,
+        show_prompt=lambda title, message, **labels: (
+            prompted.append((title, message, labels)) or accepts
+        ),
         show_info=lambda title, message: shown.append((title, message)),
     )
     plugin._prompted = prompted
@@ -408,7 +410,8 @@ def test_init_plugin_disables_without_migrating_when_the_user_declines(tmp_path,
 
     plugin._init_plugin()
 
-    assert len(plugin._prompted) == 1
+    [(_title, _message, labels)] = plugin._prompted
+    assert labels == {'yes_label': '_Import', 'no_label': '_Don’t Import'}
     assert plugin._shown == []
     assert disabled['migration'] == 'disabled'
 
@@ -872,7 +875,7 @@ def _start(tmp_path, monkeypatch, accepts):
     settings = _settings(monkeypatch)
     shown = []
     main_controller = SimpleNamespace(
-        show_prompt=lambda title, message: accepts,
+        show_prompt=lambda title, message, **labels: accepts,
         show_info=lambda title, message: shown.append(title),
         plugin_controller=SimpleNamespace(plugins={}),
     )
@@ -920,7 +923,7 @@ def _launch(ini, monkeypatch, asked):
     Preferences."""
     monkeypatch.setattr(migration.pan_app, 'settings', migration.pan_app.Settings(str(ini)))
     main_controller = SimpleNamespace(
-        show_prompt=lambda title, message: asked.append(title) or False,
+        show_prompt=lambda title, message, **labels: asked.append(title) or False,
         show_info=lambda title, message: None,
         unit_controller=SimpleNamespace(view=SimpleNamespace(update_languages=lambda: None)),
     )

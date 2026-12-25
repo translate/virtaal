@@ -127,6 +127,12 @@ domain = "virtaal"
 msgids = ["_Cancel", "_Don’t Save", "_Save"]
 
 [[override]]
+# Revert to Saved's question, which the harvest doesn't open.
+priority = "1~"
+domain = "virtaal"
+msgids = ["_Revert"]
+
+[[override]]
 # Update from Template's summary.
 priority = "2"
 msgids = ["After", "Before", "Change", "File Updated", "Total"]
@@ -160,7 +166,7 @@ msgids = [
 ]
 
 [[override]]
-# macOS's title for Preferences, and the New Language Pair dialog's OK.
+# macOS's title for Preferences, and OK buttons.
 priority = "2"
 msgids = ["Settings", "_OK"]
 

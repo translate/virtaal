@@ -275,6 +275,16 @@ def test_replace_prompt_names_a_root_folder():
     assert os.path.abspath(os.sep) in prompts[0]
 
 
+def test_replace_prompt_offers_to_replace():
+    view = MainView.__new__(MainView)
+    labels = []
+    view.show_prompt_dialog = lambda **kwargs: labels.append(kwargs['yes_label'])
+
+    view._confirm_replace(os.path.join(os.path.abspath(os.sep), 'foo.po'))
+
+    assert labels == [mainview._gtk_text('_Replace')]
+
+
 def test_save_dialog_asks_again_when_not_replacing(tmp_path):
     (tmp_path / 'foo.po').write_text('', encoding='utf-8')
     chooser = _FakeChooser(
@@ -467,6 +477,15 @@ class _FakeMessageDialog:
         self.calls = []
         self._response = response
 
+    def get_widget_for_response(self, response):
+        return None
+
+    def add_button(self, label, response):
+        pass
+
+    def set_default_response(self, response):
+        pass
+
     def set_title(self, title):
         pass
 
@@ -545,6 +564,7 @@ class _FakeInputDialog:
     def __init__(self, response=Gtk.ResponseType.OK, text='typed'):
         self._response = response
         self._text = text
+        self.ok_button = Gtk.Button()
 
     def set_transient_for(self, window):
         pass
@@ -2624,7 +2644,7 @@ def test_ask_plural_info_prompts_for_an_equation_when_the_default_is_a_placehold
     view.controller = SimpleNamespace(
         lang_controller=SimpleNamespace(target_lang=SimpleNamespace(code='ar'))
     )
-    view.show_input_dialog = lambda message: 'n % 100 == 1 ? 0 : 1'
+    view.show_input_dialog = lambda message, ok_label: 'n % 100 == 1 ? 0 : 1'
 
     assert view.ask_plural_info() == (3, 'n % 100 == 1 ? 0 : 1')
 
@@ -2639,7 +2659,7 @@ def test_ask_plural_info_prompts_for_a_plural_count_when_the_language_has_none(m
         lang_controller=SimpleNamespace(target_lang=SimpleNamespace(code='xx'))
     )
     prompts = iter(['not a number', '1'])
-    view.show_input_dialog = lambda message: next(prompts)
+    view.show_input_dialog = lambda message, ok_label: next(prompts)
 
     assert view.ask_plural_info() == (1, '0')
 

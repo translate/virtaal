@@ -32,7 +32,7 @@ def api_key_field():
         _('API _key:'),
         SECRET,
         # l10n: Shows the API key's characters instead of dots
-        show=_('_Show key'),
+        show=_('Sho_w key'),
     )
 
 
@@ -50,7 +50,7 @@ def valid(field, text):
 
 
 class SettingsDialog:
-    """OK is only sensitive while every field is valid."""
+    """Save is only sensitive while every field is valid."""
 
     def __init__(self, parent, title, fields, values):
         self.fields = tuple(fields)
@@ -58,7 +58,7 @@ class SettingsDialog:
         if isinstance(parent, Gtk.Widget):
             self.dialog.set_transient_for(parent.get_toplevel())
         self.dialog.add_button(_("_Cancel"), Gtk.ResponseType.CANCEL)
-        self.btn_ok = self.dialog.add_button(_("_OK"), Gtk.ResponseType.OK)
+        self.btn_ok = self.dialog.add_button(_("_Save"), Gtk.ResponseType.OK)
         self.dialog.set_default_response(Gtk.ResponseType.OK)
 
         grid = Gtk.Grid(row_spacing=6, column_spacing=12, border_width=12)

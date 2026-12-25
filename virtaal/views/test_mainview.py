@@ -3704,6 +3704,32 @@ def test_on_quit_delegates_to_the_controller_and_swallows_the_event():
     assert calls == ['quit']
 
 
+def _terminating_view(ending):
+    view = MainView.__new__(MainView)
+    calls = []
+    view._session_end = SimpleNamespace(ending=lambda: ending)
+    view.controller = SimpleNamespace(
+        quit=lambda force=False: calls.append(('quit', force)),
+        keep_work_for_next_start=lambda reason: calls.append(('keep', reason)),
+    )
+    return view, calls
+
+
+def test_cmd_q_on_macos_asks_as_usual_and_blocks_termination():
+    view, calls = _terminating_view(ending=False)
+
+    assert view._on_osx_block_termination(None) is True
+    assert calls == [('quit', False)]
+
+
+def test_a_macos_logout_keeps_the_work_and_lets_it_go_on():
+    view, calls = _terminating_view(ending=True)
+
+    # False: macOS doesn't report that Virtaal interrupted the logout.
+    assert view._on_osx_block_termination(None) is False
+    assert calls == [('keep', 'os-shutdown'), ('quit', True)]
+
+
 def test_on_next_unit_advances_the_unit_view():
     view = MainView.__new__(MainView)
     calls = []

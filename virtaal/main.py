@@ -214,15 +214,6 @@ class Virtaal:
         for sig in signals:
             GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, sig, handle_signal, sig)
 
-    def _keep_work_for_next_start(self, reason):
-        """The session is ending with nobody to answer a dialog: copy
-        unsaved edits aside and keep the recovery slot."""
-        main_controller = self.main_controller
-        main_controller.store_controller.save_unsaved_copies()
-        recovery = getattr(main_controller, 'recovery_controller', None)
-        if recovery is not None:
-            recovery.end_session(reason)
-
     def _join_desktop_session(self):
         """At a GNOME logout the display closes before any signal comes,
         and GTK ends the process with it: the session manager says so
@@ -237,7 +228,7 @@ class Virtaal:
         def on_query_end():
             if not kept:
                 kept.append(True)
-                self._keep_work_for_next_start('os-shutdown')
+                self.main_controller.keep_work_for_next_start('os-shutdown')
 
         def quit_now():
             self.main_controller.quit(force=True)

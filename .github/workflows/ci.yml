@@ -1282,7 +1282,7 @@ jobs:
           MACOS_TEST_PATHS: |
             ^virtaal/common/platform\.py$
             ^virtaal/plugins/migration\.py$
-            ^virtaal/support/(bug_report|dictionary_source|enchant_compat|fontcoverage|keyrepeat|openmailto|relaunch|reveal|update_check)\.py$
+            ^virtaal/support/(bug_report|dictionary_source|enchant_compat|fontcoverage|keyrepeat|macsession|openmailto|relaunch|reveal|update_check)\.py$
             ^virtaal/support/libi18n/locale\.py$
             ^virtaal/views/mainview\.py$
             ^virtaal/views/widgets/shortcutswindow\.py$

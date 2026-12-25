@@ -442,7 +442,7 @@ jobs:
     timeout-minutes: ${{ fromJSON(needs.timeouts.outputs.sweep) }}
     # See test-windows in ci.yml for why gvsbuild/MSVC, not MSYS2.
     env:
-      gvsbuild_version: "2026.8.0"
+      gvsbuild_version: "2026.12.0"
       CC: cl
       CXX: cl
       PKG_CONFIG_PATH: 'C:\gtk\lib\pkgconfig'

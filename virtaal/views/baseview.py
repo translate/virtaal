@@ -13,6 +13,22 @@ from virtaal.common import pan_app
 _builders = {}
 
 
+def run_dialog(dialog):
+    """C{dialog.run()} with the dialog focused, and the focus given back to
+    the window it is transient for once it returns."""
+    from gi.repository import GLib
+
+    # present() only raises/focuses an already-realized window.
+    dialog.show()
+    dialog.present()
+    parent = dialog.get_transient_for()
+    try:
+        return dialog.run()
+    finally:
+        if parent is not None:
+            GLib.idle_add(parent.present)
+
+
 class BaseView:
     """Interface for views."""
 

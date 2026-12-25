@@ -22,6 +22,7 @@ from virtaal.common.platform import platform
 from virtaal.common.utils import collation_key
 from virtaal.support.libi18n.locale import rebind_library_domain
 from virtaal.views import rendering, theme
+from virtaal.views.baseview import run_dialog
 from virtaal.views.macmenu import (
     menu_title,
     strip_bracket_mnemonics,
@@ -1346,17 +1347,9 @@ class MainView(BaseView):
         grid.show_all()
         next((e for e in entries if not e.get_text()), entries[0]).grab_focus()
 
-        old_top = self._top_window
-        self._top_window = dialog
-        dialog.show()
-        dialog.present()
-        response = dialog.run()
+        response = self._run_on_top(dialog)
         details = tuple(entry.get_text() for entry in entries)
         dialog.destroy()
-        from gi.repository import GLib
-
-        GLib.idle_add(old_top.present)
-        self._top_window = old_top
 
         if response == Gtk.ResponseType.OK:
             return details
@@ -1388,35 +1381,28 @@ class MainView(BaseView):
             return filename
         return None
 
+    def _run_on_top(self, dialog, parent=None):
+        """run_dialog() over parent or the top window; dialogs opened
+        meanwhile go over this one."""
+        dialog.set_transient_for(parent or self._top_window)
+        old_top = self._top_window
+        self._top_window = dialog
+        try:
+            return run_dialog(dialog)
+        finally:
+            self._top_window = old_top
+
     def show_error_dialog(self, title='', message='', markup='', parent=None):
         fill_dialog(self.error_dialog, title or _("Error"), message, markup)
 
-        self.error_dialog.set_transient_for(parent or self._top_window)
-        old_top = self._top_window
-        self._top_window = self.error_dialog
-        self.error_dialog.show()
-        self.error_dialog.present()
-        self.error_dialog.run()
+        self._run_on_top(self.error_dialog, parent)
         self.error_dialog.hide()
-        from gi.repository import GLib
-
-        GLib.idle_add(old_top.present)
-        self._top_window = old_top
 
     def show_prompt_dialog(self, title='', message='', markup='', parent=None):
         fill_dialog(self.prompt_dialog, title, message, markup)
 
-        self.prompt_dialog.set_transient_for(parent or self._top_window)
-        old_top = self._top_window
-        self._top_window = self.prompt_dialog
-        self.prompt_dialog.show()
-        self.prompt_dialog.present()
-        response = self.prompt_dialog.run()
+        response = self._run_on_top(self.prompt_dialog, parent)
         self.prompt_dialog.hide()
-        from gi.repository import GLib
-
-        GLib.idle_add(old_top.present)
-        self._top_window = old_top
 
         return response == Gtk.ResponseType.YES
 
@@ -1424,17 +1410,8 @@ class MainView(BaseView):
         """shows a simple info dialog containing a message and an OK button"""
         fill_dialog(self.info_dialog, title, message, markup)
 
-        self.info_dialog.set_transient_for(parent or self._top_window)
-        old_top = self._top_window
-        self._top_window = self.info_dialog
-        self.info_dialog.show()
-        self.info_dialog.present()
-        self.info_dialog.run()
+        self._run_on_top(self.info_dialog, parent)
         self.info_dialog.hide()
-        from gi.repository import GLib
-
-        GLib.idle_add(old_top.present)
-        self._top_window = old_top
 
     def show_save_dialog(self, title, current_filename=None, store_type=None):
         """Ask for a file name to save a store_type file as (a
@@ -1507,18 +1484,9 @@ class MainView(BaseView):
     def show_save_confirm_dialog(self):
         """@returns: One of C{'save'}, C{'discard'}, or C{'cancel'},
         depending on the button pressed."""
-        self.confirm_dialog.set_transient_for(self._top_window)
-        old_top = self._top_window
-        self._top_window = self.confirm_dialog
         self.confirm_dialog.__save_button.grab_focus()
-        self.confirm_dialog.show()
-        self.confirm_dialog.present()
-        response = self.confirm_dialog.run()
+        response = self._run_on_top(self.confirm_dialog)
         self.confirm_dialog.hide()
-        from gi.repository import GLib
-
-        GLib.idle_add(old_top.present)
-        self._top_window = old_top
 
         if response == Gtk.ResponseType.YES:
             return 'save'
@@ -2216,12 +2184,8 @@ class MainView(BaseView):
         dialog.get_content_area().pack_start(scrolled, True, True, 0)
 
         dialog.show_all()
-        dialog.present()
-        dialog.run()
+        run_dialog(dialog)
         dialog.destroy()
-        from gi.repository import GLib
-
-        GLib.idle_add(self.main_window.present)
 
     def _on_store_closed(self, store_controller):
         self.hide_template_update_notice()

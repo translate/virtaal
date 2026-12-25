@@ -15,6 +15,7 @@ from gi.repository import GLib, GObject, Gtk, Pango
 from virtaal.common import pan_app
 from virtaal.common.pan_app import ngettext
 from virtaal.support import tmdb
+from virtaal.views.baseview import run_dialog
 from virtaal.views.mainview import run_native
 
 (
@@ -354,7 +355,7 @@ class LocalTMDialog:
         dialog.add_button(_('_Remove'), Gtk.ResponseType.ACCEPT)
         dialog.set_default_response(Gtk.ResponseType.CANCEL)
         try:
-            return dialog.run() == Gtk.ResponseType.ACCEPT
+            return run_dialog(dialog) == Gtk.ResponseType.ACCEPT
         finally:
             dialog.destroy()
 

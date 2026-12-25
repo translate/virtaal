@@ -1,6 +1,14 @@
 # Versions of the native libraries and tools the packages build or
 # download, read by the build scripts and CI through
-# native_versions.py. "held" says why a pin stays behind upstream.
+# native_versions.py. A weekly workflow (native-versions.yml) compares
+# each with its upstream's latest release; a pin with "held" is
+# reported as held instead.
+#
+# upstream: "github:OWNER/REPO" (its newest versioned release),
+# "gnome:MODULE" (download.gnome.org) or "sourceforge:PROJECT".
+#
+# uv and ruff are pinned in the files check_tool_pins_sync.py checks;
+# version-from = "tool-pins" reads their version from there.
 
 [enchant]
 version = "2.8.22"
@@ -45,3 +53,12 @@ version = "46.2"
 sha256 = "548480f58589a54b72d18833b755b15ffbd567e3187249d74e2e1f8f99f22fb4"
 upstream = "gnome:adwaita-icon-theme-legacy"
 
+[uv]
+version-from = "tool-pins"
+upstream = "github:astral-sh/uv"
+note = "Move every uv pin together; check-tool-pins-sync lists them."
+
+[ruff]
+version-from = "tool-pins"
+upstream = "github:astral-sh/ruff"
+note = "Move every ruff pin together; check-tool-pins-sync lists them."

@@ -1,0 +1,62 @@
+name: Native versions
+
+# Not a pass/fail gate on every push. Compares each pin in
+# devsupport/packaging/native-versions.toml with its upstream's latest
+# release, and keeps one issue listing the pins behind: opened or
+# updated while any are, closed once none are.
+
+on:
+  schedule:
+    - cron: "37 5 * * 1" # 05:37 UTC Mondays
+  workflow_dispatch:
+
+permissions: {}
+
+# A dispatched run beside the scheduled one could open a second issue.
+concurrency:
+  group: native-versions
+  cancel-in-progress: false
+
+env:
+  # Abort a stalled git fetch so actions/checkout retries it (#4476).
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 60
+
+jobs:
+  native-versions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Compare the pins with upstream
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 devsupport/packaging/native_versions.py report "$RUNNER_TEMP/body.md" >> "$GITHUB_OUTPUT"
+
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEHIND: ${{ steps.compare.outputs.behind }}
+          TITLE: Native build dependencies behind upstream
+        run: |
+          number=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --label dependencies \
+            --limit 100 --search "\"$TITLE\" in:title" --json number,title \
+            -q 'map(select(.title == env.TITLE))[0].number // empty')
+          if [ "$BEHIND" -gt 0 ]; then
+            if [ -n "$number" ]; then
+              gh issue edit "$number" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md"
+            else
+              gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --label dependencies \
+                --body-file "$RUNNER_TEMP/body.md"
+            fi
+          elif [ -n "$number" ]; then
+            gh issue close "$number" -R "$GITHUB_REPOSITORY" \
+              --comment "Every pin is at its upstream's latest release."
+          fi

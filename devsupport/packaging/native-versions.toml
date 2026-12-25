@@ -1,0 +1,47 @@
+# Versions of the native libraries and tools the packages build or
+# download, read by the build scripts and CI through
+# native_versions.py. "held" says why a pin stays behind upstream.
+
+[enchant]
+version = "2.8.22"
+sha256 = "f3e79415f72d9a164093fda774f38744549ce7ce8203e644e3034d858204b32d"
+upstream = "github:rrthomas/enchant"
+
+[hunspell]
+version = "1.7.6"
+sha256 = "9c650ace31d4d8cc1da925a9507c3de1d50f1a54857af2f72429f517d5d53467"
+upstream = "github:hunspell/hunspell"
+
+[gtkspell3]
+version = "3.0.10"
+sha256 = "b040f63836b347eb344f5542443dc254621805072f7141d49c067ecb5a375732"
+upstream = "sourceforge:gtkspell"
+held = "Unmaintained upstream: 3.0.10 is its last release."
+
+[gvsbuild]
+version = "2026.12.0"
+upstream = "github:wingtk/gvsbuild"
+
+[appimage-enchant]
+version = "2.3.3"
+sha256 = "3da12103f11cf49c3cf2fd2ce3017575c5321a489e5b9bfa81dd91ec413f3891"
+upstream = "github:rrthomas/enchant"
+held = "Ubuntu 24.04's, which the AppImage is built on."
+
+[appimagetool]
+version = "1.9.1"
+sha256-x86_64 = "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+sha256-aarch64 = "f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158"
+upstream = "github:AppImage/appimagetool"
+
+[appimage-runtime]
+version = "20251108"
+sha256-x86_64 = "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
+sha256-aarch64 = "00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444"
+upstream = "github:AppImage/type2-runtime"
+
+[adwaita-icon-theme-legacy]
+version = "46.2"
+sha256 = "548480f58589a54b72d18833b755b15ffbd567e3187249d74e2e1f8f99f22fb4"
+upstream = "gnome:adwaita-icon-theme-legacy"
+

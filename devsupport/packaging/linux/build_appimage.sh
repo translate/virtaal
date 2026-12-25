@@ -17,28 +17,23 @@
 set -eu
 cd "$(dirname "$0")/../../.."
 
-APPIMAGETOOL_VERSION=1.9.1
-RUNTIME_VERSION=20251108
-ENCHANT_VERSION=2.3.3  # Ubuntu 24.04's
-ENCHANT_SHA256=3da12103f11cf49c3cf2fd2ce3017575c5321a489e5b9bfa81dd91ec413f3891
-ADWAITA_LEGACY_VERSION=46.2
-ADWAITA_LEGACY_SHA256=548480f58589a54b72d18833b755b15ffbd567e3187249d74e2e1f8f99f22fb4
-
 ARCH="$(uname -m)"
 case "$ARCH" in
-    x86_64)
-        APPIMAGETOOL_SHA256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
-        RUNTIME_SHA256=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
-        ;;
-    aarch64)
-        APPIMAGETOOL_SHA256=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
-        RUNTIME_SHA256=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444
-        ;;
+    x86_64 | aarch64) ;;
     *)
         echo "Unsupported architecture: $ARCH" >&2
         exit 1
         ;;
 esac
+pin() { python3 devsupport/packaging/native_versions.py get "$@"; }
+APPIMAGETOOL_VERSION="$(pin appimagetool version)"
+APPIMAGETOOL_SHA256="$(pin appimagetool "sha256-$ARCH")"
+RUNTIME_VERSION="$(pin appimage-runtime version)"
+RUNTIME_SHA256="$(pin appimage-runtime "sha256-$ARCH")"
+ENCHANT_VERSION="$(pin appimage-enchant version)"
+ENCHANT_SHA256="$(pin appimage-enchant sha256)"
+ADWAITA_LEGACY_VERSION="$(pin adwaita-icon-theme-legacy version)"
+ADWAITA_LEGACY_SHA256="$(pin adwaita-icon-theme-legacy sha256)"
 
 OUT="$PWD/build/appimage"
 rm -rf "$OUT/dist" "$OUT/work" "$OUT/Virtaal.AppDir"

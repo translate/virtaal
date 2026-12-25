@@ -24,7 +24,7 @@ repos:
       - id: shellcheck
 
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.14.0
+    rev: 0.13.16
     hooks:
       - id: uv-lock
 
@@ -82,6 +82,12 @@ repos:
         entry: devsupport/packaging/flatpak/check_flatpak_deps_sync.py
         language: system
         files: ^(pyproject\.toml|uv\.lock|devsupport/packaging/flatpak/(virtaal-python-deps\.yaml|check_flatpak_deps_sync\.py))$
+        pass_filenames: false
+      - id: check-tool-pins-sync
+        name: check ruff and uv are each pinned to one version everywhere
+        entry: devsupport/check_tool_pins_sync.py
+        language: system
+        files: ^(\.pre-commit-config\.yaml|\.readthedocs\.yaml|pyproject\.toml|uv\.lock|\.github/.*\.ya?ml|devsupport/check_tool_pins_sync\.py)$
         pass_filenames: false
       - id: check-copyright-header
         name: check the unified copyright header (.license.header.txt)

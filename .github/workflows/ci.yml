@@ -623,7 +623,6 @@ jobs:
     # degrades gracefully without it, same as a checkout without it
     # installed locally.
     env:
-      gvsbuild_version: "2026.12.0"
       # INCLUDE/LIB not set here as static values - they need to be
       # *appended to* whatever vs-shell computes below, not replace it.
       # See the "Add GTK3 to MSVC build environment" step.
@@ -648,6 +647,14 @@ jobs:
         id: queue
         uses: $/.github/actions/queue-tested
 
+      - name: Read the gvsbuild version
+        # From native-versions.toml, with the runner's own Python.
+        shell: pwsh
+        run: |
+          $version = python devsupport/packaging/native_versions.py get gvsbuild version
+          if ($LASTEXITCODE -or -not $version) { exit 1 }
+          "gvsbuild_version=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
       - name: Cache GTK3 (gvsbuild)
         id: cache-gtk
         uses: actions/cache@v6
@@ -659,8 +666,8 @@ jobs:
         if: steps.cache-gtk.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
-          gh release download --repo wingtk/gvsbuild "${{ env.gvsbuild_version }}" -p "GTK3_Gvsbuild_${{ env.gvsbuild_version }}_x64.zip"
-          7z x "GTK3_Gvsbuild_${{ env.gvsbuild_version }}_x64.zip" -oC:\gtk -y
+          gh release download --repo wingtk/gvsbuild "$env:gvsbuild_version" -p "GTK3_Gvsbuild_$($env:gvsbuild_version)_x64.zip"
+          7z x "GTK3_Gvsbuild_$($env:gvsbuild_version)_x64.zip" -oC:\gtk -y
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -803,7 +810,6 @@ jobs:
       id-token: write
     env:
       WINDOWS_SIGNING: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.AZURE_CLIENT_ID != '' && vars.ARTIFACT_SIGNING_PROFILE != '' }}
-      gvsbuild_version: "2026.12.0"
       CC: cl
       CXX: cl
       PKG_CONFIG_PATH: 'C:\gtk\lib\pkgconfig'
@@ -812,6 +818,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: true
+
+      - name: Read the gvsbuild version
+        # From native-versions.toml, with the runner's own Python.
+        shell: pwsh
+        run: |
+          $version = python devsupport/packaging/native_versions.py get gvsbuild version
+          if ($LASTEXITCODE -or -not $version) { exit 1 }
+          "gvsbuild_version=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       # Same GTK3/MSVC/DLL-loading setup as test-windows - see that job's
       # own step comments for the reasoning behind each one. PyInstaller
@@ -828,8 +842,8 @@ jobs:
         if: steps.cache-gtk.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
-          gh release download --repo wingtk/gvsbuild "${{ env.gvsbuild_version }}" -p "GTK3_Gvsbuild_${{ env.gvsbuild_version }}_x64.zip"
-          7z x "GTK3_Gvsbuild_${{ env.gvsbuild_version }}_x64.zip" -oC:\gtk -y
+          gh release download --repo wingtk/gvsbuild "$env:gvsbuild_version" -p "GTK3_Gvsbuild_$($env:gvsbuild_version)_x64.zip"
+          7z x "GTK3_Gvsbuild_$($env:gvsbuild_version)_x64.zip" -oC:\gtk -y
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -881,7 +895,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: C:\enchant
-          key: windows-enchant-${{ env.gvsbuild_version }}-${{ hashFiles('devsupport/packaging/windows/build_enchant.ps1', 'devsupport/packaging/windows/enchant-hunspell-utf8-paths.patch') }}
+          key: windows-enchant-${{ env.gvsbuild_version }}-${{ hashFiles('devsupport/packaging/native-versions.toml', 'devsupport/packaging/windows/build_enchant.ps1', 'devsupport/packaging/windows/enchant-hunspell-utf8-paths.patch') }}
 
       - name: Build enchant
         shell: pwsh
@@ -892,7 +906,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: C:\gtkspell
-          key: windows-gtkspell-${{ env.gvsbuild_version }}-${{ hashFiles('devsupport/packaging/windows/build_gtkspell.ps1', 'devsupport/packaging/windows/GtkSpell-3.0.gir', 'devsupport/packaging/windows/build_enchant.ps1', 'devsupport/packaging/windows/enchant-hunspell-utf8-paths.patch') }}
+          key: windows-gtkspell-${{ env.gvsbuild_version }}-${{ hashFiles('devsupport/packaging/native-versions.toml', 'devsupport/packaging/windows/build_gtkspell.ps1', 'devsupport/packaging/windows/GtkSpell-3.0.gir', 'devsupport/packaging/windows/build_enchant.ps1', 'devsupport/packaging/windows/enchant-hunspell-utf8-paths.patch') }}
 
       - name: Build gtkspell3
         shell: pwsh
@@ -1601,7 +1615,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: build/enchant-macos
-          key: macos-enchant-${{ matrix.arch }}-${{ steps.bincache.outputs.enchant }}-${{ hashFiles('devsupport/packaging/macos/build_enchant.sh', 'devsupport/packaging/macos/enchant-library-spelling.patch') }}
+          key: macos-enchant-${{ matrix.arch }}-${{ steps.bincache.outputs.enchant }}-${{ hashFiles('devsupport/packaging/native-versions.toml', 'devsupport/packaging/macos/build_enchant.sh', 'devsupport/packaging/macos/enchant-library-spelling.patch') }}
 
       - name: Cache the hu_HU dictionary
         # For the spell checking check (#1958); fetched only on a cache miss.
@@ -2345,7 +2359,7 @@ jobs:
           path: |
             build/appimage/tools
             build/appimage/enchant
-          key: appimage-enchant-${{ matrix.runner }}-${{ hashFiles('devsupport/packaging/linux/build_appimage.sh') }}
+          key: appimage-enchant-${{ matrix.runner }}-${{ hashFiles('devsupport/packaging/native-versions.toml', 'devsupport/packaging/linux/build_appimage.sh') }}
 
       - name: Restore the language-pack .debs
         # build_appimage.sh downloads only those missing or not matching

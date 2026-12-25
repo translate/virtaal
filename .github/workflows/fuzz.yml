@@ -442,7 +442,6 @@ jobs:
     timeout-minutes: ${{ fromJSON(needs.timeouts.outputs.sweep) }}
     # See test-windows in ci.yml for why gvsbuild/MSVC, not MSYS2.
     env:
-      gvsbuild_version: "2026.12.0"
       CC: cl
       CXX: cl
       PKG_CONFIG_PATH: 'C:\gtk\lib\pkgconfig'
@@ -451,6 +450,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: true
+
+      - name: Read the gvsbuild version
+        # From native-versions.toml, with the runner's own Python.
+        shell: pwsh
+        run: |
+          $version = python devsupport/packaging/native_versions.py get gvsbuild version
+          if ($LASTEXITCODE -or -not $version) { exit 1 }
+          "gvsbuild_version=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Cache GTK3 (gvsbuild)
         id: cache-gtk
@@ -463,8 +470,8 @@ jobs:
         if: steps.cache-gtk.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
-          gh release download --repo wingtk/gvsbuild "${{ env.gvsbuild_version }}" -p "GTK3_Gvsbuild_${{ env.gvsbuild_version }}_x64.zip"
-          7z x "GTK3_Gvsbuild_${{ env.gvsbuild_version }}_x64.zip" -oC:\gtk -y
+          gh release download --repo wingtk/gvsbuild "$env:gvsbuild_version" -p "GTK3_Gvsbuild_$($env:gvsbuild_version)_x64.zip"
+          7z x "GTK3_Gvsbuild_$($env:gvsbuild_version)_x64.zip" -oC:\gtk -y
         env:
           GH_TOKEN: ${{ github.token }}
 

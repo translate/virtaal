@@ -9,8 +9,9 @@ param([Parameter(Mandatory = $true)][string]$Out, [Parameter(Mandatory = $true)]
 
 $ErrorActionPreference = "Stop"
 
-$GtkSpellVersion = "3.0.10"
-$GtkSpellSha256 = "b040f63836b347eb344f5542443dc254621805072f7141d49c067ecb5a375732"
+. (Join-Path $PSScriptRoot "native_versions.ps1")
+$GtkSpellVersion = Get-NativeVersion gtkspell3 version
+$GtkSpellSha256 = Get-NativeVersion gtkspell3 sha256
 $Gtk = "C:\gtk"
 $Here = $PSScriptRoot
 $Gir = Join-Path $Here "GtkSpell-3.0.gir"

@@ -253,8 +253,8 @@ installs inside the VM, rather than improvising a different setup:
    with the "Desktop development with C++" workload - this gives you
    ``cl.exe`` (needed to build PyGObject) and, usefully for debugging,
    ``cdb.exe``/WinDbg under ``Windows Kits\10\Debuggers\``.
-3. Download the same ``gvsbuild`` GTK3 build CI uses (check
-   ``gvsbuild_version`` in ``ci.yml`` for the current pinned version) from
+3. Download the same ``gvsbuild`` GTK3 build CI uses (its version is
+   in ``devsupport/packaging/native-versions.toml``) from
    `wingtk/gvsbuild releases <https://github.com/wingtk/gvsbuild/releases>`_
    and extract to ``C:\gtk``.
 4. Clone the repo, then in a Developer PowerShell for VS (so ``cl.exe`` is

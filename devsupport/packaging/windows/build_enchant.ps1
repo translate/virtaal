@@ -11,10 +11,11 @@ param([Parameter(Mandatory = $true)][string]$Out)
 
 $ErrorActionPreference = "Stop"
 
-$EnchantVersion = "2.8.22"
-$EnchantSha256 = "f3e79415f72d9a164093fda774f38744549ce7ce8203e644e3034d858204b32d"
-$HunspellVersion = "1.7.6"
-$HunspellSha256 = "9c650ace31d4d8cc1da925a9507c3de1d50f1a54857af2f72429f517d5d53467"
+. (Join-Path $PSScriptRoot "native_versions.ps1")
+$EnchantVersion = Get-NativeVersion enchant version
+$EnchantSha256 = Get-NativeVersion enchant sha256
+$HunspellVersion = Get-NativeVersion hunspell version
+$HunspellSha256 = Get-NativeVersion hunspell sha256
 $Gvsbuild = "https://raw.githubusercontent.com/wingtk/gvsbuild/64c7871cce839215ccb2f16e027c4b909fb91da2/gvsbuild/patches/enchant"
 $GvsbuildFiles = [ordered]@{
     "src/config.h" = "a430e9c3d0862c3c3cfb63fffffe8ba77a64fa7706a0329f0ef2e54ec9809f9e"

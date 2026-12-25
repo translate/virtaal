@@ -1685,13 +1685,9 @@ class MainView(BaseView):
             label.destroy()
 
     def show_startup_open_failure_notice(self, filename, reason=None):
-        """Called when the file passed on the command line at startup
-        couldn't be opened - main.py's own deferred open already
-        triggers the usual show_error_dialog() for the specific
-        error; this is a lasting reminder on the Welcome screen
-        once that dialog is dismissed, not a duplicate of it. Also
-        cleared by main.py once the user successfully opens any
-        other file - see hide_startup_open_failure_notice()."""
+        """The file opened at start-up couldn't be opened: the only report
+        of it, replacing an earlier one."""
+        self.hide_startup_open_failure_notice()
         infobar = Gtk.InfoBar()
         infobar.set_message_type(Gtk.MessageType.WARNING)
         infobar.set_show_close_button(True)

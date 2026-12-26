@@ -200,6 +200,9 @@ class TerminologyModel(CachedRemoteTerminologyModel):
         ).start()
 
     def _on_downloaded(self, localfile, data, etag, tgtlang):
+        if self._destroyed:
+            # Turned off while it downloaded.
+            return
         if data is None:
             logging.debug('Microsoft terminology unchanged: %s', localfile)
             if os.path.isfile(localfile):

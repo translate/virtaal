@@ -34,16 +34,10 @@ msgstr "Ferramenta de Tradução"
 #. l10n: The summary should be less than 100 characters
 #: share/applications/io.github.translate.Virtaal.desktop.in
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
-#, fuzzy
-#| msgid ""
-#| "A translation tool to help a human translator translate files into other "
-#| "languages"
 msgid ""
 "Translation tool to help a human translator translate files into other "
 "languages"
-msgstr ""
-"Uma ferramenta de tradução para ajudar as pessoas a traduzir ficheiros para "
-"outros idiomas"
+msgstr "Ferramenta de tradução que ajuda um tradutor humano a traduzir ficheiros para outros idiomas"
 
 #: share/virtaal/virtaal.ui
 msgid "Add Missing Language"
@@ -117,14 +111,12 @@ msgid "<b>Translation</b>"
 msgstr "<b>Tradução</b>"
 
 #: share/virtaal/virtaal.ui
-#, fuzzy
-#| msgid "Add Missing Language"
 msgid "_Add Missing Language…"
-msgstr "Adicionar idioma inexistente"
+msgstr "_Adicionar idioma em falta…"
 
 #: share/virtaal/virtaal.ui
 msgid "_Edit Translation Language…"
-msgstr ""
+msgstr "_Editar idioma de tradução…"
 
 #: share/virtaal/virtaal.ui
 msgid "_File"
@@ -132,13 +124,11 @@ msgstr "_Ficheiro"
 
 #: share/virtaal/virtaal.ui
 msgid "Re_vert to Saved"
-msgstr ""
+msgstr "Re_verter para o guardado"
 
 #: share/virtaal/virtaal.ui
-#, fuzzy
-#| msgid "_Update to Template"
 msgid "_Update from Template"
-msgstr "At_ualizar para Modelo"
+msgstr "At_ualizar a partir do modelo"
 
 #: share/virtaal/virtaal.ui
 msgid "_Export"
@@ -154,19 +144,19 @@ msgstr "_Editar"
 
 #: share/virtaal/virtaal.ui
 msgid "_Redo"
-msgstr ""
+msgstr "_Refazer"
 
 #: share/virtaal/virtaal.ui
 msgid "_Find…"
-msgstr ""
+msgstr "_Procurar…"
 
 #: share/virtaal/virtaal.ui
 msgid "Find Ne_xt"
-msgstr ""
+msgstr "Procurar segui_nte"
 
 #: share/virtaal/virtaal.ui
 msgid "Find Pre_vious"
-msgstr ""
+msgstr "Procurar ante_rior"
 
 #. l10n: Activating this menu item replaces the target with the whole source. The "copy" is not necessarily the same as the source: language-specific punctuation changes are made automatically.
 #: share/virtaal/virtaal.ui
@@ -175,10 +165,8 @@ msgstr "Transferir da Fonte"
 
 #. l10n: Inserts the highlighted placeable from the source into the translation, then highlights the next one.
 #: share/virtaal/virtaal.ui
-#, fuzzy
-#| msgid "_Next Placeable"
 msgid "_Insert Placeable"
-msgstr "Objeto Segui_nte"
+msgstr "_Inserir objeto"
 
 #. l10n: More information about placeables: http://translate.sourceforge.net/wiki/virtaal/placeables
 #: share/virtaal/virtaal.ui
@@ -215,23 +203,23 @@ msgstr "_Página abaixo"
 
 #: share/virtaal/virtaal.ui
 msgid "_First Unit"
-msgstr ""
+msgstr "_Primeira unidade"
 
 #: share/virtaal/virtaal.ui
 msgid "_Last Unit"
-msgstr ""
+msgstr "Ú_ltima unidade"
 
 #: share/virtaal/virtaal.ui
 msgid "Next Unit"
-msgstr ""
+msgstr "Unidade seguinte"
 
 #: share/virtaal/virtaal.ui virtaal/views/widgets/shortcutswindow.py
 msgid "Next Unit and Advance State"
-msgstr ""
+msgstr "Unidade seguinte e avançar estado"
 
 #: share/virtaal/virtaal.ui virtaal/views/widgets/shortcutswindow.py
 msgid "Next Unit and Reverse State"
-msgstr ""
+msgstr "Unidade seguinte e recuar estado"
 
 #: share/virtaal/virtaal.ui
 msgid "_Help"
@@ -255,11 +243,11 @@ msgstr "Reportar u_m erro"
 
 #: share/virtaal/virtaal.ui
 msgid "Show Lo_gs"
-msgstr ""
+msgstr "Mostrar re_gistos"
 
 #: share/virtaal/virtaal.ui
 msgid "Keyboard _Shortcuts"
-msgstr ""
+msgstr "_Atalhos de teclado"
 
 #: share/virtaal/virtaal.ui
 msgid "Virtaal Preferences"
@@ -319,16 +307,12 @@ msgid "<b>Fonts</b>"
 msgstr "<b>Tipos de letra</b>"
 
 #: share/virtaal/virtaal.ui
-#, fuzzy
-#| msgid "Language"
 msgid "Language:"
-msgstr "Idioma"
+msgstr "Idioma:"
 
 #: share/virtaal/virtaal.ui
-#, fuzzy
-#| msgid "<b>Language Information</b>"
 msgid "<b>Language</b>"
-msgstr "<b>Informações de idioma</b>"
+msgstr "<b>Idioma</b>"
 
 #. l10n: This tab label refers to the general preferences
 #: share/virtaal/virtaal.ui
@@ -357,11 +341,11 @@ msgstr "Propriedades"
 
 #: share/virtaal/virtaal.ui
 msgid "Saved file"
-msgstr ""
+msgstr "Ficheiro guardado"
 
 #: share/virtaal/virtaal.ui
 msgid "With unsaved changes"
-msgstr ""
+msgstr "Com alterações por guardar"
 
 #: share/virtaal/virtaal.ui
 msgid "<b>Words</b> (total):"
@@ -439,17 +423,13 @@ msgstr "<u>Dicas</u>"
 
 #. l10n: Only change this URL if there is a translated version in your language, or if the default English is really unsuitable for users in your language
 #: share/virtaal/virtaal.ui virtaal/controllers/welcomescreencontroller.py
-#, fuzzy
-#| msgid "http://translate.sourceforge.net/wiki/virtaal/features"
 msgid ""
 "https://docs.translatehouse.org/projects/virtaal/en/latest/features.html"
-msgstr "http://translate.sourceforge.net/wiki/virtaal/features"
+msgstr "https://docs.translatehouse.org/projects/virtaal/en/latest/features.html"
 
 #: share/virtaal/virtaal.ui
-#, fuzzy
-#| msgid "<u>More...</u>"
 msgid "<u>More…</u>"
-msgstr "<u>Mais...</u>"
+msgstr "<u>Mais…</u>"
 
 #: share/virtaal/virtaal.ui
 msgid "<u>Features</u>"
@@ -461,11 +441,9 @@ msgstr "<b><big>Iniciação...</big></b>"
 
 #. l10n: Only change this URL if there is a translated version in your language, or if the default English is really unsuitable for users in your language
 #: share/virtaal/virtaal.ui virtaal/controllers/welcomescreencontroller.py
-#, fuzzy
-#| msgid "http://translate.sourceforge.net/wiki/virtaal/using_virtaal"
 msgid ""
 "https://docs.translatehouse.org/projects/virtaal/en/latest/using_virtaal.html"
-msgstr "http://translate.sourceforge.net/wiki/virtaal/using_virtaal"
+msgstr "https://docs.translatehouse.org/projects/virtaal/en/latest/using_virtaal.html"
 
 #: share/virtaal/virtaal.ui
 msgid "<u>Manual</u>"
@@ -474,7 +452,7 @@ msgstr "<u>Manual</u>"
 #. l10n: Only change this URL if there is a translated version in your language, or if the default English is really unsuitable for users in your language
 #: share/virtaal/virtaal.ui virtaal/controllers/welcomescreencontroller.py
 msgid "https://docs.translatehouse.org/projects/localization-guide/en/"
-msgstr ""
+msgstr "https://docs.translatehouse.org/projects/localization-guide/en/"
 
 #: share/virtaal/virtaal.ui
 msgid "<u>Localization Guide</u>"
@@ -482,11 +460,9 @@ msgstr "<u>Guia de localização</u>"
 
 #. l10n: Only change this URL if there is a translated version in your language, or if the default English is really unsuitable for users in your language
 #: share/virtaal/virtaal.ui virtaal/controllers/welcomescreencontroller.py
-#, fuzzy
-#| msgid "http://translate.sourceforge.net/wiki/virtaal/index#contact"
 msgid ""
 "https://docs.translatehouse.org/projects/virtaal/en/latest/index.html#contact"
-msgstr "http://translate.sourceforge.net/wiki/virtaal/index#contact"
+msgstr "https://docs.translatehouse.org/projects/virtaal/en/latest/index.html#contact"
 
 # Retorno?!?!?!?!?!??!?!?
 #
@@ -496,36 +472,28 @@ msgid "<u>Feedback</u>"
 msgstr "<u>Comentários</u>"
 
 #: share/virtaal/virtaal.ui
-#, fuzzy
-#| msgid "Report a _Bug"
 msgid "Report a bug on GitHub"
-msgstr "Reportar u_m erro"
+msgstr "Comunicar um erro no GitHub"
 
 #: share/virtaal/virtaal.ui
-#, fuzzy
-#| msgid "Report a _Bug"
 msgid "<u>Report a Bug</u>"
-msgstr "Reportar u_m erro"
+msgstr "<u>Comunicar um erro</u>"
 
 #: share/virtaal/virtaal.ui
 msgid "<b><big>Support</big></b>"
 msgstr "<b><big>Suporte</big></b>"
 
 #: devsupport/tmp_strings.py
-#, fuzzy
-#| msgid "Machine translation"
 msgid "Base translation store"
-msgstr "Tradução automática"
+msgstr "Arquivo de tradução base"
 
 #: devsupport/tmp_strings.py
 msgid "Comma Separated Value"
-msgstr ""
+msgstr "Valores separados por vírgulas"
 
 #: devsupport/tmp_strings.py
-#, fuzzy
-#| msgid "Current File"
 msgid "Fluent file"
-msgstr "Ficheiro atual"
+msgstr "Ficheiro Fluent"
 
 #: devsupport/tmp_strings.py
 msgid "Gettext MO file"
@@ -537,13 +505,11 @@ msgstr "Ficheiro Gettext PO"
 
 #: devsupport/tmp_strings.py
 msgid "Haiku catkeys file"
-msgstr ""
+msgstr "Ficheiro catkeys do Haiku"
 
 #: devsupport/tmp_strings.py
-#, fuzzy
-#| msgid "Mozilla"
 msgid "Mozilla .lang"
-msgstr "Mozilla"
+msgstr "Mozilla .lang"
 
 #: devsupport/tmp_strings.py
 msgid "OmegaT Glossary"
@@ -570,20 +536,16 @@ msgid "TMX Translation Memory"
 msgstr "Memória de tradução TMX"
 
 #: devsupport/tmp_strings.py
-#, fuzzy
-#| msgid "TMX Translation Memory"
 msgid "Trados Translation Memory"
-msgstr "Memória de tradução TMX"
+msgstr "Memória de tradução do Trados"
 
 #: devsupport/tmp_strings.py share/mime/packages/virtaal-mimetype.xml.in
 msgid "UTX Dictionary"
 msgstr "Dicionário UTX"
 
 #: devsupport/tmp_strings.py
-#, fuzzy
-#| msgid "_Localization Guide"
 msgid "WiX Localization File"
-msgstr "Guia de _localização"
+msgstr "Ficheiro de localização WiX"
 
 #: devsupport/tmp_strings.py share/mime/packages/virtaal-mimetype.xml.in
 msgid "Wordfast Translation Memory"
@@ -594,41 +556,33 @@ msgid "XLIFF Translation File"
 msgstr "Ficheiro de tradução XLIFF"
 
 #: devsupport/tmp_strings.py
-#, fuzzy
-#| msgid "XLIFF Translation File"
 msgid "SDL XLIFF Translation File"
-msgstr "Ficheiro de tradução XLIFF"
+msgstr "Ficheiro de tradução SDL XLIFF"
 
 #: devsupport/tmp_strings.py
 msgid "Associate Virtaal with translation file types (.po, .xlf, .tmx, ...)"
-msgstr ""
+msgstr "Associar o Virtaal aos tipos de ficheiro de tradução (.po, .xlf, .tmx, ...)"
 
 #: devsupport/tmp_strings.py
 msgid "Edit with Virtaal"
-msgstr ""
+msgstr "Editar com o Virtaal"
 
 #. l10n: Windows installer option, shown only when Virtaal 0.7 is installed
 #: devsupport/tmp_strings.py
 msgid "Uninstall the older Virtaal 0.7 first"
-msgstr ""
+msgstr "Desinstale primeiro o Virtaal 0.7, mais antigo"
 
 #: devsupport/tmp_strings.py
-#, fuzzy
-#| msgid "Usage: %s\n"
 msgid "usage: "
-msgstr "Utilização: %s\n"
+msgstr "utilização: "
 
 #: devsupport/tmp_strings.py
-#, fuzzy
-#| msgid "%s option requires an argument"
 msgid "positional arguments"
-msgstr "a opção %s requer um argumento"
+msgstr "argumentos posicionais"
 
 #: devsupport/tmp_strings.py
-#, fuzzy
-#| msgid "Options"
 msgid "options"
-msgstr "Opções"
+msgstr "opções"
 
 #: devsupport/tmp_strings.py
 msgid "show this help message and exit"
@@ -640,10 +594,8 @@ msgstr "mostra a versão do programa e sai"
 
 #. l10n: The name should be less than 30 characters
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
-#, fuzzy
-#| msgid "Translation Tool"
 msgid "Virtaal Translation Tool"
-msgstr "Ferramenta de Tradução"
+msgstr "Ferramenta de tradução Virtaal"
 
 #. l10n: Paragraphs should be less than 600 characters
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
@@ -652,33 +604,23 @@ msgid ""
 "combination of simplicity and power. It integrates with selected online "
 "resources to make translation fun, while helping to improve translation "
 "quality."
-msgstr ""
+msgstr "O Virtaal é um programa para fazer traduções. Procura uma combinação agradável de simplicidade e potência. Integra-se com recursos online selecionados para tornar a tradução divertida, ajudando ao mesmo tempo a melhorar a sua qualidade."
 
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
-#, fuzzy
-#| msgid ""
-#| "The initial focus is on software translation (localization or l10n), but "
-#| "we definitely intend it to be useful as a general purpose tool for "
-#| "Computer Aided Translation (CAT)."
 msgid ""
 "The initial focus is on software translation (localization or l10n), but is "
 "definitely meant to be useful as a general purpose tool for Computer Aided "
 "Translation (CAT)."
-msgstr ""
-"O foco inicial é a tradução de aplicações (localização ou l10n), mas "
-"certamente pretendemos que seja útil como uma ferramenta CAT (tradução "
-"auxiliada por computador)."
+msgstr "O foco inicial é a tradução de software (localização ou l10n), mas pretende ser útil como ferramenta geral de tradução assistida por computador (CAT)."
 
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
 msgid "Some features:"
-msgstr ""
+msgstr "Algumas funcionalidades:"
 
 #. l10n: These list items should be less than 100 characters
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
-#, fuzzy
-#| msgid "Existing translations: %(translations)s"
 msgid "Translation reuse (translation memory)"
-msgstr "Traduções existentes: %(translations)s"
+msgstr "Reutilização de traduções (memória de tradução)"
 
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
 #: virtaal/views/widgets/welcomescreen.py
@@ -687,33 +629,29 @@ msgstr "Assistência na terminologia"
 
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
 msgid "AutoCompletor and AutoCorrector"
-msgstr ""
+msgstr "Conclusão automática e correção automática"
 
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
 msgid "Quality checks with customization for many languages"
-msgstr ""
+msgstr "Verificações de qualidade personalizadas para muitos idiomas"
 
 #. l10n: Captions should be shorter than 50 characters
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
 msgid "Easy access to recent files and documentation"
-msgstr ""
+msgstr "Acesso fácil a ficheiros recentes e à documentação"
 
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
 msgid "Recognized elements don't need to be typed"
-msgstr ""
+msgstr "Os elementos reconhecidos não precisam de ser escritos"
 
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
-#, fuzzy
-#| msgid "Automatically correct text while you type"
 msgid "Quality checks while you type"
-msgstr "Corrigir automaticamente o texto ao escrever"
+msgstr "Verificações de qualidade enquanto escreve"
 
 #. l10n: The developer/organisation name "Translate", not the verb "to translate"
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
-#, fuzzy
-#| msgid "Translated"
 msgid "Translate"
-msgstr "Traduzido"
+msgstr "Traduzir"
 
 #: share/mime/packages/virtaal-mimetype.xml.in
 msgid "TMX"
@@ -766,14 +704,14 @@ msgstr "ativa a depuração"
 
 #: virtaal/cli.py
 msgid "LANG"
-msgstr ""
+msgstr "LANG"
 
 #: virtaal/cli.py
 msgid ""
 "override the UI language for this run (e.g. \"fr\"; \"en\" for the "
 "untranslated source strings; \"system\" for the OS's own default), without "
 "changing the saved Preferences setting"
-msgstr ""
+msgstr "substituir o idioma da interface nesta execução (por exemplo, \"fr\"; \"en\" para os textos originais sem tradução; \"system\" para a predefinição do sistema operativo), sem alterar a definição guardada nas Preferências"
 
 #: virtaal/cli.py
 #, python-format
@@ -788,7 +726,7 @@ msgstr "Não foi possível ler o ficheiro de configuração '%(filename)s'"
 #: virtaal/cli.py
 #, python-format
 msgid "No translation found for language '%(lang)s'"
-msgstr ""
+msgstr "Não foi encontrada nenhuma tradução para o idioma '%(lang)s'"
 
 #: virtaal/cli.py
 #, python-format
@@ -982,7 +920,7 @@ msgstr "Padrão"
 
 #: virtaal/controllers/checkscontroller.py
 msgid "LibreOffice"
-msgstr ""
+msgstr "LibreOffice"
 
 #: virtaal/controllers/checkscontroller.py
 msgid "Mozilla"
@@ -994,7 +932,7 @@ msgstr "KDE"
 
 #: virtaal/controllers/checkscontroller.py
 msgid "Qt"
-msgstr ""
+msgstr "Qt"
 
 #: virtaal/controllers/checkscontroller.py
 msgid "GNOME"
@@ -1015,7 +953,7 @@ msgstr ""
 #: virtaal/views/mainview.py
 #, python-format
 msgid "Loading '%s'…"
-msgstr ""
+msgstr "A carregar '%s'…"
 
 #: virtaal/controllers/maincontroller.py
 #, python-format
@@ -1037,23 +975,12 @@ msgid "Save"
 msgstr "Guardar"
 
 #: virtaal/controllers/maincontroller.py
-#, fuzzy, python-format
-#| msgid ""
-#| "Could not save file.\n"
-#| "\n"
-#| "%(error_message)s\n"
-#| "\n"
-#| "Try saving to a different location."
+#, python-format
 msgid ""
 "%(filename)s is read-only.\n"
 "\n"
 "Try saving to a different location."
-msgstr ""
-"Não foi possível guardar o ficheiro.\n"
-"\n"
-"%(error_message)s\n"
-"\n"
-"Tente guardar em outra localização."
+msgstr "%(filename)s é só de leitura.\n\nTente guardar noutra localização."
 
 #: virtaal/controllers/maincontroller.py
 #, python-format
@@ -1117,15 +1044,11 @@ msgstr ""
 
 #: virtaal/controllers/maincontroller.py
 msgid "Revert to Saved"
-msgstr ""
+msgstr "Reverter para o guardado"
 
 #: virtaal/controllers/maincontroller.py
-#, fuzzy
-#| msgid "Reload file from last saved copy and lose all changes?"
 msgid "Revert to the last saved copy and lose all changes?"
-msgstr ""
-"Recarregar ficheiro com a última versão guardada e perder todas as "
-"alterações?"
+msgstr "Reverter para a última cópia guardada e perder todas as alterações?"
 
 #. l10n: See http://en.wikipedia.org/wiki/CamelCase
 #: virtaal/controllers/placeablescontroller.py
@@ -1287,7 +1210,7 @@ msgstr "Revisto"
 msgid ""
 "The file does not exist, or Virtaal can't reach it from its Flatpak sandbox. "
 "Open it with File > Open or from your file manager."
-msgstr ""
+msgstr "O ficheiro não existe ou o Virtaal não lhe consegue aceder a partir do isolamento Flatpak. Abra-o com Ficheiro > Abrir ou a partir do gestor de ficheiros."
 
 #: virtaal/models/storemodel.py
 msgid "The file does not exist."
@@ -1408,39 +1331,37 @@ msgstr "Procurar em \"%(selection)s\""
 #. l10n: plugin name
 #: virtaal/plugins/lookup/models/thesaurus.py
 msgid "Thesaurus"
-msgstr ""
+msgstr "Dicionário de sinónimos"
 
 #: virtaal/plugins/lookup/models/thesaurus.py
 msgid "Look up synonyms for the selected word"
-msgstr ""
+msgstr "Procurar sinónimos da palavra selecionada"
 
 #: virtaal/plugins/lookup/models/thesaurus.py
 msgid "Loading thesaurus…"
-msgstr ""
+msgstr "A carregar o dicionário de sinónimos…"
 
 #. l10n: shown in the selected text's right-click menu while checking whether a thesaurus exists for this language at all
 #: virtaal/plugins/lookup/models/thesaurus.py
 msgid "Checking for thesaurus…"
-msgstr ""
+msgstr "A procurar o dicionário de sinónimos…"
 
 #. l10n: %(language)s is a language name, e.g. "Afrikaans"
 #: virtaal/plugins/lookup/models/thesaurus.py
 #, python-format
 msgid "Downloading %(language)s thesaurus…"
-msgstr ""
+msgstr "A transferir o dicionário de sinónimos de %(language)s…"
 
 #. l10n: %(language)s is a language name, e.g. "Afrikaans"
 #: virtaal/plugins/lookup/models/thesaurus.py
 #, python-format
 msgid "Download %(language)s thesaurus…"
-msgstr ""
+msgstr "Transferir o dicionário de sinónimos de %(language)s…"
 
 #. l10n: The menu entry offering synonyms for the selected word.
 #: virtaal/plugins/lookup/models/thesaurus.py
-#, fuzzy
-#| msgid "Acronyms"
 msgid "Synonyms"
-msgstr "Acrónimos"
+msgstr "Sinónimos"
 
 #. l10n: plugin name
 #: virtaal/plugins/lookup/models/weblookup.py
@@ -1462,18 +1383,16 @@ msgid "Wikipedia"
 msgstr "Wikipédia"
 
 #: virtaal/plugins/lookup/models/weblookup.py
-#, fuzzy
-#| msgid "UTX Dictionary"
 msgid "Wiktionary"
-msgstr "Dicionário UTX"
+msgstr "Wikcionário"
 
 #: virtaal/plugins/lookup/models/weblookup.py
 msgid "Bing"
-msgstr ""
+msgstr "Bing"
 
 #: virtaal/plugins/lookup/models/weblookup.py
 msgid "Yahoo"
-msgstr ""
+msgstr "Yahoo"
 
 #. l10n: Whether this look-up is offered at all
 #: virtaal/plugins/lookup/models/weblookup.py
@@ -1498,11 +1417,11 @@ msgstr "Texto com aspas"
 #. l10n: "virtaal-" is a literal prefix - leave it untranslated
 #: virtaal/plugins/lookup/models/weblookup.py
 msgid "Names starting with \"virtaal-\" are reserved."
-msgstr ""
+msgstr "Os nomes começados por \"virtaal-\" estão reservados."
 
 #: virtaal/plugins/lookup/models/weblookup.py
 msgid "A web look-up with this name already exists."
-msgstr ""
+msgstr "Já existe uma pesquisa Web com este nome."
 
 #: virtaal/plugins/migration.py
 msgid "Migrate settings from KBabel, Lokalize and/or Poedit to Virtaal"
@@ -1587,22 +1506,17 @@ msgid "Local terminology files"
 msgstr "Ficheiros locais de terminologia"
 
 #: virtaal/plugins/terminology/models/localfile/localfileview.py
-#, fuzzy
-#| msgid "Terminology Files"
 msgid "Terminology _Files…"
-msgstr "Ficheiros de terminologia"
+msgstr "_Ficheiros de terminologia…"
 
 #: virtaal/plugins/terminology/models/localfile/localfileview.py
-#, fuzzy
-#| msgid "Add Term"
 msgid "Add _Term…"
-msgstr "Adicionar termo"
+msgstr "Adicionar _termo…"
 
 #: virtaal/plugins/terminology/models/localfile/localfileview.py
-#, fuzzy, python-format
-#| msgid "Look-up \"%(selection)s\""
+#, python-format
 msgid "Add Term \"%(selection)s\"…"
-msgstr "Procurar em \"%(selection)s\""
+msgstr "Adicionar o termo \"%(selection)s\"…"
 
 #: virtaal/plugins/terminology/models/localfile/localfileview.py
 msgid "File"
@@ -1667,14 +1581,12 @@ msgid "Existing translations: %(translations)s"
 msgstr "Traduções existentes: %(translations)s"
 
 #: virtaal/plugins/terminology/models/pontoon.py
-#, fuzzy
-#| msgid "Mozilla Corporation"
 msgid "Mozilla Pontoon"
-msgstr "Mozilla Corporation"
+msgstr "Mozilla Pontoon"
 
 #: virtaal/plugins/terminology/models/pontoon.py
 msgid "Community localization terminology from Mozilla Pontoon"
-msgstr ""
+msgstr "Terminologia de localização da comunidade do Mozilla Pontoon"
 
 #: virtaal/plugins/terminology/termview.py
 msgid "Select Terminology Sources"
@@ -1774,7 +1686,7 @@ msgstr "_Sugestões de tradução"
 
 #: virtaal/plugins/tm/tmview.py
 msgid "Suggestions for This _Unit"
-msgstr ""
+msgstr "Sugestões para esta _unidade"
 
 #: virtaal/plugins/tm/tmview.py
 #, python-format
@@ -1811,47 +1723,45 @@ msgstr "?"
 
 #: virtaal/support/crash_dialog.py
 msgid "Virtaal hit an unexpected error"
-msgstr ""
+msgstr "O Virtaal encontrou um erro inesperado"
 
 #: virtaal/support/crash_dialog.py
 msgid ""
 "This might not affect your current work, but if it keeps happening, "
 "reporting it helps get it fixed."
-msgstr ""
+msgstr "Isto pode não afetar o seu trabalho atual, mas se continuar a acontecer, comunicar o erro ajuda a corrigi-lo."
 
 #: virtaal/support/crash_dialog.py
 msgid "Details"
-msgstr ""
+msgstr "Detalhes"
 
 #: virtaal/support/crash_dialog.py
 msgid "Close"
-msgstr ""
+msgstr "Fechar"
 
 #: virtaal/support/crash_dialog.py
-#, fuzzy
-#| msgid "Report a _Bug"
 msgid "Report This Bug…"
-msgstr "Reportar u_m erro"
+msgstr "Comunicar este erro…"
 
 #: virtaal/support/tutorial.py
 msgid ""
 "Welcome to the Virtaal tutorial. You can do the first translation by typing "
 "just the translation for \"Welcome\". Then press Enter."
-msgstr ""
+msgstr "Bem-vindo ao tutorial do Virtaal. Pode fazer a primeira tradução escrevendo apenas a tradução de \"Welcome\". Depois prima Enter."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "Translate this slightly longer message. If a spell checker is available, "
 "spelling mistakes are indicated similarly to word processors. Make sure the "
 "correct language is selected in the bottom right of the window."
-msgstr ""
+msgstr "Traduza esta mensagem um pouco mais longa. Se houver um corretor ortográfico disponível, os erros ortográficos são assinalados como nos processadores de texto. Confirme que o idioma correto está selecionado no canto inferior direito da janela."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "This tutorial will show you some of the things you might want to pay "
 "attention to while translating software programs. It will help you to avoid "
 "some problems and produce translations of a higher quality."
-msgstr ""
+msgstr "Este tutorial mostra algumas coisas a que deve prestar atenção ao traduzir programas. Vai ajudá-lo a evitar alguns problemas e a produzir traduções de maior qualidade."
 
 #: virtaal/support/tutorial.py
 msgid ""
@@ -1859,14 +1769,14 @@ msgid ""
 "your language does not use the Latin alphabet, some of the advice might not "
 "be relevant to translation in your language. For many languages there are "
 "established translation rules."
-msgstr ""
+msgstr "Alguns conselhos só serão relevantes para alguns idiomas. Por exemplo, se o seu idioma não usar o alfabeto latino, alguns conselhos podem não ser relevantes para a tradução no seu idioma. Para muitos idiomas existem regras de tradução estabelecidas."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "The correct use of capital letters are important in many languages. "
 "Translate this message with careful attention to write \"Virtaal\" with a "
 "capital letter."
-msgstr ""
+msgstr "O uso correto das maiúsculas é importante em muitos idiomas. Traduza esta mensagem com atenção para escrever \"Virtaal\" com maiúscula."
 
 #: virtaal/support/tutorial.py
 msgid ""
@@ -1875,7 +1785,7 @@ msgid ""
 "needs to follow the English style (also called Title Case), translate this "
 "by following the normal capitalisation rules for your language. If your "
 "language does not use capital letters, simply translate it normally."
-msgstr ""
+msgstr "Nesta mensagem, o inglês usa maiúscula em quase todas as palavras. Quase nenhum outro idioma usa este estilo. A menos que o seu idioma precise mesmo de seguir o estilo inglês (também chamado Title Case), traduza-a seguindo as regras normais de maiúsculas do seu idioma. Se o seu idioma não usar maiúsculas, traduza-a normalmente."
 
 #: virtaal/support/tutorial.py
 msgid ""
@@ -1884,80 +1794,74 @@ msgid ""
 "(English) are. It is Virtaal's translation memory at work. Press Ctrl+1 to "
 "copy the suggested translation to the current translation. Remember to "
 "always review suggestions before you use them."
-msgstr ""
+msgstr "Se traduziu a mensagem anterior, deve ver uma janela com essa tradução e uma percentagem que indica o grau de semelhança entre os textos originais (em inglês). É a memória de tradução do Virtaal a funcionar. Prima Ctrl+1 para copiar a tradução sugerida para a tradução atual. Lembre-se de rever sempre as sugestões antes de as usar."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "This is a simple message that starts with a capital letter in English. If "
 "your language uses capital letters, you almost definitely want to start your "
 "translation with a capital letter as well."
-msgstr ""
+msgstr "Esta é uma mensagem simples que começa com maiúscula em inglês. Se o seu idioma usar maiúsculas, quase de certeza que também quer começar a tradução com maiúscula."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "This is a simple message that starts with a lower case letter in English. If "
 "your language uses capital letters, you almost definitely want to start your "
 "translation with a lower case letter as well."
-msgstr ""
+msgstr "esta é uma mensagem simples que começa com minúscula em inglês. Se o seu idioma usar maiúsculas, quase de certeza que também quer começar a tradução com minúscula."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "This message is a question. Make sure that you use the correct question mark "
 "in your translation as well."
-msgstr ""
+msgstr "Esta mensagem é uma pergunta? Confirme que também usa o ponto de interrogação correto na tradução."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "This message is a label as part of a form. Note how it ends with a colon (:)."
-msgstr ""
+msgstr "Esta mensagem é uma etiqueta que faz parte de um formulário. Repare que termina com dois pontos (:)."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "If the source will remain mostly or completely unchanged it is convenient to "
 "copy the entire source string with Ctrl+Shift+V. Here is almost nothing to "
 "translate, so just press Ctrl+Shift+V and make corrections if necessary."
-msgstr ""
+msgstr "Se o original ficar quase ou totalmente igual, é prático copiar o texto original inteiro com Ctrl+Shift+V. Aqui não há quase nada para traduzir, por isso basta premir Ctrl+Shift+V e corrigir se for necessário."
 
 #: virtaal/support/tutorial.py
-#, fuzzy
-#| msgid ""
-#| "Placeables are special parts of the text that can be automatically "
-#| "highlighted and easily inserted into the translation."
 msgid ""
 "Placeables are special parts of the text, like the © symbol, that can be "
 "automatically highlighted and easily inserted into the translation. Select "
 "the © with Alt+Right and transfer it to the target with Alt+Down."
-msgstr ""
-"Os objetos alocáveis são partes especiais do texto que podem ser destacadas "
-"automaticamente e inseridas facilmente na tradução."
+msgstr "Os objetos são partes especiais do texto, como o símbolo ©, que podem ser realçados automaticamente e inseridos facilmente na tradução. Selecione o © com Alt+Direita e transfira-o para a tradução com Alt+Baixo."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "Recognised placeables include special symbols, numbers, variable "
 "placeholders, acronyms and many more. Move to each one with Alt+Right and "
 "transfer it down with Alt+Down."
-msgstr ""
+msgstr "Os objetos reconhecidos incluem símbolos especiais, números, marcadores de variáveis, acrónimos e muito mais. Avance para cada um com Alt+Direita e transfira-o para baixo com Alt+Baixo."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "This message ends with ... to indicate that clicking on this text will cause "
 "a dialogue to appear instead of just performing an action. Be sure to end "
 "your message with ... as well."
-msgstr ""
+msgstr "Esta mensagem termina com ... para indicar que clicar neste texto abre uma caixa de diálogo em vez de apenas executar uma ação. Termine também a sua mensagem com ..."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "This message ends with a special character that looks like three dots. "
 "Select the special character with Alt+Right and copy it to your translation "
 "with Alt+Down. Don't just type three dot characters."
-msgstr ""
+msgstr "Esta mensagem termina com um carácter especial que parece três pontos. Selecione o carácter especial com Alt+Direita e copie-o para a tradução com Alt+Baixo. Não escreva simplesmente três pontos."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "This message has two sentences. Translate them and make sure you start each "
 "with a capital letter if your language uses them, and end each sentence "
 "properly."
-msgstr ""
+msgstr "Esta mensagem tem duas frases. Traduza-as e comece cada uma com maiúscula, se o seu idioma as usar, terminando cada frase corretamente."
 
 #: virtaal/support/tutorial.py
 msgid ""
@@ -1965,14 +1869,14 @@ msgid ""
 "can be transferred from the source with Alt+Right and Alt+Down. Leave the "
 "<b> and </b> in the translation around the part that corresponds to \"now\". "
 "Read more about XML markup here: http://en.wikipedia.org/wiki/XML"
-msgstr ""
+msgstr "Esta mensagem marca a palavra \"now\" como importante com etiquetas de negrito. Estas etiquetas podem ser transferidas do original com Alt+Direita e Alt+Baixo. Deixe o <b> e o </b> na tradução à volta da parte que corresponde a \"now\". Saiba mais sobre marcação XML aqui: http://pt.wikipedia.org/wiki/XML"
 
 #: virtaal/support/tutorial.py
 msgid ""
 "This message is very similar to the previous message. Use the suggestion of "
 "the previous translation with Ctrl+1. Note how the only difference is that "
 "this one ends with a full stop after the last tag."
-msgstr ""
+msgstr "Esta mensagem é muito parecida com a anterior. Use a sugestão da tradução anterior com Ctrl+1. Repare que a única diferença é que esta termina com um ponto final depois da última etiqueta."
 
 #: virtaal/support/tutorial.py
 #, python-format
@@ -1982,7 +1886,7 @@ msgid ""
 "a number of files. When this message is used the \"%d\" will be replaced "
 "with a number e.g. 'Number of files copied: 5'.  Note that \"%d\" does not "
 "refer to a percentage."
-msgstr ""
+msgstr "Nesta mensagem, \"%d\" é um marcador (variável) que representa um número. Confirme que a tradução contém \"%d\" algures. Neste caso, refere-se a um número de ficheiros. Quando esta mensagem for usada, \"%d\" será substituído por um número, por exemplo 'Número de ficheiros copiados: 5'.  Note que \"%d\" não se refere a uma percentagem."
 
 #: virtaal/support/tutorial.py
 #, python-format
@@ -1994,7 +1898,7 @@ msgid ""
 "about this and decide how to do it in your language: http://"
 "docs.translatehouse.org/projects/localization-guide/en/latest/guide/"
 "translation/plurals.html"
-msgstr ""
+msgstr "Nesta mensagem, \"%d\" refere-se novamente ao número de ficheiros, mas repare como \"(s)\" é usado para mostrar que não sabemos quantos serão. Isto é muitas vezes difícil de traduzir bem. Se encontrar isto na tradução de software, pode perguntar aos programadores se é possível evitá-lo. Saiba mais sobre o assunto e decida como fazê-lo no seu idioma: http://docs.translatehouse.org/projects/localization-guide/en/latest/guide/translation/plurals.html"
 
 #: virtaal/support/tutorial.py
 msgid ""
@@ -2003,7 +1907,7 @@ msgid ""
 "correct grammar in your language. Read more about this here: http://"
 "docs.translatehouse.org/projects/localization-guide/en/latest/guide/"
 "translation/plurals.html"
-msgstr ""
+msgstr "Nesta mensagem vê-se a forma correta de traduzir plurais. Tem de introduzir entre 1 e 6 versões diferentes da tradução para garantir a gramática correta no seu idioma. Saiba mais aqui: http://docs.translatehouse.org/projects/localization-guide/en/latest/guide/translation/plurals.html"
 
 #: virtaal/support/tutorial.py
 #, python-format
@@ -2012,7 +1916,7 @@ msgid ""
 "name. Make sure your translation contains %s somewhere. When this message is "
 "used, the %s will be replaced with a file name e.g. 'The file will be saved "
 "as example.odt'.  Note that \"%s\" does not refer to a percentage."
-msgstr ""
+msgstr "Nesta mensagem, \"%s\" é um marcador (variável) que representa um nome de ficheiro. Confirme que a tradução contém %s algures. Quando esta mensagem for usada, %s será substituído por um nome de ficheiro, por exemplo 'O ficheiro será guardado como exemplo.odt'.  Note que \"%s\" não se refere a uma percentagem."
 
 #: virtaal/support/tutorial.py
 #, python-format
@@ -2022,7 +1926,7 @@ msgid ""
 "in the way required by your language. If your language uses the same quotes "
 "as English, type it exactly as shown for the English. If your language uses "
 "different quoting characters you can just type them around the variable."
-msgstr ""
+msgstr "Nesta mensagem, a variável está entre aspas duplas. Confirme que a tradução contém a variável %s e coloque-a também entre aspas, da forma exigida pelo seu idioma. Se o seu idioma usar as mesmas aspas que o inglês, escreva-as exatamente como no inglês. Se usar caracteres de aspas diferentes, basta escrevê-los à volta da variável."
 
 #: virtaal/support/tutorial.py
 msgid ""
@@ -2030,27 +1934,27 @@ msgid ""
 "is part of the variable, and the whole variable from '%' to the 's' should "
 "appear unchanged somewhere in your translation. These type of variables give "
 "you an idea of what they will contain. In this case, it will contain a name."
-msgstr ""
+msgstr "Nesta mensagem, \"%(name)s\" é um marcador (variável). Note que o 's' faz parte da variável e que a variável inteira, do '%' ao 's', deve aparecer sem alterações algures na tradução. Este tipo de variável dá uma ideia do que vai conter. Neste caso, vai conter um nome."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "In this message the user of the software is asked to do something. Make sure "
 "you translate it by being as polite or respectful as is necessary for your "
 "culture."
-msgstr ""
+msgstr "Nesta mensagem pede-se ao utilizador do software que faça alguma coisa. Traduza-a com o grau de cortesia ou respeito que a sua cultura exige."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "In this message there is reference to \"Linux\" (a product name). Many "
 "languages will not translate it, but your language might use a "
 "transliteration if you don't use the Latin script for your language."
-msgstr ""
+msgstr "Nesta mensagem há uma referência a \"Linux\" (um nome de produto). Muitos idiomas não o traduzem, mas o seu idioma pode usar uma transliteração se não usar o alfabeto latino."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "This message contains the URL (web address) of the project website. It must "
 "be transferred as a placeable or typed over exactly."
-msgstr ""
+msgstr "Esta mensagem contém o URL (endereço Web) do site do projeto. Tem de ser transferido como objeto ou escrito exatamente igual."
 
 #: virtaal/support/tutorial.py
 msgid ""
@@ -2059,14 +1963,14 @@ msgid ""
 "your language. In this case, replace the \"en\" at the start of the address "
 "to your language code so that the address points to the corresponding "
 "article in your language about XML."
-msgstr ""
+msgstr "Esta mensagem refere um site com mais informações. Por vezes pode ser permitido ou incentivado mudar o URL (endereço Web) para um site no seu idioma. Neste caso, substitua o \"en\" no início do endereço pelo código do seu idioma, para que o endereço aponte para o artigo correspondente sobre XML no seu idioma."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "This translation contains an ambiguous word - it has two possible meanings. "
 "Make sure you can see the context information showing that this is a verb "
 "(an action as in \"click here to view it\")."
-msgstr ""
+msgstr "Esta tradução contém uma palavra ambígua - tem dois significados possíveis. Confirme que consegue ver a informação de contexto que indica que se trata de um verbo (uma ação, como em \"clique aqui para o ver\")."
 
 #: virtaal/support/tutorial.py
 msgid ""
@@ -2075,7 +1979,7 @@ msgid ""
 "thing as in \"click to change the view to full screen\"). If Virtaal gives "
 "your previous translation as a suggestion, take care to only use it if it is "
 "definitely appropriate in this case as well."
-msgstr ""
+msgstr "Esta tradução contém uma palavra ambígua - tem dois significados possíveis. Confirme que consegue ver a informação de contexto que indica que se trata de um nome (uma coisa, como em \"clique para mudar a vista para ecrã inteiro\"). Se o Virtaal sugerir a tradução anterior, use-a apenas se for mesmo adequada também neste caso."
 
 #: virtaal/support/tutorial.py
 msgid ""
@@ -2087,28 +1991,28 @@ msgid ""
 "as well. In this case the accelerator key is \"f\" since the underscore is "
 "before this letter and it means that this accelerator could be triggered by "
 "pressing Alt+F."
-msgstr ""
+msgstr "Uma tecla de atalho é uma tecla do teclado que pode premir para aceder rapidamente a um menu ou função. Também se chama tecla de acesso ou mnemónica. Nas interfaces dos programas aparece como uma letra sublinhada na etiqueta. No texto a traduzir é marcada com um carácter, como o sublinhado aqui, mas também se usam outros caracteres. Neste caso a tecla de atalho é \"f\", porque o sublinhado está antes desta letra, o que significa que este atalho pode ser acionado premindo Alt+F."
 
 #: virtaal/support/tutorial.py
 msgid "In this entry you can see other kind of accelerator."
-msgstr ""
+msgstr "Nesta entrada pode ver outro tipo de tecla de atalho."
 
 #: virtaal/support/tutorial.py
 msgid "And another kind of accelerator."
-msgstr ""
+msgstr "E outro tipo de tecla de atalho."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "You can maintain a local terminology file to help you translate "
 "consistently. To add a term, select a word (or words), press Ctrl+T and fill "
 "in the details for the new term. Select the text below and add a term for it."
-msgstr ""
+msgstr "Pode manter um ficheiro de terminologia local para ajudar a traduzir de forma consistente. Para adicionar um termo, selecione uma palavra (ou palavras), prima Ctrl+T e preencha os detalhes do novo termo. Selecione o texto abaixo e adicione um termo para ele."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "In the previous entry you have created one terminology entry for the "
 "\"filter\" verb. Now do the same for \"filter\" noun."
-msgstr ""
+msgstr "Na entrada anterior criou uma entrada de terminologia para o verbo \"filter\". Agora faça o mesmo para o nome \"filter\"."
 
 #: virtaal/support/tutorial.py
 msgid ""
@@ -2121,20 +2025,20 @@ msgid ""
 "shows a suggestion list which you can navigate using Down and Up keys. Once "
 "you have selected the desired suggestion press Enter to copy it to the "
 "translation field."
-msgstr ""
+msgstr "Se criou terminologia nas entradas anteriores, pode agora ver algumas palavras com fundo verde (ou outra cor, consoante o tema). Isto significa que o Virtaal tem sugestões de terminologia para essa palavra. Use Alt+Direita para selecionar a palavra realçada e prima Alt+Baixo. Se houver só uma sugestão, Alt+Baixo copia-a para o campo de tradução. Mas se houver várias sugestões, Alt+Baixo mostra uma lista de sugestões que pode percorrer com as teclas Baixo e Cima. Depois de selecionar a sugestão pretendida, prima Enter para a copiar para o campo de tradução."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "This message has two lines. Make sure that your translation also contains "
 "two lines. You can separate lines with Shift+Enter or copy newline "
 "placeables (displayed as ¶)."
-msgstr ""
+msgstr "Esta mensagem tem duas linhas. Confirme que a tradução também tem duas linhas. Pode separar as linhas com Shift+Enter ou copiar os objetos de nova linha (mostrados como ¶)."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "This message contains tab characters to separate some headings. Make sure "
 "you separate your translations in the same way."
-msgstr ""
+msgstr "Esta mensagem contém caracteres de tabulação para separar alguns títulos. Confirme que separa as traduções da mesma forma."
 
 #: virtaal/support/tutorial.py
 msgid ""
@@ -2144,7 +2048,7 @@ msgid ""
 "(,) and full stop (.) to other characters, and you also might need to use a "
 "different number system. Make sure that you understand the American "
 "formatting: this number is bigger than one thousand."
-msgstr ""
+msgstr "Esta mensagem contém um número grande formatado segundo a convenção americana. Traduza-a, mas formate o número segundo a convenção do seu idioma. Pode ter de trocar a vírgula (,) e o ponto final (.) por outros caracteres, e pode também ter de usar outro sistema numérico. Confirme que percebe a formatação americana: este número é maior do que mil."
 
 #: virtaal/support/tutorial.py
 msgid ""
@@ -2153,7 +2057,7 @@ msgid ""
 "more commonly used in your language. Note that 1 mile is about 1.6 "
 "kilometres. Note that automated tests for \"numbers\" will complain if the "
 "number is changed, but in this case it is safe to do so."
-msgstr ""
+msgstr "Esta mensagem refere milhas. Se os programadores o incentivarem, pode mudar para quilómetros na tradução, se os quilómetros forem mais usados no seu idioma. Note que 1 milha são cerca de 1,6 quilómetros. Note também que os testes automáticos de \"números\" vão queixar-se se o número for alterado, mas neste caso não há problema."
 
 #: virtaal/support/tutorial.py
 msgid ""
@@ -2161,7 +2065,7 @@ msgid ""
 "the help page. Make sure you correctly keep the information between the "
 "angle brackets (<...>). The double quotes (\") should never be changed in "
 "tags, even if your language uses a different type of quotation marks."
-msgstr ""
+msgstr "Esta mensagem contém uma ligação em que o utilizador pode clicar para visitar a página de ajuda. Mantenha corretamente a informação entre os parênteses angulares (<...>). As aspas duplas (\") nunca devem ser alteradas nas etiquetas, mesmo que o seu idioma use outro tipo de aspas."
 
 #: virtaal/support/tutorial.py
 #, python-format
@@ -2170,14 +2074,14 @@ msgid ""
 "insert the tags by using variables so that translators can't change them. "
 "Make sure you position the two variables (%s) so that they correspond to the "
 "opening and closing tags of the previous translation."
-msgstr ""
+msgstr "Esta mensagem contém uma ligação semelhante, mas os programadores preferiram inserir as etiquetas através de variáveis, para que os tradutores não as possam alterar. Posicione as duas variáveis (%s) de forma a corresponderem às etiquetas de abertura e de fecho da tradução anterior."
 
 #: virtaal/support/tutorial.py
 msgid ""
 "This message contains the <b> and </b> tags to emphasize a word, while "
 "everything is within the <p> and </p> tags. Make sure your whole translation "
 "is within the <p> and </p> tags."
-msgstr ""
+msgstr "Esta mensagem contém as etiquetas <b> e </b> para realçar uma palavra, e está tudo dentro das etiquetas <p> e </p>. Confirme que toda a tradução fica dentro das etiquetas <p> e </p>."
 
 #: virtaal/support/tutorial.py
 msgid ""
@@ -2188,7 +2092,7 @@ msgid ""
 "\"help page\" and that your translation corresponding to the second sentence "
 "is contained in the <span> tags. Note how the full stop is still inside the "
 "</span> tag."
-msgstr ""
+msgstr "Esta mensagem contém uma ligação semelhante, dentro de <span> e </span>. Mantenha corretamente todas as etiquetas (<...>) e confirme que a ligação fica totalmente dentro das etiquetas <span> e </span> na tradução. Confirme que o texto dentro das etiquetas \"a\" corresponde a \"help page\" e que a tradução da segunda frase fica dentro das etiquetas <span>. Repare que o ponto final continua dentro da etiqueta </span>."
 
 #: virtaal/views/checksprojview.py
 msgid "Project Type"
@@ -2213,23 +2117,21 @@ msgid "Quality checks"
 msgstr "Verificações de qualidade"
 
 #: virtaal/views/langview.py
-#, fuzzy
-#| msgid "New Language Pair"
 msgid "_New Language Pair…"
-msgstr "Novo par de idioma"
+msgstr "_Novo par de idiomas…"
 
 #: virtaal/views/mainview.py
 msgid "_Cancel"
-msgstr ""
+msgstr "_Cancelar"
 
 #: virtaal/views/mainview.py
 msgid "_OK"
-msgstr ""
+msgstr "_OK"
 
 #. l10n: macOS app menu item that opens the Preferences dialog
 #: virtaal/views/mainview.py
 msgid "Settings…"
-msgstr ""
+msgstr "Definições…"
 
 #: virtaal/views/mainview.py
 msgid "Error"
@@ -2240,14 +2142,12 @@ msgid "Choose a Translation File"
 msgstr "Escolher ficheiro de tradução"
 
 #: virtaal/views/mainview.py
-#, fuzzy
-#| msgid "Choose a Translation File"
 msgid "Choose a PO Template File"
-msgstr "Escolher ficheiro de tradução"
+msgstr "Escolher um ficheiro de modelo PO"
 
 #: virtaal/views/mainview.py
 msgid "PO Template Files"
-msgstr ""
+msgstr "Ficheiros de modelo PO"
 
 #: virtaal/views/mainview.py
 msgid ""
@@ -2258,10 +2158,8 @@ msgstr ""
 "Deseja guardar as alterações?"
 
 #: virtaal/views/mainview.py virtaal/views/propertiesview.py
-#, fuzzy
-#| msgid "Save"
 msgid "_Save"
-msgstr "Guardar"
+msgstr "_Guardar"
 
 #: virtaal/views/mainview.py
 msgid "_Discard"
@@ -2269,7 +2167,7 @@ msgstr "_Descartar"
 
 #: virtaal/views/mainview.py
 msgid "Could not open the dropped file - its file name could not be decoded."
-msgstr ""
+msgstr "Não foi possível abrir o ficheiro largado - o nome do ficheiro não pôde ser descodificado."
 
 #. l10n: This is the title of the main window of Virtaal
 #. %(modified_marker)s is a star that is displayed if the file is modified, and should be at the start of the window title
@@ -2285,10 +2183,9 @@ msgstr "%(modified_marker)s%(current_file)s - Virtaal"
 #. %(current_file)s is the file name of the current file
 #. most languages will not need to change this
 #: virtaal/views/mainview.py
-#, fuzzy, python-format
-#| msgid "%(modified_marker)s%(current_file)s - Virtaal"
+#, python-format
 msgid "%(modified_marker)s%(current_file)s"
-msgstr "%(modified_marker)s%(current_file)s - Virtaal"
+msgstr "%(modified_marker)s%(current_file)s"
 
 #: virtaal/views/mainview.py
 msgid "Please enter the number of noun forms (plurals) to use"
@@ -2305,92 +2202,80 @@ msgstr "Informações do cabeçalho"
 #: virtaal/views/mainview.py
 #, python-format
 msgid "Virtaal %s is available (you have %s)"
-msgstr ""
+msgstr "O Virtaal %s está disponível (tem o %s)"
 
 #: virtaal/views/mainview.py
 msgid "Release Notes"
-msgstr ""
+msgstr "Notas de versão"
 
 #: virtaal/views/mainview.py
 msgid "Download"
-msgstr ""
+msgstr "Transferir"
 
 #: virtaal/views/mainview.py
 #, python-format
 msgid ""
 "Your settings file could not be read, so Virtaal started with default "
 "settings. The old file was kept at: %s"
-msgstr ""
+msgstr "Não foi possível ler o ficheiro de definições, por isso o Virtaal iniciou com as definições predefinidas. O ficheiro antigo foi guardado em: %s"
 
 #: virtaal/views/mainview.py
-#, fuzzy, python-format
-#| msgid "Could not open log file '%(filename)s'"
+#, python-format
 msgid "Couldn't open '%(file)s': %(reason)s"
-msgstr "Não foi possível abrir o ficheiro '%(filename)s'"
+msgstr "Não foi possível abrir '%(file)s': %(reason)s"
 
 #: virtaal/views/mainview.py
-#, fuzzy, python-format
-#| msgid "Could not open log file '%(filename)s'"
+#, python-format
 msgid "Couldn't open '%(file)s'."
-msgstr "Não foi possível abrir o ficheiro '%(filename)s'"
+msgstr "Não foi possível abrir '%(file)s'."
 
 #: virtaal/views/mainview.py
 msgid "Restart Virtaal for the new language to take effect."
-msgstr ""
+msgstr "Reinicie o Virtaal para o novo idioma ter efeito."
 
 #. l10n: Column heading: unit counts before updating to the new template
 #: virtaal/views/mainview.py
-#, fuzzy
-#| msgid "Before:"
 msgid "Before"
-msgstr "Antes:"
+msgstr "Antes"
 
 #. l10n: Column heading: unit counts after updating to the new template
 #: virtaal/views/mainview.py
-#, fuzzy
-#| msgid "After:"
 msgid "After"
-msgstr "Depois:"
+msgstr "Depois"
 
 #. l10n: Column heading: difference between the before and after unit counts
 #: virtaal/views/mainview.py
-#, fuzzy
-#| msgid "Unchanged"
 msgid "Change"
-msgstr "Não modificado"
+msgstr "Alteração"
 
 #. l10n: Row heading: total number of units in the file
 #: virtaal/views/mainview.py
-#, fuzzy
-#| msgid "Total: %d"
 msgid "Total"
-msgstr "Total: %d"
+msgstr "Total"
 
 #: virtaal/views/mainview.py
 msgid "Source and target language are the same."
-msgstr ""
+msgstr "O idioma de origem e o de destino são iguais."
 
 #: virtaal/views/mainview.py
-#, fuzzy
-#| msgid "New Language Pair"
 msgid "Change Language Pair"
-msgstr "Novo par de idioma"
+msgstr "Alterar o par de idiomas"
 
 #: virtaal/views/mainview.py
 msgid "This file is read-only."
-msgstr ""
+msgstr "Este ficheiro é só de leitura."
 
 #: virtaal/views/mainview.py
 msgid "Save As…"
-msgstr ""
+msgstr "Guardar como…"
 
 #: virtaal/views/mainview.py
 msgid "Logs"
-msgstr ""
+msgstr "Registos"
 
 #: virtaal/views/mainview.py virtaal/views/widgets/selectdialog.py
 msgid "_Close"
-msgstr ""
+msgstr "_Fechar"
 
 #. l10n: This refers to the 'mode' that determines how Virtaal moves
 #. between units.
@@ -2401,30 +2286,28 @@ msgstr "N_avegação:"
 #. l10n: Context: show no units around the one being edited
 #: virtaal/views/modeview.py
 msgid "None"
-msgstr ""
+msgstr "Nenhum"
 
 #. l10n: How many units to show around the one being edited, when a
 #. navigation mode only goes to some units
 #: virtaal/views/modeview.py
 msgid "Conte_xt:"
-msgstr ""
+msgstr "Conte_xto:"
 
 #: virtaal/views/prefsview.py
-#, fuzzy
-#| msgid "Poedit settings"
 msgid "Settings"
-msgstr "Definições do Poedit"
+msgstr "Definições"
 
 #: virtaal/views/prefsview.py
 msgid "System default"
-msgstr ""
+msgstr "Predefinição do sistema"
 
 #. l10n: A UI language: its name in your language, then in
 #. itself, e.g. "French - Français"
 #: virtaal/views/prefsview.py
 #, python-format
 msgid "%(language)s - %(endonym)s"
-msgstr ""
+msgstr "%(language)s - %(endonym)s"
 
 #: virtaal/views/propertiesview.py
 msgid "Untranslated:"
@@ -2454,11 +2337,11 @@ msgstr "Revisto:"
 #: virtaal/views/propertiesview.py
 #, python-format
 msgid "(%s)"
-msgstr ""
+msgstr "(%s)"
 
 #: virtaal/views/propertiesview.py
 msgid "This file has unsaved changes."
-msgstr ""
+msgstr "Este ficheiro tem alterações por guardar."
 
 #: virtaal/views/unitview.py
 msgid "Move one step back in the workflow (Ctrl+Shift+Enter)"
@@ -2473,22 +2356,16 @@ msgid "Move one step forward in the workflow (Ctrl+Enter)"
 msgstr "Mover um passo à frente no fluxo de trabalho (Ctrl+Enter)"
 
 #: virtaal/views/unitview.py
-#, fuzzy
-#| msgid "P_revious Placeable"
 msgid "Previous state"
-msgstr "Objeto Ante_rior"
+msgstr "Estado anterior"
 
 #: virtaal/views/unitview.py
-#, fuzzy
-#| msgid "Select States"
 msgid "Next state"
-msgstr "Selecionar estados"
+msgstr "Estado seguinte"
 
 #: virtaal/views/widgets/aboutdialog.py
-#, fuzzy
-#| msgid "Copyright © 2007-2010 Zuza Software Foundation"
 msgid "Copyright © 2007-2026 Zuza Software Foundation"
-msgstr "Direitos de autor © 2007-2011 Fundação Zuza Software"
+msgstr "Copyright © 2007-2026 Zuza Software Foundation"
 
 #. l10n: Please retain the literal name "Virtaal", but feel free to
 #. additionally transliterate the name and to add a translation of "For Language", which is what the name means.
@@ -2532,16 +2409,12 @@ msgstr ""
 "Sérgio Marques <smarquespt@gmail.com>"
 
 #: virtaal/views/widgets/langadddialog.py
-#, fuzzy
-#| msgid "Language"
 msgid "Edit Language"
-msgstr "Idioma"
+msgstr "Editar idioma"
 
 #: virtaal/views/widgets/langadddialog.py
-#, fuzzy
-#| msgid "Language name:"
 msgid "Enter a language name."
-msgstr "Nome do idioma:"
+msgstr "Introduza um nome de idioma."
 
 #: virtaal/views/widgets/langadddialog.py
 msgid "Language code must be an ASCII string."
@@ -2552,15 +2425,13 @@ msgid "Language code must be at least 2 characters long."
 msgstr "O código do idioma deve possuir, pelo menos, 2 caracteres."
 
 #: virtaal/views/widgets/langadddialog.py
-#, fuzzy
-#| msgid "Language code must be an ASCII string."
 msgid "Language code must not contain spaces."
-msgstr "O código do idioma só pode conter caracteres ASCII."
+msgstr "O código do idioma não pode conter espaços."
 
 #: virtaal/views/widgets/langadddialog.py
 #, python-format
 msgid "Language code %s is already used."
-msgstr ""
+msgstr "O código de idioma %s já está a ser usado."
 
 #: virtaal/views/widgets/langselectdialog.py
 msgid "Language"
@@ -2572,198 +2443,172 @@ msgid "Code"
 msgstr "Código"
 
 #: virtaal/views/widgets/selectview.py
-#, fuzzy
-#| msgid "Configure..."
 msgid "Configure…"
-msgstr "Configurações..."
+msgstr "Configurar…"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Global"
-msgstr ""
+msgstr "Global"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Open a file"
-msgstr ""
+msgstr "Abrir um ficheiro"
 
 #: virtaal/views/widgets/shortcutswindow.py
-#, fuzzy
-#| msgid "Current File"
 msgid "Save the current file"
-msgstr "Ficheiro atual"
+msgstr "Guardar o ficheiro atual"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Save the current file under a new name"
-msgstr ""
+msgstr "Guardar o ficheiro atual com outro nome"
 
 #: virtaal/views/widgets/shortcutswindow.py
-#, fuzzy
-#| msgid "Current File"
 msgid "Close the current file"
-msgstr "Ficheiro atual"
+msgstr "Fechar o ficheiro atual"
 
 #: virtaal/views/widgets/shortcutswindow.py
-#, fuzzy
-#| msgid "Virtaal"
 msgid "Quit Virtaal"
-msgstr "Virtaal"
+msgstr "Sair do Virtaal"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Show preferences dialog"
-msgstr ""
+msgstr "Mostrar a caixa de diálogo das preferências"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Show file properties and statistics"
-msgstr ""
+msgstr "Mostrar as propriedades e estatísticas do ficheiro"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Toggle fullscreen mode"
-msgstr ""
+msgstr "Alternar o modo de ecrã inteiro"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Show this Keyboard Shortcuts window"
-msgstr ""
+msgstr "Mostrar esta janela de atalhos de teclado"
 
 #: virtaal/views/widgets/shortcutswindow.py
-#, fuzzy
-#| msgid "_Navigation"
 msgid "Navigation"
-msgstr "_Navegação"
+msgstr "Navegação"
 
 #: virtaal/views/widgets/shortcutswindow.py
-#, fuzzy
-#| msgid "Machine translation"
 msgid "Move to next translation"
-msgstr "Tradução automática"
+msgstr "Ir para a tradução seguinte"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Move to previous unit"
-msgstr ""
+msgstr "Ir para a unidade anterior"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Move to next unit"
-msgstr ""
+msgstr "Ir para a unidade seguinte"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Move 10 units up"
-msgstr ""
+msgstr "Subir 10 unidades"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Move 10 units down"
-msgstr ""
+msgstr "Descer 10 unidades"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Move to first unit"
-msgstr ""
+msgstr "Ir para a primeira unidade"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Move to last unit"
-msgstr ""
+msgstr "Ir para a última unidade"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Move to next search match"
-msgstr ""
+msgstr "Ir para o resultado de pesquisa seguinte"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Move to previous search match"
-msgstr ""
+msgstr "Ir para o resultado de pesquisa anterior"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Units"
-msgstr ""
+msgstr "Unidades"
 
 #: virtaal/views/widgets/shortcutswindow.py
-#, fuzzy
-#| msgid "P_revious Placeable"
 msgid "Select previous placeable"
-msgstr "Objeto Ante_rior"
+msgstr "Selecionar o objeto anterior"
 
 #: virtaal/views/widgets/shortcutswindow.py
-#, fuzzy
-#| msgid "_Next Placeable"
 msgid "Select next placeable"
-msgstr "Objeto Segui_nte"
+msgstr "Selecionar o objeto seguinte"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Insert the selected placeable"
-msgstr ""
+msgstr "Inserir o objeto selecionado"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Replace the translation with the source"
-msgstr ""
+msgstr "Substituir a tradução pelo original"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Copy the source, if nothing is selected"
-msgstr ""
+msgstr "Copiar o original, se nada estiver selecionado"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Enter a new line"
-msgstr ""
+msgstr "Introduzir uma nova linha"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Undo the last change"
-msgstr ""
+msgstr "Anular a última alteração"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Redo the last undone change"
-msgstr ""
+msgstr "Refazer a última alteração anulada"
 
 #: virtaal/views/widgets/shortcutswindow.py
-#, fuzzy
-#| msgid "Translation _Suggestions"
 msgid "Use the first translation suggestion"
-msgstr "_Sugestões de tradução"
+msgstr "Usar a primeira sugestão de tradução"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Show/Hide checks"
-msgstr ""
+msgstr "Mostrar/ocultar verificações"
 
 #: virtaal/views/widgets/shortcutswindow.py
-#, fuzzy
-#| msgid "Translation _Suggestions"
 msgid "Show translation suggestions for this unit"
-msgstr "_Sugestões de tradução"
+msgstr "Mostrar sugestões de tradução para esta unidade"
 
 #: virtaal/views/widgets/shortcutswindow.py
-#, fuzzy
-#| msgid "Translation _Suggestions"
 msgid "Turn translation suggestions on or off"
-msgstr "_Sugestões de tradução"
+msgstr "Ativar ou desativar as sugestões de tradução"
 
 #: virtaal/views/widgets/shortcutswindow.py
-#, fuzzy
-#| msgid "Translation _Suggestions"
 msgid "Hide translation suggestions, if shown"
-msgstr "_Sugestões de tradução"
+msgstr "Ocultar as sugestões de tradução, se estiverem visíveis"
 
 #: virtaal/views/widgets/shortcutswindow.py
-#, fuzzy
-#| msgid "Local terminology files"
 msgid "Add a term to the local terminology file"
-msgstr "Ficheiros locais de terminologia"
+msgstr "Adicionar um termo ao ficheiro de terminologia local"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Moving focus"
-msgstr ""
+msgstr "Mover o foco"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Move to the next target field"
-msgstr ""
+msgstr "Ir para o campo de tradução seguinte"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Move to the previous target field"
-msgstr ""
+msgstr "Ir para o campo de tradução anterior"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Jump to the language-pair selector"
-msgstr ""
+msgstr "Saltar para o seletor do par de idiomas"
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Jump to the \"Navigation:\" mode selector"
-msgstr ""
+msgstr "Saltar para o seletor de modo \"Navegação:\""
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Close the search bar and return to normal editing"
-msgstr ""
+msgstr "Fechar a barra de pesquisa e voltar à edição normal"
 
 #: virtaal/views/widgets/welcomescreen.py
 msgid "Translation memory"

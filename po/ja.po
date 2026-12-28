@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: Virtaal 1.0.0-rc1\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
 "POT-Creation-Date: 2026-10-13 18:54+0100\n"
-"PO-Revision-Date: 2026-10-17 15:44+0900\n"
+"PO-Revision-Date: 2026-12-28 20:53+0900\n"
 "Last-Translator: Yuki Shira <shirayuking@gmail.com>\n"
 "Language-Team: Japanese\n"
 "Language: ja\n"
@@ -399,7 +399,7 @@ msgstr "<u>開く</u>"
 
 #: share/virtaal/virtaal.ui
 msgid "<b><big>Recent Files</big></b>"
-msgstr "<b><big>最近使用したファイル</big></b>"
+msgstr "<b><big>最近開いたファイル</big></b>"
 
 #: share/virtaal/virtaal.ui
 msgid "<u>Tutorial</u>"
@@ -414,6 +414,7 @@ msgstr "<u>チートシート</u>"
 msgid ""
 "https://docs.translatehouse.org/projects/virtaal/en/latest/features.html"
 msgstr ""
+"https://docs.translatehouse.org/projects/virtaal/en/latest/features.html"
 
 #: share/virtaal/virtaal.ui
 msgid "<u>More…</u>"
@@ -432,6 +433,7 @@ msgstr "<b><big>はじめに</big></b>"
 msgid ""
 "https://docs.translatehouse.org/projects/virtaal/en/latest/using_virtaal.html"
 msgstr ""
+"https://docs.translatehouse.org/projects/virtaal/en/latest/using_virtaal.html"
 
 #: share/virtaal/virtaal.ui
 msgid "<u>Manual</u>"
@@ -440,17 +442,18 @@ msgstr "<u>マニュアル</u>"
 #. l10n: Only change this URL if there is a translated version in your language, or if the default English is really unsuitable for users in your language
 #: share/virtaal/virtaal.ui virtaal/controllers/welcomescreencontroller.py
 msgid "https://docs.translatehouse.org/projects/localization-guide/en/"
-msgstr ""
+msgstr "https://docs.translatehouse.org/projects/localization-guide/en/"
 
 #: share/virtaal/virtaal.ui
 msgid "<u>Localization Guide</u>"
-msgstr "<u>ローカライズ ガイド</u>"
+msgstr "<u>ローカライズガイド</u>"
 
 #. l10n: Only change this URL if there is a translated version in your language, or if the default English is really unsuitable for users in your language
 #: share/virtaal/virtaal.ui virtaal/controllers/welcomescreencontroller.py
 msgid ""
 "https://docs.translatehouse.org/projects/virtaal/en/latest/index.html#contact"
 msgstr ""
+"https://docs.translatehouse.org/projects/virtaal/en/latest/index.html#contact"
 
 #: share/virtaal/virtaal.ui
 msgid "<u>Feedback</u>"
@@ -555,7 +558,7 @@ msgstr "Virtaal で編集"
 #. l10n: Windows installer option, shown only when Virtaal 0.7 is installed
 #: devsupport/tmp_strings.py
 msgid "Uninstall the older Virtaal 0.7 first"
-msgstr ""
+msgstr "古い Virtaal 0.7 を先にアンインストールする"
 
 #: devsupport/tmp_strings.py
 msgid "usage: "
@@ -1420,7 +1423,7 @@ msgstr "この名前の Web 検索は既に存在します。"
 
 #: virtaal/plugins/migration.py
 msgid "Migrate settings from KBabel, Lokalize and/or Poedit to Virtaal"
-msgstr "設定を KBabel や Lokalize, Poedit から Virtaal へ移行します"
+msgstr "設定を KBabel、Lokalize、Poedit から Virtaal へ移行します"
 
 #: virtaal/plugins/migration.py
 msgid "Migration Assistant"
@@ -1489,7 +1492,7 @@ msgstr "ローカライズ用語"
 
 #: virtaal/plugins/terminology/models/autoterm.py
 msgid "Selected localization terminology"
-msgstr "選択した用語のローカライズ候補を表示"
+msgstr "厳選されたローカライズ用語集"
 
 #: virtaal/plugins/terminology/models/localfile/__init__.py
 msgid "Local Files"
@@ -1527,7 +1530,7 @@ msgstr "ファイル追加"
 #: virtaal/plugins/terminology/models/localfile/localfileview.py
 #: virtaal/views/mainview.py
 msgid "All Supported Files"
-msgstr "すべての対応したファイル"
+msgstr "対応するすべてのファイル"
 
 #: virtaal/plugins/terminology/models/localfile/localfileview.py
 #: virtaal/views/mainview.py
@@ -1605,7 +1608,7 @@ msgstr "amaGama"
 
 #: virtaal/plugins/tm/models/amagama.py
 msgid "Previous translations for Free and Open Source Software"
-msgstr "自由なオープンソースソフトウェアによるこれまでの翻訳"
+msgstr "自由・オープンソースソフトウェア向けのこれまでの翻訳"
 
 #. l10n: Try to keep this as short as possible. Feel free to transliterate in CJK languages for optimal vertical display.
 #: virtaal/plugins/tm/models/apertium.py
@@ -1614,7 +1617,7 @@ msgstr "Apertium"
 
 #: virtaal/plugins/tm/models/apertium.py
 msgid "Unreviewed machine translations from Apertium"
-msgstr "Apertium からのレビューされていない機械翻訳"
+msgstr "Apertium からの未レビューの機械翻訳"
 
 #: virtaal/plugins/tm/models/currentfile.py
 msgid "Current File"
@@ -1636,7 +1639,7 @@ msgstr "Google 翻訳"
 
 #: virtaal/plugins/tm/models/google_translate.py
 msgid "Unreviewed machine translations from Google's translation service"
-msgstr "Google 翻訳サービスからのレビューされていない機械翻訳"
+msgstr "Google 翻訳サービスからの未レビューの機械翻訳"
 
 #: virtaal/plugins/tm/models/localtm.py
 msgid "Local Translation Memory"
@@ -1658,7 +1661,7 @@ msgstr "Moses"
 
 #: virtaal/plugins/tm/models/moses.py
 msgid "Unreviewed machine translations from a Moses server"
-msgstr "Moses サーバからのレビューされていない機械翻訳"
+msgstr "Moses サーバからの未レビューの機械翻訳"
 
 #: virtaal/plugins/tm/models/remotetm.py
 msgid "Remote Server"
@@ -1819,7 +1822,7 @@ msgid ""
 "translation with a capital letter as well."
 msgstr ""
 "これは英語で大文字から始まる単純なメッセージです。お使いの言語が大文字を使う"
-"なら、訳文もほぼ間違いなく大文字で始めたいはずです。"
+"なら、訳文もほぼ間違いなく大文字で始めるべきです。"
 
 #: virtaal/support/tutorial.py
 msgid ""
@@ -1828,7 +1831,7 @@ msgid ""
 "translation with a lower case letter as well."
 msgstr ""
 "これは英語で小文字から始まる単純なメッセージです。お使いの言語が大文字を使う"
-"なら、訳文もほぼ間違いなく小文字で始めたいはずです。"
+"なら、訳文もほぼ間違いなく小文字で始めるべきです。"
 
 #: virtaal/support/tutorial.py
 msgid ""
@@ -2421,7 +2424,7 @@ msgstr "閉じる(_C)"
 #. between units.
 #: virtaal/views/modeview.py
 msgid "N_avigation:"
-msgstr "移動対象(_a):"
+msgstr "移動対象(_A):"
 
 #. l10n: Context: show no units around the one being edited
 #: virtaal/views/modeview.py
@@ -2519,9 +2522,8 @@ msgid ""
 "definitely intend it to be useful as a general purpose tool for Computer "
 "Aided Translation (CAT)."
 msgstr ""
-"ソフトウェアの翻訳 (ローカライズまたは L10n) に使用されることを想定しています"
-"が、私たちは、これがコンピュータ支援翻訳 (CAT) のための一般的なツールとして使"
-"用されるようになることを目指しています。"
+"ソフトウェアの翻訳 (ローカライズまたは L10n) を主な対象としていますが、"
+"コンピュータ支援翻訳 (CAT) の汎用ツールとしても役立つことを目指しています。"
 
 #: virtaal/views/widgets/aboutdialog.py
 msgid "Virtaal website"
@@ -2543,7 +2545,9 @@ msgstr "Mozilla Corporation"
 #. l10n: Rather than translating, fill in the names of the translators
 #: virtaal/views/widgets/aboutdialog.py
 msgid "translator-credits"
-msgstr "Masahiko Imanaka"
+msgstr ""
+"Masahiko Imanaka\n"
+"Yuki Shira"
 
 #: virtaal/views/widgets/langadddialog.py
 msgid "Edit Language"

@@ -485,7 +485,7 @@ msgstr "<b><big>Suporte</big></b>"
 
 #: devsupport/tmp_strings.py
 msgid "Base translation store"
-msgstr "Arquivo de tradução base"
+msgstr "Ficheiro de tradução base"
 
 #: devsupport/tmp_strings.py
 msgid "Comma Separated Value"
@@ -651,7 +651,7 @@ msgstr "Verificações de qualidade enquanto escreve"
 #. l10n: The developer/organisation name "Translate", not the verb "to translate"
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
 msgid "Translate"
-msgstr "Traduzir"
+msgstr "Translate"
 
 #: share/mime/packages/virtaal-mimetype.xml.in
 msgid "TMX"
@@ -1814,7 +1814,7 @@ msgstr "esta é uma mensagem simples que começa com minúscula em inglês. Se o
 msgid ""
 "This message is a question. Make sure that you use the correct question mark "
 "in your translation as well."
-msgstr "Esta mensagem é uma pergunta? Confirme que também usa o ponto de interrogação correto na tradução."
+msgstr "Esta mensagem é uma pergunta. Confirme que também usa o ponto de interrogação correto na tradução."
 
 #: virtaal/support/tutorial.py
 msgid ""

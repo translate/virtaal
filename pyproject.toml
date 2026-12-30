@@ -92,7 +92,7 @@ build-app = [
     "wheel==0.48.0",
     "dmgbuild==2.0.0; sys_platform == 'darwin'",
 ]
-lint = ["prek==0.6.1", "pylint==4.2.0", "ruff==0.17.8"]
+lint = ["prek==0.6.2", "pylint==4.2.1", "ruff==0.17.8"]
 # update-asset-manifest.yml's check, which doesn't install Virtaal.
 manifest = ["lxml==6.2.1", "PyYAML==6.0.4"]
 

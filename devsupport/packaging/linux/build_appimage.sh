@@ -20,6 +20,8 @@ APPIMAGETOOL_VERSION=1.9.1
 RUNTIME_VERSION=20251108
 ENCHANT_VERSION=2.3.3  # Ubuntu 24.04's
 ENCHANT_SHA256=3da12103f11cf49c3cf2fd2ce3017575c5321a489e5b9bfa81dd91ec413f3891
+EXPAT_VERSION=2.11.0
+EXPAT_SHA256=b3e3fcbb629e4d357a9cc0af5b146b85959bcf1cefe87e529d2c0a9234be737f
 ADWAITA_LEGACY_VERSION=46.2
 ADWAITA_LEGACY_SHA256=548480f58589a54b72d18833b755b15ffbd567e3187249d74e2e1f8f99f22fb4
 
@@ -56,6 +58,8 @@ fetch "https://github.com/AppImage/type2-runtime/releases/download/$RUNTIME_VERS
 chmod +x "$OUT/tools/appimagetool-$ARCH.AppImage"
 fetch "https://github.com/AbiWord/enchant/releases/download/v$ENCHANT_VERSION/enchant-$ENCHANT_VERSION.tar.gz" \
     "$ENCHANT_SHA256" "$OUT/tools/enchant-$ENCHANT_VERSION.tar.gz"
+fetch "https://github.com/libexpat/libexpat/releases/download/R_${EXPAT_VERSION//./_}/expat-$EXPAT_VERSION.tar.gz" \
+    "$EXPAT_SHA256" "$OUT/tools/expat-$EXPAT_VERSION.tar.gz"
 fetch "https://download.gnome.org/sources/adwaita-icon-theme-legacy/${ADWAITA_LEGACY_VERSION%.*}/adwaita-icon-theme-legacy-$ADWAITA_LEGACY_VERSION.tar.xz" \
     "$ADWAITA_LEGACY_SHA256" "$OUT/tools/adwaita-icon-theme-legacy-$ADWAITA_LEGACY_VERSION.tar.xz"
 
@@ -138,6 +142,29 @@ if [ "$(cat "$ENCHANT_STAMP" 2>/dev/null)" != "$ENCHANT_SHA256" ]; then
 fi
 export VIRTAAL_ENCHANT_PREFIX="$OUT/enchant/opt/virtaal-enchant"
 
+# expat, a current release: the host's fontconfig, which the AppImage
+# leaves to the host, loads the bundled one, and a new distribution's
+# needs a new expat's functions (Arch's XML_GetCurrentLineNumber64,
+# #5467). Ubuntu's is too old for that, and the host's won't do either:
+# Ubuntu's Python needs XML_SetHashSalt16Bytes, which RHEL 10's lacks.
+# An earlier build of the same version is reused (CI caches it).
+EXPAT_STAMP="$OUT/expat/built-from"
+if [ "$(cat "$EXPAT_STAMP" 2>/dev/null)" != "$EXPAT_SHA256" ]; then
+    rm -rf "$OUT/expat-src" "$OUT/expat"
+    mkdir -p "$OUT/expat-src"
+    tar xzf "$OUT/tools/expat-$EXPAT_VERSION.tar.gz" -C "$OUT/expat-src" --strip-components=1
+    (
+        cd "$OUT/expat-src"
+        CFLAGS="-O2 -w" ./configure -q --prefix=/opt/virtaal-expat --disable-static \
+            --without-xmlwf --without-examples --without-tests --without-docbook
+        make -s -j"$(nproc)"
+        make -s install DESTDIR="$OUT/expat"
+    )
+    rm -rf "$OUT/expat-src"
+    echo "$EXPAT_SHA256" > "$EXPAT_STAMP"
+fi
+export VIRTAAL_EXPAT_PREFIX="$OUT/expat/opt/virtaal-expat"
+
 # A fresh venv with only Ubuntu's PyGObject and pycairo linked in, as
 # the macOS build does - PyInstaller bundles whatever an import trace
 # reaches (#3871).
@@ -167,7 +194,7 @@ commit="${VIRTAAL_BUILD_COMMIT:-$(git rev-parse HEAD)}"
 echo "commit = \"$commit\"" > virtaal/_build_info.py
 echo "Building from commit $commit"
 
-LD_LIBRARY_PATH="$VIRTAAL_ENCHANT_PREFIX/lib" "$PYTHON" -m PyInstaller -y --distpath "$OUT/dist" --workpath "$OUT/work" \
+LD_LIBRARY_PATH="$VIRTAAL_EXPAT_PREFIX/lib:$VIRTAAL_ENCHANT_PREFIX/lib" "$PYTHON" -m PyInstaller -y --distpath "$OUT/dist" --workpath "$OUT/work" \
     devsupport/packaging/linux/virtaal.spec
 
 APPDIR="$OUT/Virtaal.AppDir"

@@ -66,6 +66,10 @@ ENCHANT_PREFIX = Path(os.environ["VIRTAAL_ENCHANT_PREFIX"])
 ENCHANT_LIBRARY = _required(ENCHANT_PREFIX / "lib" / "libenchant-2.so.2")
 ENCHANT_HUNSPELL = _required(ENCHANT_PREFIX / "lib" / "enchant-2" / "enchant_hunspell.so")
 
+# The current expat build_appimage.sh builds (#5467); PyInstaller finds it
+# first on LD_LIBRARY_PATH.
+EXPAT_LIBRARY = _required(Path(os.environ["VIRTAAL_EXPAT_PREFIX"]) / "lib" / "libexpat.so.1")
+
 # Input methods: GTK's own (IBus, XIM, Wayland, ...) and Fcitx 5's.
 # GTK_IM_MODULE_FILE points GTK at the cache written below.
 IMMODULES_DIR = _required(ARCH_LIBDIR / "gtk-3.0" / "3.0.0" / "immodules")
@@ -165,6 +169,9 @@ a.datas = [(dest, str(SCHEMAS / "gschemas.compiled") if dest == _compiled else s
 _enchant_sources = [src for dest, src, _kind in a.binaries if dest == "libenchant-2.so.2"]
 if [os.path.realpath(src) for src in _enchant_sources] != [os.path.realpath(ENCHANT_LIBRARY)]:
     raise SystemExit("Bundled the wrong enchant: %r" % _enchant_sources)
+_expat_sources = [src for dest, src, _kind in a.binaries if dest == "libexpat.so.1"]
+if [os.path.realpath(src) for src in _expat_sources] != [os.path.realpath(EXPAT_LIBRARY)]:
+    raise SystemExit("Bundled the wrong expat: %r" % _expat_sources)
 # The Toolkit's spelling check imports enchant.checker.
 if "enchant.checker" not in {entry[0] for entry in a.pure}:
     raise SystemExit("enchant.checker isn't bundled")

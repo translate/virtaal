@@ -80,12 +80,20 @@ def _get_json(url, token=None):
         return json.load(response)
 
 
+def tag_version(tag):
+    """A release tag as a version: expat tags 2.11.0 as R_2_11_0."""
+    match = re.fullmatch(r'R_(\d+(?:_\d+)*)', tag)
+    return match.group(1).replace('_', '.') if match else tag
+
+
 def latest_github(repo, get_json=_get_json):
     """The newest versioned release, skipping drafts, prereleases and
     "continuous" builds."""
     token = os.environ.get('GH_TOKEN') or os.environ.get('GITHUB_TOKEN')
     releases = get_json('https://api.github.com/repos/%s/releases?per_page=50' % repo, token)
-    return newest(r['tag_name'] for r in releases if not r['draft'] and not r['prerelease'])
+    return newest(
+        tag_version(r['tag_name']) for r in releases if not r['draft'] and not r['prerelease']
+    )
 
 
 def latest_gnome(module, get_json=_get_json):

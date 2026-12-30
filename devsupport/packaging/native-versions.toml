@@ -36,6 +36,11 @@ sha256 = "3da12103f11cf49c3cf2fd2ce3017575c5321a489e5b9bfa81dd91ec413f3891"
 upstream = "github:rrthomas/enchant"
 held = "Ubuntu 24.04's, which the AppImage is built on."
 
+[appimage-expat]
+version = "2.11.0"
+sha256 = "b3e3fcbb629e4d357a9cc0af5b146b85959bcf1cefe87e529d2c0a9234be737f"
+upstream = "github:libexpat/libexpat"
+
 [appimagetool]
 version = "1.9.1"
 sha256-x86_64 = "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"

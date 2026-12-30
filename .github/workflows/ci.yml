@@ -2351,14 +2351,15 @@ jobs:
             file
             xvfb
 
-      - name: Cache the AppImage tools and enchant build
-        # Pinned in build_appimage.sh, which skips rebuilding enchant when
-        # the cached build matches.
+      - name: Cache the AppImage tools and enchant and expat builds
+        # Pinned in build_appimage.sh, which skips rebuilding enchant or
+        # expat when the cached build matches.
         uses: actions/cache@v6
         with:
           path: |
             build/appimage/tools
             build/appimage/enchant
+            build/appimage/expat
           key: appimage-enchant-${{ matrix.runner }}-${{ hashFiles('devsupport/packaging/native-versions.toml', 'devsupport/packaging/linux/build_appimage.sh') }}
 
       - name: Restore the language-pack .debs

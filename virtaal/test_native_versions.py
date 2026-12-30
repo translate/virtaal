@@ -98,6 +98,12 @@ def test_latest_github_skips_drafts_prereleases_and_continuous_builds(nv):
     assert urls == ["https://api.github.com/repos/rrthomas/enchant/releases?per_page=50"]
 
 
+def test_latest_github_reads_expat_style_tags(nv):
+    releases = [_release("R_2_10_0"), _release("R_2_11_0"), _release("R_2_9_0")]
+    assert nv.latest_github("libexpat/libexpat", lambda url, token=None: releases) == "2.11.0"
+    assert nv.tag_version("v2.8.22") == "v2.8.22"
+
+
 def test_latest_gnome_reads_the_module_cache(nv):
     cache = [4, {}, {"adwaita-icon-theme-legacy": ["46.0", "46.2", "46.10.beta"]}, []]
     assert nv.latest_gnome("adwaita-icon-theme-legacy", lambda url: cache) == "46.2"

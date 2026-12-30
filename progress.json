@@ -1,7 +1,7 @@
 {
  "format": 1,
- "generated": "2026-12-25T15:49:27Z",
- "commit": "fc8497ff4bdb1e48995ede6f4e3445b8f1d56d7a",
+ "generated": "2026-12-30T10:15:32Z",
+ "commit": "e07b83ed877d67257d88af119c9f0b8ba800af1f",
  "tolerance": 3,
  "fifty_percent_until": "1.1",
  "libraries": true,
@@ -262,7 +262,7 @@
    "rest_missing": 6,
    "needed": 7,
    "level2_missing": 0,
-   "level3_missing": 1,
+   "level3_missing": 0,
    "ships": "50%"
   },
   {
@@ -475,5 +475,5 @@
    "ships": "50%"
   }
  ],
- "packs": "https://github.com/translate/virtaal/actions/runs/51809265874"
+ "packs": "https://github.com/translate/virtaal/actions/runs/52728266582"
 }

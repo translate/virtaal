@@ -331,3 +331,7 @@ class CachedRemoteTerminologyModel(BaseTerminologyModel):
     def _on_lang_changed(self, lang_controller, lang, which):
         setattr(self, '%s_lang' % (which), lang)
         self.update_terms(self.source_lang, self.target_lang)
+        # The term controller rescanned the unit shown before this model
+        # had the new pair's glossary: mark its terms now (#5161).
+        if self.term_controller is not None:
+            self.term_controller.rescan_current_unit()

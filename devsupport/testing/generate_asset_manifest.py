@@ -30,6 +30,12 @@ drops (#4678). Apertium's server is volunteer-run: when it is down or
 answers oddly the published manifest's pairs are kept, or the section is
 left out if there are none or they can't be read, and the run is still
 clean - a brief outage must not hold back a week's dictionary changes.
+
+The 'wikis' section lists each Wikimedia wiki Virtaal looks words up in
+(Wikipedia, Wiktionary) by its open language editions, from Wikimedia's
+site matrix, so a language with no edition isn't offered one (#4877).
+Its aliases are WIKI_ALIASES below. When the site matrix can't be read
+the published section is kept, as for Apertium.
 """
 
 import argparse
@@ -38,6 +44,7 @@ import sys
 import urllib.request
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -53,6 +60,33 @@ AUTOCORRECT_PARENT_CONTENTS_URL = (
 )
 AUTOCORRECT_TREE_URL = 'https://api.github.com/repos/LibreOffice/core/git/trees/%s?recursive=1'
 APERTIUM_PAIRS_URL = 'https://www.apertium.org/apy/listPairs'
+WIKIMEDIA_SITEMATRIX_URL = (
+    'https://meta.wikimedia.org/w/api.php?action=sitematrix&format=json'
+    '&smtype=language&smlangprop=site&smsiteprop=url|code'
+)
+# Wikimedia's policy asks every client to name itself.
+WIKIMEDIA_USER_AGENT = 'Virtaal-asset-manifest/1.0 (https://github.com/translate/virtaal)'
+# The site matrix's code for each wiki in the 'wikis' section.
+WIKI_SITE_CODES = {'wikipedia': 'wiki', 'wiktionary': 'wiktionary'}
+# Language codes whose edition isn't at their base language's subdomain,
+# per wiki: Cantonese is zh-yue on Wikipedia but yue on Wiktionary. Keys
+# are lower case with _ (nds_nl), as weblookup.wiki_subdomain() looks
+# them up; an alias to an edition that isn't open is left out.
+WIKI_ALIASES = {
+    'wikipedia': {
+        'be@tarask': 'be-tarask',
+        'gsw': 'als',
+        'lzh': 'zh-classical',
+        'nan': 'zh-min-nan',
+        'nb': 'no',
+        'nds_nl': 'nds-nl',
+        'yue': 'zh-yue',
+    },
+    'wiktionary': {
+        'nan': 'zh-min-nan',
+        'nb': 'no',
+    },
+}
 # virtaal.support.asset_manifest.MANIFEST_URL; that module needs GTK,
 # which this script's workflow doesn't install.
 PUBLISHED_MANIFEST_URL = (
@@ -232,6 +266,90 @@ def build_apertium_section(fetch_pairs, fetch_published):
     return ('::warning::Apertium: %s; pairs left out.' % error, None)
 
 
+def fetch_wikimedia_sites(url):
+    request = urllib.request.Request(url, headers={'User-Agent': WIKIMEDIA_USER_AGENT})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.loads(response.read().decode('utf-8'))
+
+
+def wiki_subdomains_from_reply(reply):
+    """{wiki: sorted open language subdomains} from a site matrix
+    reply, or None unless every wiki in WIKI_SITE_CODES has some."""
+    matrix = reply.get('sitematrix') if isinstance(reply, dict) else None
+    if not isinstance(matrix, dict):
+        return None
+    wikis = {code: wiki for wiki, code in WIKI_SITE_CODES.items()}
+    found = {wiki: set() for wiki in WIKI_SITE_CODES}
+    for language in matrix.values():
+        sites = language.get('site') if isinstance(language, dict) else None
+        for site in sites if isinstance(sites, list) else []:
+            if not isinstance(site, dict) or 'closed' in site or 'private' in site:
+                continue
+            code, url = site.get('code'), site.get('url')
+            if not isinstance(code, str) or not isinstance(url, str) or code not in wikis:
+                continue
+            wiki = wikis[code]
+            host = urlsplit(url).hostname or ''
+            suffix = '.%s.org' % wiki
+            if host.endswith(suffix) and host != suffix[1:]:
+                found[wiki].add(host[: -len(suffix)])
+    if not all(found.values()):
+        return None
+    return {wiki: sorted(subdomains) for wiki, subdomains in found.items()}
+
+
+def _usable_wikis(section):
+    """section if it is a 'wikis' section as this script writes it."""
+    if not isinstance(section, dict) or set(section) != set(WIKI_SITE_CODES):
+        return None
+    for entry in section.values():
+        if not isinstance(entry, dict):
+            return None
+        subdomains, aliases = entry.get('subdomains'), entry.get('aliases')
+        if not isinstance(subdomains, list) or not subdomains:
+            return None
+        if not all(isinstance(s, str) and s for s in subdomains):
+            return None
+        if not isinstance(aliases, dict) or not all(
+            isinstance(k, str) and isinstance(v, str) for k, v in aliases.items()
+        ):
+            return None
+    return section
+
+
+def build_wikis_section(fetch_sites, fetch_published):
+    """(note, {wiki: {'subdomains': [...], 'aliases': {...}}} or None).
+    Never a problem, like build_apertium_section(): a failed site
+    matrix keeps the published section, if any."""
+    try:
+        found = wiki_subdomains_from_reply(fetch_sites(WIKIMEDIA_SITEMATRIX_URL))
+        error = None if found else 'not a usable site matrix reply'
+    except (OSError, ValueError, HTTPException) as e:
+        found, error = None, str(e)
+    if found:
+        section, dropped = {}, []
+        for wiki, subdomains in found.items():
+            aliases = {}
+            for code, alias in sorted(WIKI_ALIASES[wiki].items()):
+                if alias in subdomains:
+                    aliases[code] = alias
+                else:
+                    dropped.append('%s %s: %s' % (wiki, code, alias))
+            section[wiki] = {'subdomains': subdomains, 'aliases': aliases}
+        note = ', '.join('%d %s' % (len(found[w]), w) for w in sorted(found)) + ' edition(s).'
+        if dropped:
+            note += '\n::warning::Wikis: aliases to no open edition: %s.' % '; '.join(dropped)
+        return (note, section)
+    try:
+        published = fetch_published(PUBLISHED_MANIFEST_URL)
+        kept = _usable_wikis(published.get('wikis') if isinstance(published, dict) else None)
+    except (OSError, ValueError, HTTPException, yaml.YAMLError) as e:
+        kept, error = None, '%s; published manifest: %s' % (error, e)
+    if kept:
+        return ('::warning::Wikis: %s; kept the published section.' % error, kept)
+    return ('::warning::Wikis: %s; section left out.' % error, None)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -261,9 +379,13 @@ def main():
             fetch_apertium_pairs, fetch_published_manifest
         )
         print(apertium_note)
+        wikis_note, wikis = build_wikis_section(fetch_wikimedia_sites, fetch_published_manifest)
+        print(wikis_note)
         manifest = {'dictionary': dictionary, 'thesaurus': thesaurus, 'autocorrect': autocorrect}
         if apertium is not None:
             manifest['apertium'] = apertium
+        if wikis is not None:
+            manifest['wikis'] = wikis
         with open(args.manifest_out, 'w', encoding='utf-8') as f:
             yaml.safe_dump(manifest, f)
         print('Wrote manifest to %s' % args.manifest_out)

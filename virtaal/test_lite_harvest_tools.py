@@ -233,6 +233,25 @@ def lite_catalogs(tmp_path, monkeypatch):
     return module, tmp_path / "mac"
 
 
+@pytest.mark.parametrize(
+    ("lang", "expected"),
+    [
+        ("af", "nplurals=2; plural=(n != 1);"),
+        # translate-toolkit has no rule for Luganda: CLDR's, not nplurals=0 (#4731).
+        ("lg", "nplurals=2; plural=(((n == 1)) ? 0 : 1);"),
+    ],
+)
+def test_a_new_lite_catalog_gets_a_plural_rule(lite_catalogs, lang, expected):
+    from translate.storage import factory
+
+    module, domain_dir = lite_catalogs
+
+    module.update("mac", lang, {})
+
+    header = factory.getobject(str(domain_dir / (lang + ".po"))).parseheader()
+    assert header["Plural-Forms"] == expected
+
+
 def test_lite_catalog_is_retired_when_upstream_translates_everything(lite_catalogs):
     module, domain_dir = lite_catalogs
     (domain_dir / "fr.po").write_text('msgid "Show All"\nmsgstr "Tout"\n', encoding="utf-8")

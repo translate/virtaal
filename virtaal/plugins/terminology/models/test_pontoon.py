@@ -437,6 +437,23 @@ def test_a_finished_download_marks_the_terms_of_the_unit_shown(tmp_path, langs, 
     assert len(done) == rescans
 
 
+@pytest.mark.parametrize('source_lang', ['en', 'fr'], ids=['cached glossary', 'no glossary'])
+def test_a_language_change_marks_the_new_pairs_terms_in_the_unit_shown(tmp_path, source_lang):
+    # The term controller rescans the unit on a language change before
+    # the models have loaded the new pair's glossary (#5161).
+    (tmp_path / 'en__de.tbx').write_bytes(_tbx(_concept_entry([('en', 'tab'), ('de', 'Reiter')])))
+    seen = []
+    model = _model(tmp_path, source_lang=source_lang, target_lang='af')
+    model.term_controller = SimpleNamespace(
+        rescan_current_unit=lambda: seen.append([u.source for u in model.store.units])
+    )
+
+    model._on_lang_changed(None, 'de', 'target')
+
+    assert seen == [['tab'] if source_lang == 'en' else []]
+    assert model.matcher in TerminologyPlaceable.matchers
+
+
 def test_update_terms_fetches_when_the_local_file_is_stale_or_missing(tmp_path):
     model = _model(tmp_path, source_lang='en', target_lang='af')
     fetched = []

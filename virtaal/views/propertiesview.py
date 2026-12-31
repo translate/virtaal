@@ -58,6 +58,21 @@ def _nice_percentage(numerator, denominator):
     return _("(%s)") % format_percent(numerator / denominator if denominator else 0, decimals)
 
 
+def _figures(text, bold=False):
+    """Markup for text in tabular figures, so that a column of numbers
+    lines up digit by digit where the font has them (#5130)."""
+    markup = '<span font_features="tnum">%s</span>' % GLib.markup_escape_text(text)
+    return '<b>%s</b>' % markup if bold else markup
+
+
+def _figures_label(text, bold=False):
+    label = Gtk.Label()
+    label.set_markup(_figures(text, bold))
+    label.set_xalign(1.0)
+    label.show()
+    return label
+
+
 class PropertiesView(BaseView, GObjectWrapper):
     """Load, display and control the "Properties" dialog."""
 
@@ -108,6 +123,38 @@ class PropertiesView(BaseView, GObjectWrapper):
             self.controller.main_controller.view.main_window.get_icon()
         )
         self._widgets['infobar'] = self._create_unsaved_infobar()
+        self._init_columns()
+
+    def _init_columns(self):
+        """Each stats column as (numbers, percentages, total): the
+        numbers and percentages right aligned, each in a box as wide as
+        its widest, and the total right aligned with the numbers (#5130)."""
+        self._columns = {}
+        for kind in ('word', 'string'):
+            self._columns[kind, 'saved'] = (
+                self._widgets['vbox_%s_stats' % kind],
+                self._widgets['vbox_%s_perc' % kind],
+                self._widgets['lbl_%s_total' % kind],
+            )
+            numbers, percentages = Gtk.VBox(), Gtk.VBox()
+            row = Gtk.Box(spacing=6)
+            row.pack_start(numbers, False, False, 0)
+            row.pack_start(percentages, False, False, 0)
+            row.show_all()
+            self._widgets['vbox_%s_live_stats' % kind].pack_start(row, False, False, 0)
+            self._columns[kind, 'live'] = (
+                numbers,
+                percentages,
+                self._widgets['lbl_%s_live_total' % kind],
+            )
+        self._size_groups = []
+        for numbers, _percentages, total in self._columns.values():
+            total.set_xalign(1.0)
+            total.set_halign(Gtk.Align.START)
+            sizes = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+            sizes.add_widget(numbers)
+            sizes.add_widget(total)
+            self._size_groups.append(sizes)
 
     def _create_unsaved_infobar(self):
         infobar = Gtk.InfoBar()
@@ -183,25 +230,16 @@ class PropertiesView(BaseView, GObjectWrapper):
 
     def _clear_stat_rows(self):
         # Remove all previous work so that we can start afresh:
-        for name in (
-            'vbox_word_labels',
-            'vbox_word_stats',
-            'vbox_word_perc',
-            'vbox_string_labels',
-            'vbox_string_stats',
-            'vbox_string_perc',
-            'vbox_word_live_stats',
-            'vbox_string_live_stats',
-        ):
-            vbox = self._widgets[name]
+        boxes = [self._widgets['vbox_word_labels'], self._widgets['vbox_string_labels']]
+        for numbers, percentages, _total in self._columns.values():
+            boxes += [numbers, percentages]
+        for vbox in boxes:
             for child in vbox.get_children():
-                vbox.remove(child)
+                child.destroy()
 
     def _populate_stat_rows(self, statistics):
         vbox_word_labels = self._widgets['vbox_word_labels']
-        vbox_word_stats = self._widgets['vbox_word_stats']
         vbox_string_labels = self._widgets['vbox_string_labels']
-        vbox_string_stats = self._widgets['vbox_string_stats']
         total_words = sum(words for (_desc, _strings, words) in statistics)
         total_strings = sum(strings for (_desc, strings, _words) in statistics)
 
@@ -217,24 +255,18 @@ class PropertiesView(BaseView, GObjectWrapper):
             lbl_desc.show()
             vbox_string_labels.pack_start(lbl_desc, True, True, 0)
 
-            # Number and percentage in one label, left aligned to match
-            # lbl_word_total/lbl_string_total - keeping them as separate
-            # labels/columns left the percentage's own alignment fighting
-            # the number's, reading as neither left- nor right-aligned (#3683).
-            word_percentage = _nice_percentage(words, total_words)
-            lbl_stats = Gtk.Label(label='%s  %s' % (format_number(words), word_percentage))
-            lbl_stats.set_xalign(0.0)
-            lbl_stats.show()
-            vbox_word_stats.pack_start(lbl_stats, True, True, 0)
+            for kind, value, total in (
+                ('word', words, total_words),
+                ('string', strings, total_strings),
+            ):
+                numbers, percentages, _total = self._columns[kind, 'saved']
+                numbers.pack_start(_figures_label(format_number(value)), True, True, 0)
+                percentages.pack_start(
+                    _figures_label(_nice_percentage(value, total)), True, True, 0
+                )
 
-            string_percentage = _nice_percentage(strings, total_strings)
-            lbl_stats = Gtk.Label(label='%s  %s' % (format_number(strings), string_percentage))
-            lbl_stats.set_xalign(0.0)
-            lbl_stats.show()
-            vbox_string_stats.pack_start(lbl_stats, True, True, 0)
-
-        self._widgets['lbl_word_total'].set_markup('<b>%s</b>' % format_number(total_words))
-        self._widgets['lbl_string_total'].set_markup('<b>%s</b>' % format_number(total_strings))
+        self._columns['word', 'saved'][2].set_markup(_figures(format_number(total_words), True))
+        self._columns['string', 'saved'][2].set_markup(_figures(format_number(total_strings), True))
 
     def _populate_live_stat_rows(self, statistics, saved_statistics):
         """Fill the unsaved-changes column, in bold where it differs from the saved file."""
@@ -244,25 +276,19 @@ class PropertiesView(BaseView, GObjectWrapper):
         for (_desc, strings, words), (_saved_desc, saved_strings, saved_words) in zip(
             statistics, saved_statistics
         ):
-            for vbox_name, value, saved_value, total in (
-                ('vbox_word_live_stats', words, saved_words, total_words),
-                ('vbox_string_live_stats', strings, saved_strings, total_strings),
+            for kind, value, saved_value, total in (
+                ('word', words, saved_words, total_words),
+                ('string', strings, saved_strings, total_strings),
             ):
-                text = GLib.markup_escape_text(
-                    '%s  %s' % (format_number(value), _nice_percentage(value, total))
+                bold = value != saved_value
+                numbers, percentages, _total = self._columns[kind, 'live']
+                numbers.pack_start(_figures_label(format_number(value), bold), True, True, 0)
+                percentages.pack_start(
+                    _figures_label(_nice_percentage(value, total), bold), True, True, 0
                 )
-                if value != saved_value:
-                    text = '<b>%s</b>' % text
-                lbl_stats = Gtk.Label()
-                lbl_stats.set_markup(text)
-                lbl_stats.set_xalign(0.0)
-                lbl_stats.show()
-                self._widgets[vbox_name].pack_start(lbl_stats, True, True, 0)
 
-        self._widgets['lbl_word_live_total'].set_markup('<b>%s</b>' % format_number(total_words))
-        self._widgets['lbl_string_live_total'].set_markup(
-            '<b>%s</b>' % format_number(total_strings)
-        )
+        self._columns['word', 'live'][2].set_markup(_figures(format_number(total_words), True))
+        self._columns['string', 'live'][2].set_markup(_figures(format_number(total_strings), True))
 
     def _update_file_info_labels(self):
         self._widgets['lbl_type'].set_text(_(self.data['file_type']))

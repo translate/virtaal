@@ -5,6 +5,7 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import logging
 import os
 import shutil
 import sqlite3
@@ -169,6 +170,36 @@ def test_poedit_settings_import_records_nothing_when_the_file_has_no_useful_keys
     assert plugin.migrated == []
 
 
+def test_poedit_settings_import_keeps_a_percent_in_a_value(tmp_path, monkeypatch):
+    # #4887: an interpolating parser raised on the %.
+    monkeypatch.setattr(migration.pan_app.settings, 'general', {})
+    monkeypatch.setattr(migration.pan_app.settings, 'translator', {})
+    monkeypatch.setattr(migration.pan_app.settings, 'write', lambda: None)
+    plugin = _poedit_plugin(
+        tmp_path, monkeypatch=monkeypatch, content='translator_name = Jane 100%\n'
+    )
+
+    plugin.poedit_settings_import()
+
+    assert migration.pan_app.settings.translator == {'name': 'Jane 100%'}
+    assert plugin.migrated == ['Poedit settings']
+
+
+@pytest.mark.parametrize('content', [b'translator_name = \xff\n', b'a = 1\na = 2\n'])
+def test_poedit_settings_import_migrates_nothing_from_an_unreadable_file(
+    tmp_path, monkeypatch, content, caplog
+):
+    monkeypatch.setattr(migration.pan_app.settings, 'translator', {})
+    plugin = _poedit_plugin(tmp_path, monkeypatch=monkeypatch)
+    (tmp_path / 'poedit' / 'config').write_bytes(content)
+
+    plugin.poedit_settings_import()
+
+    assert migration.pan_app.settings.translator == {}
+    assert plugin.migrated == []
+    assert "Can't read Poedit's settings" in caplog.text
+
+
 # lokalize_settings_import()
 
 
@@ -194,6 +225,67 @@ def test_lokalize_settings_import_reads_identity_and_last_project_dir(tmp_path, 
     assert migration.pan_app.settings.translator['team'] == 'team@example.com'
     assert migration.pan_app.settings.general['lastdir'] == '/home/jane/projects/foo'
     assert plugin.migrated == ['Lokalize settings']
+
+
+def _lokalize_settings(tmp_path, monkeypatch, rc):
+    monkeypatch.setattr(migration.pan_app.settings, 'general', {})
+    monkeypatch.setattr(migration.pan_app.settings, 'translator', {})
+    monkeypatch.setattr(migration.pan_app.settings, 'write', lambda: None)
+    plugin = _plugin(tmp_path)
+    plugin.migrated = []
+    (tmp_path / 'lokalizerc').write_bytes(rc)
+    plugin.lokalize_settings_import()
+    return plugin
+
+
+def test_lokalize_settings_import_keeps_a_percent_in_a_value(tmp_path, monkeypatch):
+    # #4887: an interpolating parser raised on the %.
+    plugin = _lokalize_settings(
+        tmp_path,
+        monkeypatch,
+        b'[Identity]\nAuthorName=Jane 100%\n[State]\nProject=/home/jane/50%/foo.lokalize\n',
+    )
+
+    assert migration.pan_app.settings.translator == {'name': 'Jane 100%'}
+    assert migration.pan_app.settings.general == {'lastdir': '/home/jane/50%'}
+    assert plugin.migrated == ['Lokalize settings']
+
+
+@pytest.mark.parametrize(
+    'rc',
+    [
+        b'[Identity]\nAuthorName=Jane\n',
+        b'[State]\nProject=/home/jane/foo/foo.lokalize\n[Identity]\nAuthorName=Jane\n',
+    ],
+)
+def test_lokalize_settings_import_takes_what_is_there(tmp_path, monkeypatch, rc):
+    plugin = _lokalize_settings(tmp_path, monkeypatch, rc)
+
+    assert migration.pan_app.settings.translator == {'name': 'Jane'}
+    assert plugin.migrated == ['Lokalize settings']
+
+
+@pytest.mark.parametrize(
+    ('rc', 'unreadable'),
+    [
+        (b'', False),
+        (b'[General]\nFoo=bar\n', False),
+        (b'[Identity]\nAuthorName=\n', False),
+        (b'no section header\n', True),
+        (b'[Identity]\nAuthorName=\xff\n', True),
+    ],
+)
+def test_lokalize_settings_import_migrates_nothing_from_an_unusable_rc(
+    tmp_path, monkeypatch, caplog, rc, unreadable
+):
+    with caplog.at_level(logging.WARNING):
+        plugin = _lokalize_settings(tmp_path, monkeypatch, rc)
+
+    assert migration.pan_app.settings.translator == {}
+    assert migration.pan_app.settings.general == {}
+    assert plugin.migrated == []
+    warned = ["Can't read Lokalize's settings" in r.getMessage() for r in caplog.records]
+    assert any(warned) == unreadable
 
 
 def test_lokalize_settings_import_does_nothing_without_an_rc_file(tmp_path):
@@ -265,6 +357,24 @@ class _FakeTMDB:
     def sync_store(self, path, units, source_lang, target_lang, kind):
         self.stores.append((path, kind))
         self.added.extend((unit, source_lang, target_lang) for unit in units)
+
+
+def test_lokalize_tm_import_skips_a_database_it_cannot_read(tmp_path, caplog):
+    # #4887: one bad database ended the whole migration.
+    tm_dir = tmp_path / 'lokalize_tm'
+    tm_dir.mkdir()
+    (tm_dir / 'broken.db').write_bytes(b'not a database')
+    _lokalize_db(tm_dir, name='good.db')
+    plugin = _plugin(tmp_path)
+    plugin.migrated = []
+    plugin.tm_added = 0
+    plugin.tmdb = _FakeTMDB()
+    plugin.main_controller = SimpleNamespace(lang_controller=None)
+
+    plugin.lokalize_tm_import()
+
+    assert plugin.migrated == ["Lokalize's Translation Memory: good.db"]
+    assert "broken.db" in caplog.text
 
 
 def test_do_lokalize_tm_import_reads_units_and_language_codes(tmp_path):
@@ -411,6 +521,31 @@ def test_init_plugin_disables_without_migrating_when_the_user_declines(tmp_path,
     assert len(plugin._prompted) == 1
     assert plugin._shown == []
     assert disabled['migration'] == 'disabled'
+
+
+def test_init_plugin_disables_itself_even_when_an_import_fails(tmp_path, monkeypatch):
+    # #4887: otherwise the prompt comes back at every start.
+    disabled = {}
+    events = []
+    monkeypatch.setattr(migration.pan_app.settings, 'plugin_state', disabled)
+    monkeypatch.setattr(
+        migration.pan_app.settings, 'write', lambda: events.append(('write', dict(disabled)))
+    )
+    monkeypatch.setattr(migration.tmdb, 'TMDB', lambda path: SimpleNamespace())
+    plugin = _plugin_for_init(tmp_path, has_anything=True, accepts=True)
+    plugin.poedit_settings_import = lambda: None
+
+    def fail():
+        events.append(('raise', None))
+        raise RuntimeError('unexpected')
+
+    plugin.lokalize_settings_import = fail
+
+    with pytest.raises(RuntimeError):
+        plugin._init_plugin()
+
+    # Saved, not just set: the next start reads it from the file.
+    assert events[-2:] == [('raise', None), ('write', {'migration': 'disabled'})]
 
 
 def test_init_plugin_shows_a_summary_of_what_was_migrated(tmp_path, monkeypatch):

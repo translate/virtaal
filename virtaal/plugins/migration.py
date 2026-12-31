@@ -76,50 +76,53 @@ class Plugin(BasePlugin):
         must_migrate = self.main_controller.show_prompt(
             _('Import data from other applications?'), message
         )
-        if not must_migrate:
-            logging.debug('Migration not done due to user choice')
-        else:
-            # We'll store the tm here:
-            self.tmdb = tmdb.TMDB(self.config["tmdb"])
-            # We actually need source, target, context, targetlanguage
-            self.migrated = []
-            # Translations new to the local TM.
-            self.tm_added = 0
-
-            self.poedit_settings_import()
-            self.lokalize_settings_import()
-            self.lokalize_tm_import()
-            poedit_tm_read = self.poedit_tm_import()
-
-            if self.migrated:
-                message = _('Migration was successfully completed') + '\n\n'
-                message += _('The following items were migrated:') + '\n\n'
-                message += "\n".join([" • %s" % item for item in self.migrated])
-                #   (we can mark this ^^^ for translation if somebody asks)
-                if self.tm_added:
-                    message += '\n\n' + (
-                        ngettext(
-                            # l10n: Also at the end of the Migration Assistant's
-                            # summary, for Lokalize's and Poedit's translations
-                            'Added %(count)d translation to the translation memory.',
-                            'Added %(count)d translations to the translation memory.',
-                            self.tm_added,
-                        )
-                        % {'count': self.tm_added}
-                    )
-                title = _('Migration completed')
+        # Done whatever happens, or the prompt comes back at every start
+        # and imports again what it did import (#4887).
+        try:
+            if not must_migrate:
+                logging.debug('Migration not done due to user choice')
             else:
-                message = _("Virtaal was not able to migrate any settings or data")
-                title = _('Nothing migrated')
-            if self._poedit_tm_exists() and not poedit_tm_read:
-                message += '\n\n' + self.poedit_tm_hint()
-            self.main_controller.show_info(title, message)
-            if self.tm_added:
-                self._tell_tm()
-            logging.debug('Migration plugin executed')
+                # We'll store the tm here:
+                self.tmdb = tmdb.TMDB(self.config["tmdb"])
+                # We actually need source, target, context, targetlanguage
+                self.migrated = []
+                # Translations new to the local TM.
+                self.tm_added = 0
 
-        pan_app.settings.plugin_state[self.internal_name] = "disabled"
-        pan_app.settings.write()
+                self.poedit_settings_import()
+                self.lokalize_settings_import()
+                self.lokalize_tm_import()
+                poedit_tm_read = self.poedit_tm_import()
+
+                if self.migrated:
+                    message = _('Migration was successfully completed') + '\n\n'
+                    message += _('The following items were migrated:') + '\n\n'
+                    message += "\n".join([" • %s" % item for item in self.migrated])
+                    #   (we can mark this ^^^ for translation if somebody asks)
+                    if self.tm_added:
+                        message += '\n\n' + (
+                            ngettext(
+                                # l10n: Also at the end of the Migration Assistant's
+                                # summary, for Lokalize's and Poedit's translations
+                                'Added %(count)d translation to the translation memory.',
+                                'Added %(count)d translations to the translation memory.',
+                                self.tm_added,
+                            )
+                            % {'count': self.tm_added}
+                        )
+                    title = _('Migration completed')
+                else:
+                    message = _("Virtaal was not able to migrate any settings or data")
+                    title = _('Nothing migrated')
+                if self._poedit_tm_exists() and not poedit_tm_read:
+                    message += '\n\n' + self.poedit_tm_hint()
+                self.main_controller.show_info(title, message)
+                if self.tm_added:
+                    self._tell_tm()
+                logging.debug('Migration plugin executed')
+        finally:
+            pan_app.settings.plugin_state[self.internal_name] = "disabled"
+            pan_app.settings.write()
 
     def _has_anything_to_migrate(self):
         """Cheap existence-only checks (no parsing) for whether *any*
@@ -191,10 +194,15 @@ class Plugin(BasePlugin):
                     return None
 
         else:
-            self.poedit_config = ConfigParser.ConfigParser()
-            with open(config_filename, encoding='utf-8') as poedit_config_file:
-                contents = StringIO('[poedit_headerless_file]\n' + poedit_config_file.read())
-            self.poedit_config.read_file(contents)
+            # Raw: a % in a value isn't an interpolation (#4887).
+            self.poedit_config = ConfigParser.RawConfigParser()
+            try:
+                with open(config_filename, encoding='utf-8') as poedit_config_file:
+                    contents = StringIO('[poedit_headerless_file]\n' + poedit_config_file.read())
+                self.poedit_config.read_file(contents)
+            except (OSError, UnicodeDecodeError, ConfigParser.Error) as e:
+                logging.warning("Can't read Poedit's settings in %s: %s", config_filename, e)
+                return
 
             def get_thing(item):
                 return self.poedit_config.get('poedit_headerless_file', item, fallback=None)
@@ -258,16 +266,31 @@ class Plugin(BasePlugin):
         if not path.exists(self.lokalize_rc):
             return
 
-        lokalize_config = ConfigParser.ConfigParser()
-        lokalize_config.read(self.lokalize_rc)
-        lokalize_identity = dict(lokalize_config.items('Identity'))
+        # Raw: a % in a value isn't an interpolation; and any section or
+        # key can be missing (#4887).
+        lokalize_config = ConfigParser.RawConfigParser()
+        try:
+            with open(self.lokalize_rc, encoding='utf-8') as rc_file:
+                lokalize_config.read_file(rc_file)
+        except (OSError, UnicodeDecodeError, ConfigParser.Error) as e:
+            logging.warning("Can't read Lokalize's settings in %s: %s", self.lokalize_rc, e)
+            return
 
-        pan_app.settings.translator['name'] = lokalize_identity['authorname']
-        pan_app.settings.translator['email'] = lokalize_identity['authoremail']
-        pan_app.settings.translator['team'] = lokalize_identity['defaultmailinglist']
-        pan_app.settings.general['lastdir'] = path.dirname(
-            dict(lokalize_config.items('State'))['project']
-        )
+        def get_thing(section, item):
+            return lokalize_config.get(section, item, fallback=None)
+
+        project = get_thing('State', 'project')
+        found = [
+            (pan_app.settings.translator, 'name', get_thing('Identity', 'authorname')),
+            (pan_app.settings.translator, 'email', get_thing('Identity', 'authoremail')),
+            (pan_app.settings.translator, 'team', get_thing('Identity', 'defaultmailinglist')),
+            (pan_app.settings.general, 'lastdir', project and path.dirname(project)),
+        ]
+        found = [(section, item, value) for section, item, value in found if value]
+        if not found:
+            return
+        for section, item, value in found:
+            section[item] = value
 
         pan_app.settings.write()
         self.migrated.append(_("Lokalize settings"))
@@ -286,8 +309,12 @@ class Plugin(BasePlugin):
             if not name.endswith('.db') or name.endswith('-journal.db'):
                 continue
             filename = path.join(self.lokalize_tm_dir, name)
-            if path.isfile(filename):
+            if not path.isfile(filename):
+                continue
+            try:
                 self.do_lokalize_tm_import(filename)
+            except dbapi2.Error as e:
+                logging.warning("Can't read Lokalize's translation memory %s: %s", filename, e)
 
     def do_lokalize_tm_import(self, filename):
         """Import the given Translation Memory file used by Lokalize."""

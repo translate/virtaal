@@ -15,6 +15,20 @@ from pathlib import Path
 from babel import localedata
 
 
+def _clear_caches():
+    """Forget the locale data Babel has loaded and which locales it found.
+    Babel 2.19 also shares one data dict per locale, so a locale loaded
+    before ui_locale_names() never reaches its recording load(), and
+    caches exists() (#5119)."""
+    if hasattr(localedata, "clear_caches"):
+        localedata.clear_caches()
+    else:
+        localedata._cache.clear()
+    for cached in (localedata.exists, localedata.locale_identifiers):
+        if hasattr(cached, "cache_clear"):
+            cached.cache_clear()
+
+
 def ui_locale_names(po_dir):
     """The Babel locale data files (without .dat) that formatting
     numbers loads for each UI language in po_dir, parents included."""
@@ -27,7 +41,7 @@ def ui_locale_names(po_dir):
         loaded.add(name)
         return load(name, merge_inherited)
 
-    localedata._cache.clear()
+    _clear_caches()
     localedata.load = recording_load
     try:
         for path in glob.glob(os.path.join(po_dir, "*.po")):
@@ -36,7 +50,7 @@ def ui_locale_names(po_dir):
             _ = locale.decimal_formats, locale.percent_formats, locale.default_numbering_system
     finally:
         localedata.load = load
-        localedata._cache.clear()
+        _clear_caches()
     return loaded | {"root"}
 
 

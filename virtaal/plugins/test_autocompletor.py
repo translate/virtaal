@@ -395,7 +395,7 @@ def _languages_ac(target, source='en'):
         # CLDR's default first, then the native digits it doesn't default to.
         ('hi', ['1,234.5', '१,२३४.५', '2026', '२०२६', '0.25', '०.२५']),
         ('ar', ['1,234.5', '١٬٢٣٤٫٥', '2026', '٢٠٢٦', '0.25', '٠٫٢٥']),
-        ('bn_IN', ['১,২৩৪.৫', '২০২৬', '০.২৫']),
+        ('bn', ['১,২৩৪.৫', '২০২৬', '০.২৫']),
         ('ar_EG', ['١٬٢٣٤٫٥', '٢٠٢٦', '٠٫٢٥']),
     ],
 )
@@ -423,7 +423,7 @@ def test_set_unit_offers_source_numbers_in_the_target_languages_form(target, exp
     ],
 )
 def test_set_unit_leaves_versions_codes_dates_and_ids_as_they_are(source):
-    ac = _languages_ac('bn_IN')
+    ac = _languages_ac('bn')
 
     ac.set_unit(_unit(source))
 
@@ -480,7 +480,7 @@ def test_set_unit_offers_numbers_as_they_are_without_languages():
 
 
 def test_autocomplete_fast_offers_a_native_digit_number_for_a_latin_digit():
-    ac = _languages_ac('bn_IN')
+    ac = _languages_ac('bn')
     ac.set_unit(_unit('Copy 1,234.5 files'))
 
     assert ac.autocomplete_fast('1') == ('১,২৩৪.৫', ',২৩৪.৫')
@@ -1192,7 +1192,7 @@ def test_an_ordinary_prefix_completion_shows_the_rest(monkeypatch):
 
 
 def test_typing_a_latin_digit_shows_the_bengali_number(monkeypatch):
-    ac = _languages_ac('bn_IN')
+    ac = _languages_ac('bn')
     ac.set_unit(_unit('Copy 1,234.5 files'))
 
     assert _typed(ac, '', '1', monkeypatch) == {'text': '১,২৩৪.৫', 'offset': 1, 'typed': 1}

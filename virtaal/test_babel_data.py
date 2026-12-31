@@ -76,11 +76,10 @@ def trimmed_babel(tmp_path, monkeypatch):
     for name in _babel_data().ui_locale_names(PO_DIR):
         shutil.copy(localedata.resolve_locale_filename(name), data_dir)
     monkeypatch.setattr(localedata, "_dirname", str(data_dir))
-    localedata._cache.clear()
-    localedata.locale_identifiers.cache_clear()
+    _babel_data()._clear_caches()
     yield every_locale
-    localedata._cache.clear()
-    localedata.locale_identifiers.cache_clear()
+    # What the trimmed copy lacked mustn't outlive the test (#5119).
+    _babel_data()._clear_caches()
 
 
 @pytest.mark.parametrize(

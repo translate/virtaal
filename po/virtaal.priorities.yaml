@@ -559,7 +559,7 @@ domains:
     - Universal Terminology eXchange
     - Use _Default Fonts
     - Use the first translation suggestion
-    - Virtaal Preferences
+    - Preferences
     - Virtaal Translation Tool
     - Virtaal is a program for doing translation.
     - Virtaal is a program for doing translation. It aims for a delightful combination of simplicity and power. It integrates with selected online resources to make translation fun, while helping to improve translation quality.
@@ -596,7 +596,7 @@ domains:
     - A web look-up with this name already exists.
     - Add Files
     - Add Missing Language
-    - Add URL
+    - Add Web Look-up
     - All Checks
     - All States
     - Apertium
@@ -661,7 +661,7 @@ domains:
     - Extendable
     - File
     - Google Translate
-    - Header information
+    - Translator Information
     - 'ISO code:'
     - Identical entry already exists.
     - LANG
@@ -717,7 +717,7 @@ domains:
     - SDL XLIFF Translation File
     - Select Look-up Services
     - Select Terminology Sources
-    - Select sources of Translation Memory
+    - Select Translation Memory Sources
     - Select the services that should be used to perform look-ups
     - Select the sources of terminology suggestions
     - Select the sources that should be queried for translation memory

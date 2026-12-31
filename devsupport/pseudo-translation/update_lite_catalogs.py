@@ -146,14 +146,29 @@ def write_names_template(domain):
         store.serialize(f)
 
 
+def plural_forms(lang):
+    """The Plural-Forms value for lang: translate-toolkit's rule, or
+    CLDR's from Babel where translate-toolkit has none (Luganda, #4731),
+    since msgfmt -c rejects nplurals=0."""
+    language = lang_factory.getlanguage(lang)
+    if language.nplurals:
+        return "nplurals=%d; plural=%s;" % (language.nplurals, language.pluralequation)
+    from babel import Locale, UnknownLocaleError
+    from babel.plural import to_gettext
+
+    try:
+        return to_gettext(Locale.parse(lang).plural_form)
+    except (ValueError, UnknownLocaleError):
+        return "nplurals=1; plural=0;"
+
+
 def _new_catalog(lang):
     store = pypo.pofile()
-    language = lang_factory.getlanguage(lang)
     store.updateheader(
         add=True,
         Language=lang,
         Content_Type="text/plain; charset=UTF-8",
-        Plural_Forms="nplurals=%d; plural=%s;" % (language.nplurals, language.pluralequation),
+        Plural_Forms=plural_forms(lang),
     )
     return store
 

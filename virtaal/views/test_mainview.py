@@ -2239,6 +2239,31 @@ def test_show_update_notice_names_both_versions_without_a_v(monkeypatch):
     assert labels == ['Virtaal 1.0.0-rc2 is available (you have 1.0.0-rc1)']
 
 
+def test_a_translation_of_the_update_notice_can_name_the_versions_in_either_order(monkeypatch):
+    # Two positional %s held the new version first in every language (#4860).
+    from virtaal import __version__
+
+    monkeypatch.setattr(__version__, 'ver', '1.0.1')
+    reordered = {
+        'Virtaal %(new)s is available (you have %(current)s)': (
+            'You have %(current)s; Virtaal %(new)s is out'
+        )
+    }
+    monkeypatch.setattr(builtins, '_', lambda text: reordered.get(text, text))
+    view = _real_view_for_update_notice()
+
+    MainView.show_update_notice(
+        view, 'v1.1.0', 'https://github.com/translate/virtaal/releases/tag/v1.1.0'
+    )
+
+    (infobar,) = _update_bars(view)
+    labels = [
+        w.get_text() for w in infobar.get_content_area().get_children() if isinstance(w, Gtk.Label)
+    ]
+    infobar.destroy()
+    assert labels == ['You have 1.0.1; Virtaal 1.1.0 is out']
+
+
 def _update_bars(view):
     vbox_main = view.gui.get_object('vbox_main')
     return [c for c in vbox_main.get_children() if isinstance(c, Gtk.InfoBar)]

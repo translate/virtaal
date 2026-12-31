@@ -1564,7 +1564,10 @@ class MainView(BaseView):
         infobar.set_show_close_button(True)
         # The tag is v1.0.0; ver has no v.
         label = Gtk.Label(
-            label=_('Virtaal %s is available (you have %s)') % (tag_name.removeprefix('v'), ver)
+            # l10n: The update notice. %(new)s is the new version, %(current)s
+            # the one running, e.g. "Virtaal 1.1.0 is available (you have 1.0.1)"
+            label=_('Virtaal %(new)s is available (you have %(current)s)')
+            % {'new': tag_name.removeprefix('v'), 'current': ver}
         )
         infobar.get_content_area().pack_start(label, True, True, 0)
         if asset_url:

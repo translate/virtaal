@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.1.0-dev0\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-12-25 15:01+0000\n"
+"POT-Creation-Date: 2027-01-01 00:32+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -239,7 +239,7 @@ msgid "Keyboard _Shortcuts"
 msgstr ""
 
 #: share/virtaal/virtaal.ui
-msgid "Virtaal Preferences"
+msgid "Preferences"
 msgstr ""
 
 #: share/virtaal/virtaal.ui virtaal/views/mainview.py
@@ -366,7 +366,7 @@ msgid "Terminology Files"
 msgstr ""
 
 #: share/virtaal/virtaal.ui
-msgid "Add URL"
+msgid "Add Web Look-up"
 msgstr ""
 
 #: share/virtaal/virtaal.ui
@@ -940,8 +940,9 @@ msgid ""
 "Try opening a different file."
 msgstr ""
 
-#: virtaal/controllers/maincontroller.py virtaal/views/mainview.py
-msgid "Save"
+#. l10n: Window title of the file chooser
+#: virtaal/controllers/maincontroller.py
+msgid "Save As"
 msgstr ""
 
 #: virtaal/controllers/maincontroller.py
@@ -2043,7 +2044,7 @@ msgstr ""
 #. l10n: The 'sources' here refer to different translation memory plugins,
 #. such as local tm, open-tran.eu, the current file, etc.
 #: virtaal/plugins/tm/tmview.py
-msgid "Select sources of Translation Memory"
+msgid "Select Translation Memory Sources"
 msgstr ""
 
 #: virtaal/plugins/tm/tmview.py
@@ -2513,6 +2514,10 @@ msgid "PO Template Files"
 msgstr ""
 
 #: virtaal/views/mainview.py
+msgid "Save"
+msgstr ""
+
+#: virtaal/views/mainview.py
 msgid "_Don’t Save"
 msgstr ""
 
@@ -2542,8 +2547,18 @@ msgstr ""
 msgid "%(modified_marker)s%(current_file)s"
 msgstr ""
 
+#. l10n: Window title
+#: virtaal/views/mainview.py
+msgid "Number of Plurals"
+msgstr ""
+
 #: virtaal/views/mainview.py
 msgid "Please enter the number of noun forms (plurals) to use"
+msgstr ""
+
+#. l10n: Window title
+#: virtaal/views/mainview.py
+msgid "Plural Equation"
 msgstr ""
 
 #: virtaal/views/mainview.py
@@ -2551,7 +2566,7 @@ msgid "Please enter the plural equation to use"
 msgstr ""
 
 #: virtaal/views/mainview.py
-msgid "Header information"
+msgid "Translator Information"
 msgstr ""
 
 #: virtaal/views/mainview.py

@@ -56,6 +56,14 @@ def test_tags_that_cross_are_each_empty_elements():
     assert XML.protect('<b><i>x</b></i>').text == '<x id="0"/><x id="1"/>x<x id="2"/><x id="3"/>'
 
 
+@pytest.mark.parametrize('style', [SPANS, ALWAYS, WRAPPED, XML])
+def test_a_surrogate_is_sent_as_a_replacement_character(style):
+    # #5469: UTF-8 can't hold one; every service raised UnicodeEncodeError.
+    protected = style.protect('a\ud800b %d')
+    protected.text.encode('utf-8')
+    assert '\ufffd' in protected.text
+
+
 def test_an_unpaired_tag_is_an_empty_element():
     assert XML.protect('Line<br>break').text == 'Line<x id="0"/>break'
 

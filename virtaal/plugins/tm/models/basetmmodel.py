@@ -23,7 +23,9 @@ class BaseTMModel(BaseModel, Configurable):
             GObject.SignalFlags.RUN_FIRST,
             None,
             (
-                GObject.TYPE_STRING,
+                # The query as the unit has it: a GObject string can't hold
+                # a surrogate (#5469).
+                GObject.TYPE_PYOBJECT,
                 GObject.TYPE_PYOBJECT,
             ),
         ),

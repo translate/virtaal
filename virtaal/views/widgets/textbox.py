@@ -15,6 +15,7 @@ from translate.storage.placeables import parse as elem_parse
 from virtaal.common.platform import platform
 from virtaal.support.translate_compat import forceunicode
 from virtaal.views import placeablesguiinfo, theme
+from virtaal.views.markup import shown_text
 from virtaal.views.theme import current_theme
 from virtaal.views.widgets import menuclicks
 
@@ -1011,10 +1012,7 @@ class TextBox(Gtk.TextView):
         """Whether a buffer with C{text} and C{length} positions (text and
         widgets) shows self.elem as it is now."""
         self.add_default_gui_info(self.elem)
-        # A NUL shows as a symbol (#4349).
-        return (
-            text == str(self.elem).replace('\0', '\u2400') and length == self.elem.gui_info.length()
-        )
+        return text == shown_text(str(self.elem)) and length == self.elem.gui_info.length()
 
     def _delete_inside_widget_leaf(self, leaf, start, end):
         """Delete tree range [start, end) from the content of C{leaf}, a

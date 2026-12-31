@@ -135,23 +135,6 @@ KNOWN_BUGS = [
         strict=False,
     ),
     dict(issue=4606, sweep='spelling', kind='slow', match='', cases=['2000 lines'], strict=False),
-    # A TS source's <byte value="xd800"/> is a lone surrogate since translate-toolkit 3.21.4.
-    dict(
-        issue=5469,
-        sweep='source-ts',
-        kind=['exception', 'display-mismatch'],
-        match='',
-        cases=['lone surrogate'],
-    ),
-    # Its rows around the unit, drawn while other cases are open.
-    dict(
-        issue=5469,
-        sweep=['source-ts', 'source-xliff'],
-        kind='exception',
-        match='surrogates not allowed',
-        cases=ALL,
-        strict=False,
-    ),
     # A held local TM look-up after the refused file has closed.
     dict(
         issue=5470,

@@ -9,6 +9,7 @@ from gi.repository import Gtk, Pango
 from translate.storage.placeables import StringElem, base, general, xliff
 
 from virtaal.views import theme
+from virtaal.views.markup import shown_text
 from virtaal.views.rendering import (
     get_role_font_description,
     make_pango_layout,
@@ -240,8 +241,8 @@ class StringElemGUI:
                 child.gui_info.render(offset)
                 offset += child.gui_info.length()
             else:
-                # GTK stops a string at NUL; show it as one character (#4349).
-                buffer.insert(buffer.get_iter_at_offset(offset), child.replace('\0', '\u2400'))
+                # GTK can't take a NUL or a surrogate: one character each (#4349, #5469).
+                buffer.insert(buffer.get_iter_at_offset(offset), shown_text(child))
                 offset += len(child)
 
         if self.has_end_widget():

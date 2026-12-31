@@ -7,6 +7,7 @@
 
 import functools
 import locale
+import re
 import unicodedata
 
 # Not strxfrm: on macOS it fails (EINVAL) for some letters, such as Å.
@@ -49,6 +50,17 @@ def collation_key(text):
         folded = _folded(text)
         return (''.join(c for c in folded if _is_letter_part(c)), folded, text)
     return (_strcoll_key(text), text)
+
+
+_SURROGATE = re.compile('[\ud800-\udfff]')
+
+
+def encodable(text):
+    """C{text} with each surrogate as U+FFFD, the replacement character, so
+    that UTF-8 can hold it: GTK, URLs and other programs take nothing else.
+    A TS file's <byte value="xd800"/> reads as one (#5469). One character
+    for one, so offsets still match C{text}."""
+    return _SURROGATE.sub('\ufffd', text)
 
 
 def get_bytes(string):

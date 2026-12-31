@@ -61,6 +61,12 @@ def test_restrequest_appends_the_id_url_encoded():
     assert req.get_effective_url() == 'http://example.com/unit/hello%20world'
 
 
+def test_restrequest_sends_a_surrogate_as_a_replacement_character():
+    # #5469: UTF-8 can't hold one; the request raised UnicodeEncodeError.
+    req = RESTRequest('http://example.com/unit', 'a\ud800b', params={'q': 'c\udfffd', 'n': 1})
+    assert req.get_effective_url() == 'http://example.com/unit/a%EF%BF%BDb?q=c%EF%BF%BDd&n=1'
+
+
 def test_restrequest_appends_params_as_a_query_string():
     req = RESTRequest('http://example.com/unit', '', params={'a': '1'})
     assert req.get_effective_url() == 'http://example.com/unit?a=1'

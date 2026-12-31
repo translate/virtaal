@@ -325,6 +325,28 @@ def test_get_pango_layout_sets_the_wrapped_markup_text():
     assert 'hello' in layout.get_text()
 
 
+def test_an_empty_targets_height_estimate_takes_a_surrogate_in_the_source():
+    # #5469: the estimate measures the source, which a TS file's
+    # <byte value="xd800"/> can hold.
+    textview = _realized_textview('')
+    textview._source_text = 'a\ud800b'
+
+    compute_optimal_height(textview, 200)
+
+    assert textview.get_parent().get_size_request()[1] > 0
+
+
+def test_get_pango_layout_shows_a_surrogate_as_a_replacement_character():
+    # #5469: a TS file's <byte value="xd800"/> raised UnicodeEncodeError.
+    renderer = StoreCellRenderer(None)
+
+    layout = renderer._get_pango_layout(
+        Gtk.TextView(), 'a\ud800b', 200, rendering.get_source_font_description()
+    )
+
+    assert layout.get_text() == 'a\ufffdb'
+
+
 def test_get_pango_layout_defaults_a_falsy_text_to_empty():
     renderer = StoreCellRenderer(None)
     textview = Gtk.TextView()

@@ -13,7 +13,12 @@ from gi.repository import Gtk
 
 from virtaal.support import statsdb
 from virtaal.views import baseview
-from virtaal.views.propertiesview import PropertiesView, _nice_percentage, _statistics
+from virtaal.views.propertiesview import (
+    PropertiesView,
+    _figures,
+    _nice_percentage,
+    _statistics,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -276,6 +281,15 @@ def test_show_puts_the_infobar_above_the_notebook():
     )
 
 
+def _rows(view, kind, column='saved'):
+    """Each stats row's number and percentage, as the dialog shows them."""
+    numbers, percentages, _total = view._columns[kind, column]
+    return [
+        '%s  %s' % (number.get_text(), percentage.get_text())
+        for number, percentage in zip(numbers.get_children(), percentages.get_children())
+    ]
+
+
 def _modified_view():
     view = _show_ready_view()
     view.stats = {
@@ -295,12 +309,12 @@ def test_show_fills_the_unsaved_changes_column():
 
     view.show()
 
-    word_stats = [c.get_text() for c in view._widgets['vbox_word_live_stats'].get_children()]
+    word_stats = _rows(view, 'word', 'live')
     assert word_stats == ['10  (10.0%)', '90  (90.0%)']
-    string_stats = [c.get_text() for c in view._widgets['vbox_string_live_stats'].get_children()]
+    string_stats = _rows(view, 'string', 'live')
     assert string_stats == ['1  (10.0%)', '9  (90.0%)']
-    assert view._widgets['lbl_word_live_total'].get_label() == '<b>100</b>'
-    assert view._widgets['lbl_string_live_total'].get_label() == '<b>10</b>'
+    assert view._widgets['lbl_word_live_total'].get_label() == _figures('100', bold=True)
+    assert view._widgets['lbl_string_live_total'].get_label() == _figures('10', bold=True)
 
 
 def test_show_marks_unsaved_values_that_differ_from_the_saved_file():
@@ -309,7 +323,7 @@ def test_show_marks_unsaved_values_that_differ_from_the_saved_file():
 
     view.show()
 
-    string_markup = [c.get_label() for c in view._widgets['vbox_string_live_stats'].get_children()]
+    string_markup = [c.get_label() for c in view._columns['string', 'live'][0].get_children()]
     assert string_markup[0].startswith('<b>')
     assert not string_markup[1].startswith('<b>')
 
@@ -323,9 +337,9 @@ def test_show_lists_a_state_present_in_only_one_column_in_both():
 
     labels = [c.get_label() for c in view._widgets['vbox_word_labels'].get_children()]
     assert labels == ['Untranslated:', 'Reviewed:']
-    saved = [c.get_label() for c in view._widgets['vbox_word_stats'].get_children()]
+    saved = _rows(view, 'word')
     assert saved == ['5  (100%)', '0  (0%)']
-    live = [c.get_text() for c in view._widgets['vbox_word_live_stats'].get_children()]
+    live = _rows(view, 'word', 'live')
     assert live == ['0  (0%)', '5  (100%)']
 
 
@@ -340,7 +354,7 @@ def test_infobar_save_refreshes_the_dialog_after_a_successful_save():
     view._widgets['infobar'].response(Gtk.ResponseType.ACCEPT)
 
     assert not view._widgets['infobar'].get_visible()
-    saved = [c.get_label() for c in view._widgets['vbox_word_stats'].get_children()]
+    saved = _rows(view, 'word')
     assert saved == ['10  (10.0%)', '90  (90.0%)']
 
 
@@ -381,9 +395,9 @@ def test_show_populates_stats_labels_in_state_order():
 
     word_labels = [c.get_label() for c in view._widgets['vbox_word_labels'].get_children()]
     assert word_labels == ['Untranslated:', 'Reviewed:']
-    word_stats = [c.get_label() for c in view._widgets['vbox_word_stats'].get_children()]
+    word_stats = _rows(view, 'word')
     assert word_stats == ['20  (20.0%)', '80  (80.0%)']
-    string_stats = [c.get_label() for c in view._widgets['vbox_string_stats'].get_children()]
+    string_stats = _rows(view, 'string')
     assert string_stats == ['2  (20.0%)', '8  (80.0%)']
 
 
@@ -399,9 +413,9 @@ def test_show_uses_the_ui_languages_number_format(monkeypatch):
 
     view.show()
 
-    word_stats = [c.get_label() for c in view._widgets['vbox_word_stats'].get_children()]
+    word_stats = _rows(view, 'word')
     assert word_stats == ['۲٬۰۰۰  (۲۵٫۰%)', '۶٬۰۰۰  (۷۵٫۰%)']
-    assert view._widgets['lbl_word_total'].get_label() == '<b>۸٬۰۰۰</b>'
+    assert view._widgets['lbl_word_total'].get_label() == _figures('۸٬۰۰۰', bold=True)
 
 
 def test_show_sets_the_word_and_string_totals():
@@ -413,8 +427,8 @@ def test_show_sets_the_word_and_string_totals():
 
     view.show()
 
-    assert view._widgets['lbl_word_total'].get_label() == '<b>100</b>'
-    assert view._widgets['lbl_string_total'].get_label() == '<b>10</b>'
+    assert view._widgets['lbl_word_total'].get_label() == _figures('100', bold=True)
+    assert view._widgets['lbl_string_total'].get_label() == _figures('10', bold=True)
 
 
 def test_show_clears_labels_from_a_previous_call():
@@ -517,3 +531,49 @@ def test_show_presents_the_transient_parent_again_after_closing(monkeypatch):
     assert len(calls) == 1
     func, _args = calls[0]
     assert func == view._widgets['dialog'].get_transient_for().present
+
+
+def _right_edge(widget, toplevel):
+    x, _y = widget.translate_coordinates(toplevel, 0, 0)
+    return x + widget.get_allocated_width()
+
+
+def _text_right_edge(label, toplevel):
+    """Where a right-aligned label's text ends."""
+    layout_x, _y = label.get_layout_offsets()
+    logical = label.get_layout().get_pixel_extents()[1]
+    origin_x, _origin_y = label.translate_coordinates(toplevel, 0, 0)
+    # GTK3 gives the layout offsets in the parent's coordinates, so they
+    # include the label's allocation.
+    allocation_x = label.get_allocation().x
+    return origin_x + (layout_x - allocation_x) + logical.x + logical.width
+
+
+@pytest.mark.parametrize('column', ['saved', 'live'])
+def test_show_lines_up_each_columns_numbers_and_percentages(column):
+    # #5130: left-aligned numbers of different widths looked jagged.
+    view = _modified_view()
+    view.live_stats['final']['units'] = 800
+    view.show()
+    dialog = view._widgets['dialog']
+    dialog.show()
+    while Gtk.events_pending():
+        Gtk.main_iteration()
+
+    for kind in ('word', 'string'):
+        numbers, percentages, total = view._columns[kind, column]
+        number_ends = {_text_right_edge(n, dialog) for n in numbers.get_children()}
+        percentage_ends = {_text_right_edge(p, dialog) for p in percentages.get_children()}
+        assert len(number_ends) == 1, (kind, number_ends)
+        assert len(percentage_ends) == 1, (kind, percentage_ends)
+        assert _text_right_edge(total, dialog) == number_ends.pop(), kind
+    dialog.hide()
+
+
+def test_the_figures_are_tabular():
+    view = _modified_view()
+    view.show()
+
+    numbers, percentages, total = view._columns['word', 'saved']
+    for label in numbers.get_children() + percentages.get_children() + [total]:
+        assert 'font_features="tnum"' in label.get_label()

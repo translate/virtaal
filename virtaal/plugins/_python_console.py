@@ -335,6 +335,8 @@ class Plugin(BasePlugin):
     description = _("Run-time access to Virtaal's internals (for developers).")
     display_name = _('Python Console')
     version = 0.1
+    console = None
+    _refocus = False
 
     # INITIALIZERS #
     def __init__(self, internal_name, main_controller):
@@ -382,6 +384,9 @@ class Plugin(BasePlugin):
     # METHODS #
     def destroy(self):
         if self.window:
+            # The plug-in is going, maybe with the main window: leave
+            # the focus alone.
+            self._refocus = False
             self.window.destroy()
         self.menuitem.disconnect(self._menuitem_activate_id)
         self.menu.remove(self.menuitem)
@@ -402,6 +407,8 @@ class Plugin(BasePlugin):
             }
             console = PythonConsole(namespace=ns, destroy_cb=self._on_console_closed)
             console.set_size_request(600, 400)
+            self.console = console
+            self._refocus = True
 
             self.window = Gtk.Window()
             self.window.set_title('Virtaal Python Console')
@@ -409,7 +416,9 @@ class Plugin(BasePlugin):
             self.window.add(console)
             self.window.connect('destroy', self._on_console_destroyed)
         self.window.show_all()
-        self.window.grab_focus()
+        # Typing goes into the console at once (#5450).
+        self.window.present()
+        self.console.view.grab_focus()
 
     # EVENT HANDLERS #
     def _on_console_closed(self):
@@ -417,7 +426,13 @@ class Plugin(BasePlugin):
             self.window.destroy()
 
     def _on_console_destroyed(self, *args):
-        self.window = None
+        self.window = self.console = None
+        if self._refocus:
+            # Back to the translation (#5450).
+            self.main_controller.view.main_window.present()
+            mode_controller = self.main_controller.mode_controller
+            if mode_controller is not None:
+                mode_controller._focus_translation()
 
     def _on_menuitem_activated(self, *args):
         self.show_console()

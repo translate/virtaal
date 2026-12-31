@@ -6,6 +6,7 @@
 # the AUTHORS.md file for copyright and authorship information.
 
 import pytest
+import yaml
 from gi.repository import GdkPixbuf, GLib, Gtk
 
 from virtaal.plugins.lookup.models import weblookup
@@ -14,6 +15,7 @@ from virtaal.plugins.lookup.models.weblookup import (
     LookupModel,
     WebLookupAddDialog,
     WebLookupConfigDialog,
+    read_wikis,
 )
 from virtaal.views import baseview
 
@@ -446,6 +448,159 @@ def test_create_menu_items_skips_wikipedia_for_an_invalid_target_language(monkey
         item.activate()
 
     assert opened == ['https://www.google.com/search?q="word"']
+
+
+_WIKIS = {
+    'wikipedia': {
+        'subdomains': ['ca', 'en', 'no', 'pt', 'sr', 'zh', 'zh-yue'],
+        'aliases': {'nb': 'no', 'yue': 'zh-yue'},
+    },
+    'wiktionary': {
+        'subdomains': ['ca', 'en', 'kl', 'no', 'pt', 'sr', 'yue', 'zh'],
+        'aliases': {'nb': 'no'},
+    },
+}
+
+
+def _write_manifest(tmp_path, **sections):
+    (tmp_path / 'asset-manifest.yaml').write_text(
+        yaml.safe_dump(dict({'dictionary': {}}, **sections)), encoding='utf-8'
+    )
+
+
+def _wiki_lookups(model, monkeypatch, tgtlang):
+    opened = []
+    monkeypatch.setattr('virtaal.support.openmailto.open', opened.append)
+    for item in model.create_menu_items('word', 'target', 'en', tgtlang, None):
+        item.activate()
+    return [url for url in opened if 'wik' in url]
+
+
+def _wiki_urls(wikipedia, wiktionary):
+    return [
+        f'https://{wikipedia}.wikipedia.org/wiki/word',
+        f'https://{wiktionary}.wiktionary.org/wiki/word',
+    ]
+
+
+@pytest.mark.parametrize(
+    ('tgtlang', 'subdomain'),
+    [
+        ('af', 'af'),
+        ('pt_BR', 'pt'),
+        ('zh_CN', 'zh'),
+        ('ca@valencia', 'ca'),
+        ('sr@latin', 'sr'),
+        ('en-GB', 'en'),
+        ('nb', 'nb'),
+    ],
+)
+def test_without_a_manifest_the_wikis_get_the_base_language(
+    monkeypatch, tmp_path, tgtlang, subdomain
+):
+    # #4877: pt_BR.wikipedia.org doesn't exist.
+    model = _model(monkeypatch, tmp_path)
+
+    assert _wiki_lookups(model, monkeypatch, tgtlang) == _wiki_urls(subdomain, subdomain)
+
+
+@pytest.mark.parametrize(
+    ('tgtlang', 'wikipedia', 'wiktionary'),
+    [
+        ('pt_BR', 'pt', 'pt'),
+        ('nb', 'no', 'no'),
+        ('nb_NO', 'no', 'no'),
+        ('yue', 'zh-yue', 'yue'),
+    ],
+)
+def test_the_manifests_aliases_pick_each_wikis_subdomain(
+    monkeypatch, tmp_path, tgtlang, wikipedia, wiktionary
+):
+    _write_manifest(tmp_path, wikis=_WIKIS)
+    model = _model(monkeypatch, tmp_path)
+
+    assert _wiki_lookups(model, monkeypatch, tgtlang) == _wiki_urls(wikipedia, wiktionary)
+
+
+def test_a_wiki_with_no_edition_in_the_language_is_not_offered(monkeypatch, tmp_path):
+    # Greenlandic has a Wiktionary but no Wikipedia.
+    _write_manifest(tmp_path, wikis=_WIKIS)
+    model = _model(monkeypatch, tmp_path)
+
+    assert _wiki_lookups(model, monkeypatch, 'kl') == ['https://kl.wiktionary.org/wiki/word']
+
+
+def test_a_manifest_without_the_wikis_offers_every_wiki(monkeypatch, tmp_path):
+    _write_manifest(tmp_path)
+    model = _model(monkeypatch, tmp_path)
+
+    assert _wiki_lookups(model, monkeypatch, 'kl') == _wiki_urls('kl', 'kl')
+
+
+def _fetched_on(monkeypatch, day):
+    monkeypatch.setitem(weblookup.pan_app.settings.general, 'assets_manifest_fetched', day)
+
+
+@pytest.mark.parametrize('first', [None, {}])
+def test_a_manifest_fetched_later_is_used(monkeypatch, tmp_path, first):
+    # Before any manifest, or with one from before the wikis section.
+    _fetched_on(monkeypatch, None if first is None else '2026-12-01')
+    if first is not None:
+        _write_manifest(tmp_path)
+    model = _model(monkeypatch, tmp_path)
+    assert _wiki_lookups(model, monkeypatch, 'nb') == _wiki_urls('nb', 'nb')
+
+    _write_manifest(tmp_path, wikis=_WIKIS)
+    _fetched_on(monkeypatch, '2026-12-31')
+
+    assert _wiki_lookups(model, monkeypatch, 'nb') == _wiki_urls('no', 'no')
+
+
+def test_the_manifest_is_read_again_only_after_a_fetch(monkeypatch, tmp_path):
+    _fetched_on(monkeypatch, '2026-12-01')
+    _write_manifest(tmp_path, wikis=_WIKIS)
+    model = _model(monkeypatch, tmp_path)
+    reads = []
+    real_read_wikis = weblookup.read_wikis
+    monkeypatch.setattr(weblookup, 'read_wikis', lambda s: reads.append(s) or real_read_wikis(s))
+
+    _wiki_lookups(model, monkeypatch, 'nb')
+    _wiki_lookups(model, monkeypatch, 'pt_BR')
+    _fetched_on(monkeypatch, '2026-12-08')
+    _wiki_lookups(model, monkeypatch, 'nb')
+
+    assert len(reads) == 2
+
+
+@pytest.mark.parametrize(
+    'section',
+    [
+        None,
+        'wikipedia',
+        ['wikipedia'],
+        {'wikipedia': 'pt'},
+        {'wikipedia': {'subdomains': 'pt'}},
+        {'wikipedia': {'subdomains': ['pt', 7]}},
+        {'wikipedia': {'subdomains': []}},
+    ],
+)
+def test_read_wikis_leaves_out_an_entry_of_another_shape(section):
+    assert read_wikis(section) == {}
+
+
+def test_read_wikis_keeps_the_subdomains_without_usable_aliases():
+    wikis = read_wikis({'wikipedia': {'subdomains': ['pt'], 'aliases': {'nb': 7}}})
+
+    assert wikis == {'wikipedia': (frozenset({'pt'}), {})}
+
+
+def test_a_custom_lookup_keeps_the_whole_language_code(monkeypatch, tmp_path):
+    _write_manifest(tmp_path, wikis=_WIKIS)
+    opened = _lookup_urls(
+        monkeypatch, tmp_path, ['https://example.org/%(tgtlang)s/%(query)s'], tgtlang='pt_BR'
+    )
+
+    assert opened == ['https://example.org/pt_BR/word']
 
 
 def test_create_menu_items_quotes_a_language_code(monkeypatch, tmp_path):

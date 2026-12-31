@@ -66,10 +66,50 @@ def _without_scheme(url):
     return url.split('://', 1)[-1]
 
 
+# The built-in look-ups on a Wikimedia wiki, and the wiki's name in the
+# asset manifest's 'wikis' section.
+WIKI_LOOKUPS = {'virtaal-wikipedia': 'wikipedia', 'virtaal-wiktionary': 'wiktionary'}
+
+
+def read_wikis(section):
+    """{wiki: (subdomains, aliases)} from the asset manifest's 'wikis'
+    section (#4877): each wiki's open language subdomains, and the
+    language codes whose subdomain isn't their base language (nb: no).
+    A wiki whose entry is of any other shape is left out."""
+    wikis = {}
+    if not isinstance(section, dict):
+        return wikis
+    for wiki, entry in section.items():
+        subdomains = entry.get('subdomains') if isinstance(entry, dict) else None
+        if (
+            not isinstance(subdomains, list)
+            or not subdomains
+            or not all(isinstance(s, str) for s in subdomains)
+        ):
+            continue
+        aliases = entry.get('aliases')
+        if not isinstance(aliases, dict) or not all(
+            isinstance(k, str) and isinstance(v, str) for k, v in aliases.items()
+        ):
+            aliases = {}
+        wikis[wiki] = (frozenset(subdomains), aliases)
+    return wikis
+
+
+def wiki_subdomain(code, aliases):
+    """The subdomain of the wiki in language C{code}: its alias, or the
+    code without region or variant (pt_BR: pt, ca@valencia: ca)."""
+    code = code.lower().replace('-', '_')
+    base = re.split('[_@]', code)[0]
+    return aliases.get(code) or aliases.get(base) or base
+
+
 class LookupModel(BaseLookupModel):
     """Look-up the selected string on the web."""
 
     __gtype_name__ = 'WebLookupModel'
+    # (fetched, read_wikis()) of the asset manifest; see _wiki_lists().
+    _wikis = None
     # l10n: plugin name
     display_name = _('Web Look-up')
     description = _('Look-up the selected text on a web site')
@@ -188,6 +228,18 @@ class LookupModel(BaseLookupModel):
                 return d['id']
         return None
 
+    def _wiki_lists(self):
+        """read_wikis() of the cached asset manifest: read at the first
+        look-up (it takes tens of milliseconds) and again only once the
+        manifest has been fetched since."""
+        fetched = pan_app.settings.general.get('assets_manifest_fetched')
+        if self._wikis is None or self._wikis[0] != fetched:
+            from virtaal.support.asset_manifest import AssetManifest
+
+            manifest = AssetManifest(config_dir=pan_app.get_config_dir())
+            self._wikis = (fetched, read_wikis(manifest.section('wikis')))
+        return self._wikis[1]
+
     # METHODS #
     def configure(self, parent):
         configure_dialog = WebLookupConfigDialog(parent.get_toplevel())
@@ -207,7 +259,8 @@ class LookupModel(BaseLookupModel):
             'tgtlang': tgtlang,
         }
         invalid = {name for name, code in langs.items() if not _LANG_CODE_RE.match(code or '')}
-        langs = {name: parse.quote(code or '', safe='') for name, code in langs.items()}
+        codes = {name: code or '' for name, code in langs.items()}
+        langs = {name: parse.quote(code, safe='') for name, code in codes.items()}
         items = []
         for urlinfo in self.URLDATA:
             if not urlinfo.get('enabled', True):
@@ -225,6 +278,22 @@ class LookupModel(BaseLookupModel):
                 uquery = '"' + uquery + '"'
 
             values = dict(langs, query=uquery)
+            wiki = WIKI_LOOKUPS.get(urlinfo.get('id'))
+            if wiki is not None:
+                subdomains, aliases = self._wiki_lists().get(wiki, (None, {}))
+                wiki_codes = {name: wiki_subdomain(code, aliases) for name, code in codes.items()}
+                needed = {wiki_codes[name] for name in _languages_used(urlinfo['url'])}
+                if subdomains is not None and not needed <= subdomains:
+                    logging.info(
+                        "Not offering web look-up %r: no %s in %s",
+                        urlinfo['display_name'],
+                        wiki,
+                        ', '.join(sorted(needed - subdomains)),
+                    )
+                    continue
+                values.update(
+                    (name, parse.quote(code, safe='')) for name, code in wiki_codes.items()
+                )
             lookup_str = _fill_url(urlinfo['url'], values)
             if not _same_site(urlinfo['url'], lookup_str, values):
                 logging.warning(

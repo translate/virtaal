@@ -21,7 +21,12 @@ pytestmark = pytest.mark.skipif(
     reason="set VIRTAAL_LIVE_SERVICES=1 to open the live look-up sites",
 )
 
-QUERIES = [('translation', 'en', 'af'), ('machine translation', 'en', 'af')]
+QUERIES = [
+    ('translation', 'en', 'af'),
+    ('machine translation', 'en', 'af'),
+    # A region code: Wikipedia and Wiktionary are at pt., not pt_BR (#4877).
+    ('tradução', 'pt_BR', 'en'),
+]
 USER_AGENT = 'virtaal-web-lookup-check'
 GONE = (404, 410)
 
@@ -30,6 +35,8 @@ def _menu_urls(urldata, query, srclang, tgtlang):
     """The URL behind each menu item, via create_menu_items() itself."""
     model = LookupModel.__new__(LookupModel)
     model.URLDATA = [dict(urldata, enabled=True)]
+    # The asset manifest's wikis aren't needed: the base language is.
+    model._wiki_lists = dict
     urls = []
     model._on_lookup = lambda item, url: urls.append(url)
     items = model.create_menu_items(query, 'source', srclang, tgtlang, None)

@@ -5,9 +5,11 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import warnings
 from types import SimpleNamespace
 
 import pytest
+from translate.misc.multistring import multistring
 from translate.storage import xliff
 
 from virtaal.plugins.tm.tmcontroller import TMController
@@ -85,6 +87,33 @@ def test_accept_response_ignores_a_stale_query():
     )
 
     assert controller.matches == []
+
+
+def test_a_late_reply_for_a_plural_unit_after_the_query_was_cleared_shows_nothing():
+    # #5478: multistring != None raised on Python 3.14 (only warned before).
+    controller = _make_controller(current_query=None)
+    query = multistring(['%d file', '%d files'])
+
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', DeprecationWarning)
+        controller.accept_response(
+            _tmmodel(), query, [{'source': '%d file', 'target': '%d lêer', 'quality': 90}]
+        )
+
+    assert controller.matches == []
+
+
+def test_a_reply_for_a_plural_units_own_query_is_shown():
+    query = multistring(['%d file', '%d files'])
+    controller = _make_controller(current_query=query)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', DeprecationWarning)
+        controller.accept_response(
+            _tmmodel(), query, [{'source': '%d file', 'target': '%d lêer', 'quality': 90}]
+        )
+
+    assert [m['target'] for m in controller.matches] == ['%d lêer']
 
 
 def test_accept_response_ignores_an_empty_matches_list():

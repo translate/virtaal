@@ -110,6 +110,8 @@ jobs:
         # runner (14:00-21:00 UTC), or an hour before, as the job takes
         # about 75 minutes; dispatched runs include it only when asked.
         # GitHub starts the nightly hours late, mostly 06:30-09:00 (#5480).
+        # Weekends (UTC) are quiet: 1 of 147 weekend CI runs lost a macOS
+        # job in December, against 42% of weekday runs in 10:00-21:00.
         env:
           EVENT: ${{ github.event_name }}
           MACOS_INPUT: ${{ inputs.macos || false }}
@@ -118,12 +120,13 @@ jobs:
           BUSY_END_UTC: 21
         run: |
           hour=$(( 10#$(date -u +%H) ))
+          weekday=$(date -u +%u)
           run=false
           if [ "$EVENT" = schedule ]; then
-            if [ "$hour" -lt "$BUSY_START_UTC" ] || [ "$hour" -ge "$BUSY_END_UTC" ]; then
+            if [ "$weekday" -ge 6 ] || [ "$hour" -lt "$BUSY_START_UTC" ] || [ "$hour" -ge "$BUSY_END_UTC" ]; then
               run=true
             else
-              echo "::notice::Started at $(date -u +%H:%M) UTC, in the macOS runners' busy hours: skipping macOS"
+              echo "::notice::Started at $(date -u +%H:%M) UTC, on a weekday, in the macOS runners' busy hours: skipping macOS"
             fi
           elif [ "$MACOS_INPUT" = true ]; then
             run=true

@@ -2282,10 +2282,12 @@ msgstr "Įveskite naudotiną daugiskaitos lygtį"
 msgid "Header information"
 msgstr "Antraštės duomenys"
 
+#. l10n: The update notice. %(new)s is the new version, %(current)s
+#. the one running, e.g. "Virtaal 1.1.0 is available (you have 1.0.1)"
 #: virtaal/views/mainview.py
 #, python-format
-msgid "Virtaal %s is available (you have %s)"
-msgstr "Išleista „Virtaal %s“ (jūs naudojatės %s)"
+msgid "Virtaal %(new)s is available (you have %(current)s)"
+msgstr "Išleista „Virtaal %(new)s“ (jūs naudojatės %(current)s)"
 
 #: virtaal/views/mainview.py
 msgid "Release Notes"

@@ -2332,10 +2332,12 @@ msgstr "נא למלא את משוואת צורות הרבים"
 msgid "Header information"
 msgstr "פרטי הכותרת"
 
+#. l10n: The update notice. %(new)s is the new version, %(current)s
+#. the one running, e.g. "Virtaal 1.1.0 is available (you have 1.0.1)"
 #: virtaal/views/mainview.py
 #, python-format
-msgid "Virtaal %s is available (you have %s)"
-msgstr "יצאה לאור Virtaal %s (אצלך יש את %s)"
+msgid "Virtaal %(new)s is available (you have %(current)s)"
+msgstr "יצאה לאור Virtaal %(new)s (אצלך יש את %(current)s)"
 
 #: virtaal/views/mainview.py
 msgid "Release Notes"

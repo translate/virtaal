@@ -2385,10 +2385,12 @@ msgstr "Mesedez idatzi erabili behar den plural ekuazioa"
 msgid "Header information"
 msgstr "Goiburuko informazioa"
 
+#. l10n: The update notice. %(new)s is the new version, %(current)s
+#. the one running, e.g. "Virtaal 1.1.0 is available (you have 1.0.1)"
 #: virtaal/views/mainview.py
 #, python-format
-msgid "Virtaal %s is available (you have %s)"
-msgstr "Virtaal %s erabilgarri dago (%s duzu)"
+msgid "Virtaal %(new)s is available (you have %(current)s)"
+msgstr "Virtaal %(new)s erabilgarri dago (%(current)s duzu)"
 
 #: virtaal/views/mainview.py
 msgid "Release Notes"

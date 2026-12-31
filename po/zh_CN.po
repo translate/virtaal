@@ -2305,10 +2305,12 @@ msgstr "请输入要使用的复数方程式"
 msgid "Header information"
 msgstr "标头信息"
 
+#. l10n: The update notice. %(new)s is the new version, %(current)s
+#. the one running, e.g. "Virtaal 1.1.0 is available (you have 1.0.1)"
 #: virtaal/views/mainview.py
 #, python-format
-msgid "Virtaal %s is available (you have %s)"
-msgstr "Virtaal %s 可用 (你拥有 %s)"
+msgid "Virtaal %(new)s is available (you have %(current)s)"
+msgstr "Virtaal %(new)s 可用 (你拥有 %(current)s)"
 
 #: virtaal/views/mainview.py
 msgid "Release Notes"

@@ -2364,10 +2364,12 @@ msgstr "사용할 복수 방정식을 입력하세요"
 msgid "Header information"
 msgstr "머리말 정보"
 
+#. l10n: The update notice. %(new)s is the new version, %(current)s
+#. the one running, e.g. "Virtaal 1.1.0 is available (you have 1.0.1)"
 #: virtaal/views/mainview.py
 #, python-format
-msgid "Virtaal %s is available (you have %s)"
-msgstr "Virtaal %s를 사용할 수 있습니다 (%s가 있습니다)"
+msgid "Virtaal %(new)s is available (you have %(current)s)"
+msgstr "Virtaal %(new)s를 사용할 수 있습니다 (%(current)s가 있습니다)"
 
 #: virtaal/views/mainview.py
 msgid "Release Notes"

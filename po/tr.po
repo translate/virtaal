@@ -2379,10 +2379,12 @@ msgstr "Lütfen kullanılacak çoğul denklemi girin"
 msgid "Header information"
 msgstr "Başlık bilgileri"
 
+#. l10n: The update notice. %(new)s is the new version, %(current)s
+#. the one running, e.g. "Virtaal 1.1.0 is available (you have 1.0.1)"
 #: virtaal/views/mainview.py
 #, python-format
-msgid "Virtaal %s is available (you have %s)"
-msgstr "Virtaal %s mevcut (sizde %s var)"
+msgid "Virtaal %(new)s is available (you have %(current)s)"
+msgstr "Virtaal %(new)s mevcut (sizde %(current)s var)"
 
 #: virtaal/views/mainview.py
 msgid "Release Notes"

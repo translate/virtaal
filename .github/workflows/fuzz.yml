@@ -12,7 +12,8 @@ name: UI fuzzing
 on:
   schedule:
     # Off the hour: GitHub delays top-of-hour schedules most. A run that
-    # still starts in working hours skips macOS (see timeouts below).
+    # still starts in the macOS runners' busy hours skips macOS (see
+    # timeouts below).
     - cron: "23 1 * * *"
   workflow_dispatch:
     inputs:
@@ -104,23 +105,25 @@ jobs:
           echo "macos_minutes=$(( 80 + (macos_seconds + 59) / 60 ))" >> "$GITHUB_OUTPUT"
 
       - id: macos
-        # Scheduled runs skip macOS when GitHub starts them late, in
-        # working hours, when PRs need the runners; dispatched runs
-        # include it only when asked.
+        # Scheduled runs skip macOS when GitHub starts them late, in the
+        # hours PR and merge-queue runs lose macOS jobs for want of a
+        # runner (14:00-21:00 UTC), or an hour before, as the job takes
+        # about 75 minutes; dispatched runs include it only when asked.
+        # GitHub starts the nightly hours late, mostly 06:30-09:00 (#5480).
         env:
           EVENT: ${{ github.event_name }}
           MACOS_INPUT: ${{ inputs.macos || false }}
-          # Working hours, UTC: [start, end).
-          WORK_START_UTC: 6
-          WORK_END_UTC: 20
+          # Busy hours, UTC: [start, end).
+          BUSY_START_UTC: 13
+          BUSY_END_UTC: 21
         run: |
           hour=$(( 10#$(date -u +%H) ))
           run=false
           if [ "$EVENT" = schedule ]; then
-            if [ "$hour" -lt "$WORK_START_UTC" ] || [ "$hour" -ge "$WORK_END_UTC" ]; then
+            if [ "$hour" -lt "$BUSY_START_UTC" ] || [ "$hour" -ge "$BUSY_END_UTC" ]; then
               run=true
             else
-              echo "::notice::Started at $(date -u +%H:%M) UTC, in working hours: skipping macOS"
+              echo "::notice::Started at $(date -u +%H:%M) UTC, in the macOS runners' busy hours: skipping macOS"
             fi
           elif [ "$MACOS_INPUT" = true ]; then
             run=true

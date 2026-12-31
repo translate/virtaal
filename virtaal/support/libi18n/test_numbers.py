@@ -44,7 +44,7 @@ def test_ui_locale(lang, expected):
         ('ar', 'Page 12'),
         ('ar_EG', 'Page ١٢'),
         ('fa', 'Page ۱۲'),
-        ('bn_IN', 'Page ১২'),
+        ('bn', 'Page ১২'),
     ],
 )
 def test_localise_digits_uses_the_default_numbering_system(monkeypatch, lang, expected):
@@ -74,7 +74,7 @@ def test_format_number(monkeypatch, lang, expected):
         ('en', 0.205, 1, '20.5%'),
         ('de', 0.205, 1, '20,5\xa0%'),
         ('tr', 0.205, 1, '%20,5'),
-        ('bn_IN', 0.205, 1, '২০.৫%'),
+        ('bn', 0.205, 1, '২০.৫%'),
         ('en', 1, 0, '100%'),
     ],
 )
@@ -92,7 +92,7 @@ def test_format_percent(monkeypatch, lang, fraction, decimals, expected):
         ('de', 18_700, '18,7 kB'),
         ('fr', 18_700, '18,7\u202fko'),
         ('ne', 18_700, '१८.७ kB'),
-        ('bn_IN', 512, '৫১২ বাইট'),
+        ('bn', 512, '৫১২ বাইট'),
         ('en', 5_242_880, '5.2 MB'),
         ('en', 1_234_567_890_123_456, '1,234.6 TB'),
     ],
@@ -110,7 +110,7 @@ def test_format_size(monkeypatch, lang, size, expected):
         ('1,234.5', 'de', '1.234,5'),
         ('1,234.5', 'fr', '1\u202f234,5'),
         ('1,234,567.89', 'hi', '12,34,567.89'),
-        ('1,234.5', 'bn_IN', '১,২৩৪.৫'),
+        ('1,234.5', 'bn', '১,২৩৪.৫'),
         ('1,234.5', 'ar_EG', '١٬٢٣٤٫٥'),
         ('1234.5', 'de', '1234,5'),
         ('2026', 'de', '2026'),
@@ -136,8 +136,28 @@ def test_localise_number_reads_the_source_languages_separators():
 
 def test_target_numbering_system_defaults_to_cldr():
     assert target_numbering_system('hi') == 'latn'
-    assert target_numbering_system('bn_IN') == 'beng'
+    # bn, not bn_IN: from Babel 2.19 CLDR gives bn_IN Latin digits (#5119).
+    assert target_numbering_system('bn') == 'beng'
     assert target_numbering_system('sr@latin') == 'latn'
+
+
+def test_bn_in_gets_the_digits_babels_cldr_gives_it():
+    import babel
+
+    # Babel 2.19's CLDR data gives bn_IN Latin digits, Bengali ones as its
+    # native choice, as hi has; older Babel gives it Bengali (#5119).
+    if tuple(int(part) for part in babel.__version__.split('.')[:2]) >= (2, 19):
+        assert (target_numbering_system('bn_IN'), native_numbering_system('bn_IN')) == (
+            'latn',
+            'beng',
+        )
+        assert localise_digits('Page 12', ui_locale('bn_IN')) == 'Page 12'
+    else:
+        assert (target_numbering_system('bn_IN'), native_numbering_system('bn_IN')) == (
+            'beng',
+            None,
+        )
+        assert localise_digits('Page 12', ui_locale('bn_IN')) == 'Page ১২'
 
 
 def test_target_numbering_system_entries_override_cldr(monkeypatch):

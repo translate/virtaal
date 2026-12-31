@@ -39,7 +39,7 @@ def _percent(match_data):
         ('en', '75%'),
         ('fr', '75\u00a0%'),
         ('tr', '%75'),
-        ('bn_IN', '৭৫%'),
+        ('bn', '৭৫%'),
     ],
 )
 def test_percent_data_func_shows_the_quality_as_the_ui_language_writes_it(

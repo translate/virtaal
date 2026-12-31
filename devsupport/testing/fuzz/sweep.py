@@ -299,6 +299,8 @@ class Sweep:
             self.rec.problem('save-roundtrip', '', 'reloaded target %s' % short(saved))
 
     def source(self):
+        from virtaal.views.markup import shown_text
+
         sc = self.mc.store_controller
         for sweep, ext, field in SOURCE_FILES:
             if not self.runs(sweep):
@@ -322,8 +324,7 @@ class Sweep:
                     yield from self.settle(25)
                     strings = getattr(units[index].source, 'strings', [str(units[index].source)])
                     for textbox, expected in zip(self.mc.unit_controller.view.sources, strings):
-                        # NUL shows as a symbol (#4349).
-                        if textbox.get_text() != str(expected).replace('\0', '\u2400'):
+                        if textbox.get_text() != shown_text(str(expected)):
                             self.rec.problem(
                                 'display-mismatch',
                                 '',

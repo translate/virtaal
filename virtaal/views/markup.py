@@ -9,6 +9,7 @@ import re
 
 from diff_match_patch import diff_match_patch
 
+from virtaal.common.utils import encodable
 from virtaal.support.abstraction import placeables
 from virtaal.views.theme import current_theme, readable_fg
 
@@ -73,6 +74,13 @@ def _escape_entities(s):
 # Public methods
 
 
+def shown_text(text):
+    """C{text} as a text view shows it, one character for one: a NUL as a
+    symbol, since GTK stops a string at one (#4349), and a surrogate as
+    U+FFFD, since GTK's UTF-8 can't hold one (#5469)."""
+    return encodable(text.replace('\0', '\u2400'))
+
+
 def markuptext(text, fancyspaces=True, markupescapes=True, diff_text=""):
     """Markup the given text to be pretty Pango markup.
 
@@ -81,6 +89,9 @@ def markuptext(text, fancyspaces=True, markupescapes=True, diff_text=""):
     # locations are coming through here for some reason - tooltips, maybe
     if not text:
         return ""
+    text = shown_text(text)
+    if diff_text:
+        diff_text = shown_text(diff_text)
 
     if diff_text and diff_text != text:
         text = pango_diff(diff_text, text)

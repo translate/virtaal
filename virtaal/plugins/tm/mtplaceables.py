@@ -17,6 +17,7 @@ import html
 import re
 from typing import NamedTuple
 
+from virtaal.common.utils import encodable
 from virtaal.support import abstraction
 
 
@@ -72,7 +73,8 @@ class _Style:
     loose in the reply is that placeable."""
 
     def protect(self, text, accel_markers=()):
-        text = without_accelerator(text, accel_markers)
+        # A surrogate can't be sent (#5469).
+        text = encodable(without_accelerator(text, accel_markers))
         found = tuple(abstraction.placeables(text))
         if not found and not self.always:
             return Protected(text, (), False, text)

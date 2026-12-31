@@ -8,6 +8,7 @@
 import logging
 
 from virtaal.common import pan_app
+from virtaal.common.utils import encodable
 
 from ..mtplaceables import without_accelerator
 from .basetmmodel import BaseTMModel
@@ -78,7 +79,7 @@ class TMModel(BaseTMModel):
             def callback(_sent, response):
                 self._handle_response(query_str, response, cache=cache)
 
-            sent = without_accelerator(query_str, self._accel_markers())
+            sent = encodable(without_accelerator(query_str, self._accel_markers()))
             request = client.translate_unit(sent, callback, self.target_lang)
             self._await_reply(query_str, request)
 

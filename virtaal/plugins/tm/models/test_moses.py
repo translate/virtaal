@@ -162,6 +162,21 @@ def test_query_delegates_to_the_matching_language_pairs_client():
     assert model.cache['bonjour']['target'] == 'hello'
 
 
+def test_query_sends_a_surrogate_as_a_replacement_character():
+    # #5469: the answer still belongs to the unit's own text.
+    model = _model()
+    model.source_lang, model.target_lang = 'fr', 'en'
+    client = _FakeMosesClient('http://a')
+    model.clients = {'fr': {'en': client}}
+
+    model.query(None, SimpleNamespace(source='a\ud800b'))
+
+    [(sent, callback, _target_lang)] = client.translated
+    assert sent == 'a\ufffdb'
+    callback(sent, 'hello')
+    assert model.cache['a\ud800b']['target'] == 'hello'
+
+
 def test_one_unknown_system_leaves_the_other_pairs_on_a_shared_server(monkeypatch):
     # #4711: after one fault every pair went without 'system', and a
     # shared server answered in its default language.

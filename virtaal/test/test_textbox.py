@@ -219,6 +219,18 @@ class TestTextBox(TestScaffolding):
             # The text box is shared with the other tests.
             textbox.set_text('%s files copied')
 
+    def test_a_surrogate_shows_as_a_replacement_character_and_stays_in_the_text(self):
+        # #5469: a TS file's <byte value="xd800"/> raised UnicodeEncodeError.
+        textbox = self._target_for('%s files copied')
+        try:
+            textbox.set_text('a\ud800b %s')
+
+            assert textbox.get_text() == 'a\ufffdb %s'
+            assert str(textbox.elem) == 'a\ud800b %s'
+            assert textbox._matches_tree(textbox.get_text(), textbox.buffer.get_char_count())
+        finally:
+            textbox.set_text('%s files copied')
+
     def test_a_buffer_with_a_nul_symbol_matches_its_tree(self):
         # Otherwise every edit in the text forces a full rebuild.
         textbox = self._target_for('%s files copied')

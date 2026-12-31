@@ -28,6 +28,12 @@ def test_markuptext_escapes_ampersand_and_lt():
     assert markuptext("a & b < c") == "a &amp; b &lt; c"
 
 
+def test_markuptext_shows_a_nul_and_a_surrogate_as_one_character_each():
+    # GTK stops at a NUL (#4349), and UTF-8 can't hold a surrogate (#5469).
+    assert markuptext('a\0b\ud800c') == 'a\u2400b\ufffdc'
+    assert markuptext('a\ud800c', diff_text='a\ud800c') == 'a\ufffdc'
+
+
 def test_markuptext_marks_up_embedded_newline():
     result = markuptext("hello\nworld")
     subtle = current_theme['subtle_fg']

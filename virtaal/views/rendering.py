@@ -9,6 +9,7 @@ from gi.repository import Gtk, Pango
 
 from virtaal.common import pan_app
 from virtaal.common.platform import platform
+from virtaal.common.utils import encodable
 
 # Space between the window's sides and the units, the unit editor and the
 # navigation bar, and between a unit's source and target (#4287).
@@ -122,7 +123,8 @@ def make_pango_layout(widget, text, width):
     pango_layout = Pango.Layout(widget.get_pango_context())
     pango_layout.set_width(width * Pango.SCALE)
     pango_layout.set_wrap(Pango.WrapMode.WORD_CHAR)
-    pango_layout.set_text(text or "")
+    # UTF-8 can't hold a surrogate (#5469).
+    pango_layout.set_text(encodable(text or ""))
     return pango_layout
 
 

@@ -16,6 +16,7 @@ import pytest
 from virtaal.common import utils
 from virtaal.common.utils import (
     collation_key,
+    encodable,
     get_bytes,
     path_from_file_uri,
     write_file_atomically,
@@ -52,6 +53,12 @@ def fail_binary_writes(monkeypatch, err=errno.ENOSPC):
         return f
 
     monkeypatch.setattr(builtins, 'open', fake_open)
+
+
+def test_encodable_replaces_each_surrogate_one_for_one():
+    # #5469: a TS file's <byte value="xd800"/> reads as one.
+    assert encodable('a\ud800b\udfff') == 'a\ufffdb\ufffd'
+    assert encodable('caf\u00e9 \U0001f600') == 'caf\u00e9 \U0001f600'
 
 
 def test_get_bytes_encodes_a_str_as_utf8():

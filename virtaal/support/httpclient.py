@@ -16,6 +16,7 @@ from gi.repository import GLib, GObject
 
 from virtaal.common.gobjectwrapper import GObjectWrapper
 from virtaal.common.platform import platform
+from virtaal.common.utils import encodable
 from virtaal.support import proxy as proxy_settings
 
 _SECRET_PARAMS = {'key', 'api_key', 'apikey', 'auth_key', 'token', 'access_token'}
@@ -232,9 +233,10 @@ class RESTRequest(HTTPRequest):
         url = self.url
         self.id = id
         if id:
-            url += '/' + parse.quote(id.encode('utf-8'), safe='')
+            url += '/' + parse.quote(encodable(id).encode('utf-8'), safe='')
 
         if params:
+            params = {k: encodable(v) if isinstance(v, str) else v for k, v in params.items()}
             url += '?' + parse.urlencode(params)
 
         self.curl.setopt(pycurl.URL, url)

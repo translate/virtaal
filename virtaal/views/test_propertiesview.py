@@ -12,6 +12,7 @@ import pytest
 from gi.repository import Gtk
 
 from virtaal.support import statsdb
+from virtaal.support.libi18n.numbers import format_size
 from virtaal.views import baseview
 from virtaal.views.propertiesview import PropertiesView, _nice_percentage, _statistics
 
@@ -440,6 +441,31 @@ def test_show_sets_file_type_and_location():
     assert view._widgets['lbl_location'].get_tooltip_text() == '/tmp/x.po'
 
 
+def test_show_clears_the_previous_files_location_and_size():
+    # #4862: a file with neither showed the file shown before.
+    view = _show_ready_view()
+    view.data = {'file_type': 'PO', 'file_location': '/tmp/x.po', 'file_size': 2048}
+    view.show()
+
+    view.data = {'file_type': 'PO'}
+    view.show()
+
+    assert view._widgets['lbl_location'].get_text() == ''
+    assert view._widgets['lbl_location'].get_tooltip_text() is None
+    assert view._widgets['lbl_filesize'].get_text() == ''
+
+
+def test_show_gives_an_empty_files_size():
+    view = _show_ready_view()
+    view.data = {'file_type': 'PO', 'file_location': '/tmp/x.po', 'file_size': 2048}
+    view.show()
+
+    view.data = {'file_type': 'PO', 'file_location': '/tmp/empty.po', 'file_size': 0}
+    view.show()
+
+    assert view._widgets['lbl_filesize'].get_text() == format_size(0)
+
+
 def test_show_translates_the_file_type(monkeypatch):
     import builtins
 
@@ -492,17 +518,6 @@ def test_show_gives_the_file_size_in_the_ui_languages_digits(monkeypatch):
     view.show()
 
     assert view._widgets['lbl_filesize'].get_text() == '१८.७ kB'
-
-
-def test_show_leaves_file_size_untouched_when_absent():
-    view = _show_ready_view()
-    view.data = {'file_type': 'PO'}
-    view.show()
-    view._widgets['lbl_filesize'].set_text('previous')
-
-    view.show()
-
-    assert view._widgets['lbl_filesize'].get_text() == 'previous'
 
 
 def test_show_presents_the_transient_parent_again_after_closing(monkeypatch):

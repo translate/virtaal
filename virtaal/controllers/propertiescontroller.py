@@ -33,6 +33,10 @@ class PropertiesController(BaseController):
         if os.path.exists(filename):
             self.view.data['file_location'] = filename
             self.view.data['file_size'] = os.path.getsize(filename)
+        else:
+            # Not the previous file's (#4862).
+            self.view.data.pop('file_location', None)
+            self.view.data.pop('file_size', None)
         store_controller = self.main_controller.store_controller
         store = store_controller.get_store()
         self.view.data['file_type'] = store.get_store_type()

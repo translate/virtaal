@@ -266,13 +266,12 @@ class PropertiesView(BaseView, GObjectWrapper):
 
     def _update_file_info_labels(self):
         self._widgets['lbl_type'].set_text(_(self.data['file_type']))
+        # Every label is set, so none keeps the previous file's (#4862).
         filename = self.data.get('file_location', '')
         self._widgets['lbl_location'].set_text(filename)
-        if filename:
-            self._widgets['lbl_location'].set_tooltip_text(filename)
-        file_size = self.data.get('file_size', 0)
-        if file_size:
-            self._widgets['lbl_filesize'].set_text(format_size(file_size))
+        self._widgets['lbl_location'].set_tooltip_text(filename or None)
+        file_size = self.data.get('file_size')
+        self._widgets['lbl_filesize'].set_text('' if file_size is None else format_size(file_size))
 
     # EVENT HANDLERS #
     def _show_properties(self, *args):

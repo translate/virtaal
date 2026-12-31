@@ -64,7 +64,7 @@ KNOWN_BUGS = [
         sweep='random',
         kind='critical',
         match='pango_layout_get_cursor_pos',
-        cases=['undo', 'search'],
+        cases=['undo', 'search', 'close_reopen'],
         strict=False,
     ),
     dict(

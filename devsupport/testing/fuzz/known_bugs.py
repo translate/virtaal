@@ -135,14 +135,4 @@ KNOWN_BUGS = [
         strict=False,
     ),
     dict(issue=4606, sweep='spelling', kind='slow', match='', cases=['2000 lines'], strict=False),
-    # A held local TM look-up after the refused file has closed.
-    dict(
-        issue=5470,
-        sweep='file-po',
-        kind='exception',
-        match='store_key',
-        cases=ALL,
-        platforms=['windows'],
-        strict=False,
-    ),
 ]

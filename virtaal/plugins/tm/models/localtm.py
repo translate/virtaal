@@ -178,7 +178,7 @@ class TMModel(remotetm.TMModel):
 
         self.tmclient = tmclient.TMClient(url, token)
         if save is not None:
-            self.push_store(save)
+            self._sync(*save)
         for query_str in queries or ():
             self._request(query_str)
         for send, _fail in calls:
@@ -223,20 +223,17 @@ class TMModel(remotetm.TMModel):
                 self._after_sync = {}
             self._after_sync.setdefault(store_key(store_controller), []).append(on_done)
         if self.tmclient is not None:
-            self._sync_store(store_controller)
+            self._sync(*_saved_units(store_controller))
         elif self._held_queries is not None:
-            self._held_save = store_controller
+            # Read now: the file may have closed by the time the server listens (#5470).
+            self._held_save = _saved_units(store_controller)
 
-    def _sync_store(self, store_controller):
-        """Sync the saved file into the local TM: a changed unit replaces
-        its earlier target and a unit no longer translated drops out. The
-        server leaves a file excluded from the TM alone."""
-        key = store_key(store_controller)
+    def _sync(self, key, units):
+        """Sync the saved file's C{units} into the local TM: a changed unit
+        replaces its earlier target and a unit no longer translated drops
+        out. The server leaves a file excluded from the TM alone."""
         if self._excluded.get(key):
             return
-        units = [
-            _unit_dict(unit) for unit in store_controller.store.get_units() if unit.istranslated()
-        ]
         source_lang, target_lang = self.source_lang, self.target_lang
 
         def send():
@@ -402,10 +399,12 @@ class TMModel(remotetm.TMModel):
         TM leaves it out, and how many translations it added, in every
         language pair, as excluding it removes them all; C{on_error()} if
         the server doesn't say."""
-        self._when_ready(lambda: self._store_status(store_controller, on_done, on_error), on_error)
-
-    def _store_status(self, store_controller, on_done, on_error):
+        # The file's key now: it may have closed by the time the server
+        # listens (#5470).
         key = store_key(store_controller)
+        self._when_ready(lambda: self._store_status(key, on_done, on_error), on_error)
+
+    def _store_status(self, key, on_done, on_error):
         path, member = key
         request = self.tmclient.store_info(path, self.source_lang, self.target_lang, member)
         if request is None:
@@ -444,12 +443,10 @@ class TMModel(remotetm.TMModel):
         """Keep the open file out of the local TM from now on, removing
         what it added, or let its next save add it again. C{on_done()}
         once the TM has it, C{on_error()} if it couldn't be changed."""
-        self._when_ready(
-            lambda: self._set_exclude(store_controller, exclude, on_done, on_error), on_error
-        )
-
-    def _set_exclude(self, store_controller, exclude, on_done, on_error):
         key = store_key(store_controller)
+        self._when_ready(lambda: self._set_exclude(key, exclude, on_done, on_error), on_error)
+
+    def _set_exclude(self, key, exclude, on_done, on_error):
         path, member = key
         request = self.tmclient.set_exclude(
             path, exclude, self.source_lang, self.target_lang, member
@@ -533,6 +530,13 @@ def _unit_dict(unit):
         unit_dict['source_markup'] = source_markup
         unit_dict['target_markup'] = target_markup
     return unit_dict
+
+
+def _saved_units(store_controller):
+    """The open file's key and its translated units, as the local TM
+    takes them."""
+    units = store_controller.store.get_units()
+    return store_key(store_controller), [_unit_dict(u) for u in units if u.istranslated()]
 
 
 def store_key(store_controller):

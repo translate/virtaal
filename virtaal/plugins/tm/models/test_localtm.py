@@ -298,9 +298,8 @@ def _starting_model(monkeypatch):
             name,
             lambda self, *args, name=name: sent.append((name, *args)),
         )
-    monkeypatch.setattr(
-        TMModel, '_sync_store', lambda self, *args: sent.append(('push_store', *args))
-    )
+    monkeypatch.setattr(localtm, '_saved_units', lambda store_controller: (store_controller, []))
+    monkeypatch.setattr(TMModel, '_sync', lambda self, key, units: sent.append(('push_store', key)))
     monkeypatch.setattr(
         'virtaal.support.tmclient.TMClient', lambda url, token: SimpleNamespace(url=url)
     )
@@ -327,6 +326,38 @@ def test_lookups_and_a_save_wait_for_the_server(monkeypatch):
     ]
     model._request('emu')
     assert sent[-1] == ('_request', 'emu')
+
+
+def test_a_files_held_save_and_requests_outlive_its_closing(monkeypatch, tmp_path):
+    # #5470: the server listened after the file had closed.
+    model = _pushing_model()
+    model.tmclient = None
+    model.tmserver = 'the-process'
+    model._held_queries = []
+    asked = []
+
+    class Client:
+        def __init__(self, url, token):
+            pass
+
+        def __getattr__(self, name):
+            return lambda path, *args: asked.append((name, path)) and None
+
+    monkeypatch.setattr('virtaal.support.tmclient.TMClient', Client)
+    filename = str(tmp_path / 'af.po')
+    store_controller = _store_controller(PO, filename)
+    errors = []
+    model.push_store(store_controller)
+    model.store_status(store_controller, None, lambda: errors.append('status'))
+    model.set_exclude(store_controller, True, None, lambda: errors.append('exclude'))
+    store_controller.store = None
+
+    model._tmserver_started('the-process', 'http://127.0.0.1:5/tmserver', 'the-token')
+
+    path = os.path.realpath(filename)
+    assert asked == [('add_store', path), ('store_info', path), ('set_exclude', path)]
+    # This client sends nothing, so each says it failed.
+    assert errors == ['status', 'exclude']
 
 
 def test_a_held_lookup_needs_no_wait(monkeypatch):

@@ -173,7 +173,9 @@ class TMController(BaseController):
         if not self.storecursor:
             # File closed since the query was started
             return
-        query_str = forceunicode(query_str)
+        # A plain str, as before #5469: a plural unit's multistring can't
+        # be compared with None, the cleared query, on Python 3.14 (#5478).
+        query_str = str(forceunicode(query_str))
         if query_str != self.current_query or not matches:
             return
         # A server's reply can hold anything: leave out a match without a

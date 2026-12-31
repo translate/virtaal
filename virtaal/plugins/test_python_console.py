@@ -281,13 +281,24 @@ def _main_controller():
         sync_menubar=lambda: synced.append(True),
     )
     controller = SimpleNamespace(view=None)
+    focused = []
     return SimpleNamespace(
         view=view,
         store_controller=controller,
         unit_controller=controller,
+        mode_controller=SimpleNamespace(_focus_translation=lambda: focused.append(True)),
         menu=menu,
         synced=synced,
+        focused=focused,
     )
+
+
+@pytest.fixture
+def presented(monkeypatch):
+    windows = []
+    present = Gtk.Window.present
+    monkeypatch.setattr(Gtk.Window, 'present', lambda w: windows.append(w) or present(w))
+    return windows
 
 
 @pytest.fixture
@@ -333,6 +344,59 @@ def test_closing_the_console_closes_its_window(main_controller, keyval, state, c
     assert destroyed == [window]
     assert plugin.window is None
     console.destroy()  # a second close does nothing
+
+
+def test_opening_the_console_gives_it_the_focus(main_controller, presented):
+    # #5450: typing stayed in the translation until the console was clicked.
+    plugin = Plugin('_python_console', main_controller)
+
+    plugin.show_console()
+    plugin.show_console()  # again while it's open, behind the main window
+
+    assert presented == [plugin.window, plugin.window]
+    assert plugin.window.get_focus() is plugin.console.view
+
+
+@pytest.mark.parametrize(
+    ('keyval', 'state', 'command'),
+    [(Gdk.KEY_d, Gdk.ModifierType.CONTROL_MASK, ''), (Gdk.KEY_Return, 0, 'exit()')],
+    ids=['Ctrl+D', 'exit()'],
+)
+def test_closing_the_console_gives_the_focus_back(
+    main_controller, presented, keyval, state, command
+):
+    plugin = Plugin('_python_console', main_controller)
+    plugin.show_console()
+    console = plugin.console
+    console.view.get_buffer().insert(console.view.get_buffer().get_end_iter(), command)
+    del presented[:]
+
+    _send(console, keyval, state)
+
+    assert presented == [main_controller.view.main_window]
+    assert main_controller.focused == [True]
+
+
+def test_closing_the_console_window_gives_the_focus_back(main_controller, presented):
+    plugin = Plugin('_python_console', main_controller)
+    plugin.show_console()
+    del presented[:]
+
+    plugin.window.destroy()
+
+    assert presented == [main_controller.view.main_window]
+    assert main_controller.focused == [True]
+
+
+def test_disabling_the_plugin_leaves_the_focus_alone(main_controller, presented):
+    plugin = Plugin('_python_console', main_controller)
+    plugin.show_console()
+    del presented[:]
+
+    plugin.destroy()
+
+    assert presented == []
+    assert main_controller.focused == []
 
 
 def _run_idle_callbacks(monkeypatch):

@@ -409,3 +409,91 @@ def test_a_logout_keeps_the_edits_and_resumes_silently(launcher, tmp_path):
     assert [n['text'] for n in resumed['notices']] == [
         'Restored 1 unsaved unit from your last session.'
     ]
+
+
+# The same with no GNOME session manager, as in a Flatpak: a stand-in
+# desktop portal ends the session.
+PORTAL = textwrap.dedent(
+    r'''
+    import os, sys
+    from gi.repository import Gio, GLib
+    sys.path.insert(0, sys.argv[2])
+    from virtaal.support.portalsession import ENDING, QUERY_END
+    from virtaal.support.test_portalsession import FakePortal
+
+    connection = Gio.DBusConnection.new_for_address_sync(
+        sys.argv[1],
+        Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT
+        | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION,
+        None,
+        None,
+    )
+    portal = FakePortal(connection)
+    print('ready', flush=True)
+    loop = GLib.MainLoop()
+
+    def end_session():
+        portal.change_state(QUERY_END)
+        GLib.timeout_add(1000, lambda: portal.change_state(ENDING) or False)
+        GLib.timeout_add(5000, loop.quit)
+        return False
+
+    def wait_for_edits():
+        if portal.session_handle and os.path.exists(sys.argv[3]):
+            GLib.timeout_add(500, end_session)
+            return False
+        return True
+
+    GLib.timeout_add(100, wait_for_edits)
+    GLib.timeout_add(60000, loop.quit)
+    loop.run()
+    print(' '.join(portal.methods()))
+    '''
+)
+
+
+@pytest.mark.skipif(not shutil.which('dbus-daemon'), reason='needs dbus-daemon')
+def test_a_logout_the_portal_reports_keeps_the_edits_and_resumes_silently(launcher, tmp_path):
+    from virtaal.support.test_sessionclient import PrivateBus
+
+    bus = PrivateBus()
+    try:
+        script = tmp_path / 'portal.py'
+        script.write_text(PORTAL, encoding='utf-8')
+        portal = subprocess.Popen(
+            [sys.executable, str(script), bus.address, launcher.root, launcher.report + '.typed'],
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            assert portal.stdout.readline().strip() == 'ready'
+            steps = [
+                ['goto', 1],
+                ['offset', 4],
+                ['type', ' nou'],
+                ['report', 'typed'],
+                ['wait', 60],
+            ]
+
+            proc = launcher.run(steps, str(launcher.po), bus=bus.address)
+            calls = portal.communicate(timeout=30)[0].split()
+        finally:
+            if portal.poll() is None:
+                portal.kill()
+            portal.wait()
+            portal.stdout.close()
+    finally:
+        bus.close()
+
+    assert proc.returncode == 0, proc.stderr[-2000:]
+    assert calls == ['CreateMonitor', 'QueryEndResponse']
+    assert launcher.session()['end_reason'] == 'os-shutdown'
+    assert len(list((launcher.home / '.virtaal' / 'unsaved').glob('*-open.po'))) == 1
+
+    launcher.run([['report', 'resumed'], ['kill']])
+
+    resumed = launcher.read('resumed')
+    assert resumed['targets'][1] == 'Maak nou toe'
+    assert [n['text'] for n in resumed['notices']] == [
+        'Restored 1 unsaved unit from your last session.'
+    ]

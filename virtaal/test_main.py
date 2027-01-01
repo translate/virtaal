@@ -389,17 +389,27 @@ def _joined_session(monkeypatch, copied=True):
         unregistered = False
 
         @classmethod
-        def register(cls, app_id, on_query_end, on_end, on_cancel):
+        def register(cls, app_id, on_query_end, on_end, on_cancel, on_unavailable):
             client = cls()
             client.app_id = app_id
             client.callbacks = (on_query_end, on_end, on_cancel)
+            client.on_unavailable = on_unavailable
             clients.append(client)
             return client
 
         def unregister(self):
             self.unregistered = True
 
+    class _FakePortalMonitor(_FakeSessionClient):
+        @classmethod
+        def start(cls, on_query_end, on_end, on_cancel):
+            monitor = cls()
+            monitor.callbacks = (on_query_end, on_end, on_cancel)
+            clients.append(monitor)
+            return monitor
+
     monkeypatch.setattr('virtaal.support.sessionclient.SessionClient', _FakeSessionClient)
+    monkeypatch.setattr('virtaal.support.portalsession.PortalSessionMonitor', _FakePortalMonitor)
     idle = []
     monkeypatch.setattr(
         'virtaal.main.GLib', SimpleNamespace(idle_add=idle.append, SOURCE_REMOVE=False)
@@ -487,6 +497,29 @@ def test_a_quit_the_user_asked_for_leaves_the_session(monkeypatch):
     v.main_controller.emit_quit()
 
     assert client.unregistered
+
+
+def test_without_gnomes_session_manager_the_portal_says_when_it_ends(monkeypatch):
+    v, clients, calls, idle = _joined_session(monkeypatch)
+    [client] = clients
+
+    client.on_unavailable()
+    _gnome, portal = clients
+    portal.callbacks[1]()
+    idle[0]()
+    v.main_controller.emit_quit()
+
+    assert calls == ['copy', ('end', 'os-shutdown'), ('quit', True)]
+    assert not portal.unregistered
+
+
+def test_a_quit_the_user_asked_for_stops_the_portal_monitor_too(monkeypatch):
+    v, clients, _calls, _idle = _joined_session(monkeypatch)
+    clients[0].on_unavailable()
+
+    v.main_controller.emit_quit()
+
+    assert [client.unregistered for client in clients] == [True, True]
 
 
 def test_a_quit_at_logout_stays_registered_to_the_end(monkeypatch):

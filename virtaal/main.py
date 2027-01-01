@@ -224,12 +224,14 @@ class Virtaal:
             recovery.end_session(reason)
 
     def _join_desktop_session(self):
-        """At a GNOME logout the display closes before any signal comes,
-        and GTK ends the process with it: the session manager says so
-        first. Linux only."""
+        """At a logout the display closes before any signal comes, and
+        GTK ends the process with it: GNOME's session manager, or else
+        the desktop portal (a Flatpak, other desktops), says so first.
+        Linux only."""
         if platform.is_windows or platform.is_mac:
             return
         from virtaal.cli import APP_ID
+        from virtaal.support.portalsession import PortalSessionMonitor
         from virtaal.support.sessionclient import SessionClient
 
         kept = []
@@ -254,14 +256,25 @@ class Virtaal:
             if recovery is not None:
                 recovery.cancel_end_session()
 
-        session = SessionClient.register(APP_ID, on_query_end, on_end, on_cancel)
+        sessions = []
+
+        def use_portal():
+            monitor = PortalSessionMonitor.start(on_query_end, on_end, on_cancel)
+            if monitor is not None:
+                sessions.append(monitor)
+
+        session = SessionClient.register(
+            APP_ID, on_query_end, on_end, on_cancel, on_unavailable=use_portal
+        )
         if session is None:
             return
-        self._session_client = session
+        sessions.append(session)
+        self._session_clients = sessions
 
         def on_quit(_main_controller):
             if not kept:
-                session.unregister()
+                for session in sessions:
+                    session.unregister()
 
         self.main_controller.connect('quit', on_quit)
 

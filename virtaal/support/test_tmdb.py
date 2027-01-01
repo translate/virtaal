@@ -1023,6 +1023,22 @@ def test_import_store_takes_each_language_of_a_multilingual_tmx(db_path):
     assert db.translate_unit('Guten Tag', 'de', 'fr')[0]['target'] == 'Bonjour'
 
 
+def test_import_store_files_a_tmx_1_1_under_its_tuvs_languages(db_path):
+    # TMX 1.1 and 1.2 give a tuv's language as lang, not xml:lang.
+    store = tmx.tmxfile.parsestring(
+        TMX_HEADER.replace(b'<tmx version="1.4">', b'<tmx version="1.1">')
+        + b'<tu><tuv lang="en"><seg>%s</seg></tuv><tuv lang="de"><seg>Offne es</seg></tuv>'
+        b'<tuv lang="fr"><seg>Ouvre-le</seg></tuv></tu></body></tmx>' % SHORT.encode()
+    )
+
+    db = tmdb.TMDB(db_path)
+    db.import_store(store, '/home/user/memory.tmx', 'en', 'af')
+
+    assert db.translate_unit(SHORT, 'en', 'de')[0]['target'] == 'Offne es'
+    assert db.translate_unit(SHORT, 'en', 'fr')[0]['target'] == 'Ouvre-le'
+    assert db.translate_unit(SHORT, 'en', 'af') == []
+
+
 def test_import_store_takes_a_tmx_language_after_an_empty_one(db_path):
     # translate-toolkit's target is the second tuv: empty here.
     store = _tmx(

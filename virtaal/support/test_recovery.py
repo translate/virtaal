@@ -439,3 +439,72 @@ def test_baseline_matches_a_touched_but_unchanged_file(tmp_path):
     os.utime(str(path), ns=(1, 1))
 
     assert recovery.baseline_matches(baseline)
+
+
+_TS_WITH_A_SURROGATE = b"""<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
+<TS version="2.1" language="af">
+<context><name>Main</name>
+<message><source>a<byte value="xd800"/>b</source><translation>c<byte value="xd800"/>d</translation></message>
+</context>
+</TS>
+"""
+
+
+def _surrogate_unit(tmp_path):
+    path = tmp_path / 'surrogate.ts'
+    path.write_bytes(_TS_WITH_A_SURROGATE)
+    (unit,) = [u for u in factory.getobject(str(path)).units if not u.isheader()]
+    if '\ud800' not in unit.source:
+        pytest.skip('this translate-toolkit reads <byte> as something else (#5469)')
+    return unit
+
+
+def test_a_lone_surrogate_in_a_source_is_keyed_and_matched(tmp_path):
+    # #5494: hashing the source raised UnicodeEncodeError.
+    unit = _surrogate_unit(tmp_path)
+
+    key = recovery.unit_key(unit, 0)
+
+    assert recovery._matches(unit, key)
+    replaced = type('U', (), {'source': unit.source.replace('\ud800', '\ufffd')})()
+    assert key['source_sha1'] != recovery._source_sha1(replaced)
+
+
+def test_a_lone_surrogate_survives_the_journal_and_the_session_file(tmp_path):
+    unit = _surrogate_unit(tmp_path)
+    record = dict(recovery.unit_key(unit, 0), fields={'targets': [str(unit.target)]})
+    journal = Journal(str(tmp_path / 'j.jsonl'))
+
+    journal.append(record)
+    journal.close()
+    (read,) = recovery.read_journal(journal.path)
+    assert read['unit_id'] == unit.getid()
+    assert read['fields'] == {'targets': ['c\ud800d']}
+
+    journal.rewrite([read])
+    assert recovery.read_journal(journal.path)[0]['unit_id'] == unit.getid()
+
+    session = str(tmp_path / 'session.json')
+    recovery.write_json_atomic(session, {'id': unit.getid()})
+    with open(session, encoding='utf-8', errors='surrogatepass') as f:
+        assert json.load(f) == {'id': unit.getid()}
+
+
+def test_a_high_surrogate_before_a_low_one_reads_back_as_two(tmp_path):
+    # JSON's \u escapes would join them into one character, so the unit
+    # wouldn't match its record after a restart.
+    journal = Journal(str(tmp_path / 'j.jsonl'))
+    unit_id = 'Main\x04a\ud83d\ude00b'
+
+    journal.append({'unit_id': unit_id})
+    journal.close()
+    assert recovery.read_journal(journal.path)[0]['unit_id'] == unit_id
+
+    journal.rewrite(recovery.read_journal(journal.path))
+    assert recovery.read_journal(journal.path)[0]['unit_id'] == unit_id
+
+    session = str(tmp_path / 'session.json')
+    recovery.write_json_atomic(session, {'id': unit_id})
+    with open(session, encoding='utf-8', errors='surrogatepass') as f:
+        assert json.load(f) == {'id': unit_id}

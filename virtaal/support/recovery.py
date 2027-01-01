@@ -82,9 +82,16 @@ def baseline_matches(baseline):
     return file_sha256(path) == baseline.get('sha256')
 
 
+# The recovery files' text encoding: UTF-8, writing a lone surrogate (a TS
+# file's <byte value="xd800"/>) as its own 3 bytes, so each code unit reads
+# back as itself, a high surrogate before a low one too (#5494). Only Virtaal
+# reads these files.
+_ENCODING = dict(encoding='utf-8', errors='surrogatepass')
+
+
 def write_json_atomic(path, data):
     tmp = '%s.%s.tmp' % (path, os.getpid())
-    with open(tmp, 'w', encoding='utf-8') as f:
+    with open(tmp, 'w', **_ENCODING) as f:
         json.dump(data, f, ensure_ascii=False)
         f.flush()
         os.fsync(f.fileno())
@@ -142,7 +149,7 @@ def read_journal(path):
                 if not line.endswith(b'\n'):
                     break
                 try:
-                    record = json.loads(line.decode('utf-8'))
+                    record = json.loads(line.decode(**_ENCODING))
                 except ValueError:
                     break
                 if not isinstance(record, dict) or type(record.get('seq')) is not int:
@@ -180,7 +187,7 @@ class Journal:
         self.seq += 1
         record = dict(record, seq=self.seq, t=time.time())
         if self._file is None:
-            self._file = open(self.path, 'a', encoding='utf-8')  # noqa: SIM115
+            self._file = open(self.path, 'a', **_ENCODING)  # noqa: SIM115
         self._file.write(json.dumps(record, ensure_ascii=False) + '\n')
         self._file.flush()
         self._unsynced = True
@@ -198,7 +205,7 @@ class Journal:
         """Replace the journal with records, atomically; seq keeps counting."""
         self.close()
         tmp = '%s.%s.tmp' % (self.path, os.getpid())
-        with open(tmp, 'w', encoding='utf-8') as f:
+        with open(tmp, 'w', **_ENCODING) as f:
             for record in records:
                 f.write(json.dumps(record, ensure_ascii=False) + '\n')
             f.flush()
@@ -220,7 +227,8 @@ class Journal:
 
 
 def _source_sha1(unit):
-    return hashlib.sha1(str(unit.source or '').encode('utf-8')).hexdigest()
+    # surrogatepass: a lone surrogate hashes as itself (#5494).
+    return hashlib.sha1(str(unit.source or '').encode('utf-8', 'surrogatepass')).hexdigest()
 
 
 def unit_key(unit, index):
@@ -353,7 +361,7 @@ class Slot:
         """The slot at path, which the caller has locked. Raises
         ValueError if session.json is unreadable."""
         try:
-            with open(os.path.join(path, SESSION_NAME), encoding='utf-8') as f:
+            with open(os.path.join(path, SESSION_NAME), **_ENCODING) as f:
                 data = json.load(f)
         except (OSError, ValueError) as exc:
             raise ValueError(str(exc)) from exc

@@ -217,8 +217,9 @@ UNREF = "GLib-GObject: g_object_unref: assertion 'G_IS_OBJECT (object)' failed"
 @pytest.mark.parametrize(
     'platform, case, signature, known',
     [
-        ('macos', 'edit_target', PANGO, True),
-        ('wayland', 'edit_target', PANGO, True),
+        # Fixed (#5175): a new failure again.
+        ('macos', 'edit_target', PANGO, False),
+        ('wayland', 'edit_target', PANGO, False),
         ('wayland', 'navigate', PANGO, False),
         ('fedora', 'help_window', ATK, True),
         ('fedora', 'switch_theme', UNREF, True),

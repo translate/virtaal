@@ -59,31 +59,6 @@ KNOWN_BUGS = [
         cases=ALL,
         strict=False,
     ),
-    dict(
-        issue=5126,
-        sweep='random',
-        kind='critical',
-        match='pango_layout_get_cursor_pos',
-        cases=['undo', 'search', 'close_reopen'],
-        strict=False,
-    ),
-    dict(
-        issue=5175,
-        sweep='random',
-        kind='critical',
-        match='pango_layout_get_cursor_pos',
-        cases=['edit_target'],
-        strict=False,
-    ),
-    dict(
-        issue=5396,
-        sweep='random',
-        kind='critical',
-        match='pango_layout_get_cursor_pos',
-        cases=['switch_mode'],
-        platforms=['fedora'],
-        strict=False,
-    ),
     # With the AT-SPI client connected: after whichever action is running.
     dict(
         issue=5176,

@@ -43,22 +43,6 @@ KNOWN_BUGS = [
         cases=['2000 lines'],
         strict=False,
     ),
-    dict(
-        issue=5063,
-        sweep=['random', 'target', 'target-xliff', 'autocorrect'],
-        kind='critical',
-        match="'handler_id > 0'",
-        cases=ALL,
-        strict=False,
-    ),
-    dict(
-        issue=5063,
-        sweep=['random', 'target', 'target-xliff', 'autocorrect'],
-        kind='critical',
-        match='updating_count > 0',
-        cases=ALL,
-        strict=False,
-    ),
     # With the AT-SPI client connected: after whichever action is running.
     dict(
         issue=5176,

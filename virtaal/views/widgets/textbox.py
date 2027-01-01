@@ -242,6 +242,7 @@ class TextBox(Gtk.TextView):
         self.connect('move-cursor', self._on_event_remove_suggestion)
         self.connect('populate-popup', self._on_populate_popup)
         self.connect('unmap', self._on_event_remove_suggestion)
+        self.connect('unmap', self._on_unmap)
         self.buffer.connect('insert-text', self._on_insert_text)
         self.buffer.connect_after('insert-text', self._on_insert_text_after)
         self.buffer.connect('delete-range', self._on_delete_range)
@@ -647,6 +648,13 @@ class TextBox(Gtk.TextView):
                 self.__set_selector_fg(selector.get_parent(), self.selector_color)
             else:
                 self.__set_selector_fg(selector.get_parent(), self.nonselector_color)
+
+    def _on_unmap(self, _widget):
+        # The scrolled window next ends a running scroll animation, and GTK
+        # logs criticals if a value-changed handler sets the value then.
+        for adjustment in (self.props.hadjustment, self.props.vadjustment):
+            if adjustment is not None:
+                adjustment.set_value(adjustment.get_value())
 
     def place_cursor(self, cursor_pos):
         cursor_iter = off_crlf(self.buffer.get_iter_at_offset(cursor_pos))

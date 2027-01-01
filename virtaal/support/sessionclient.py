@@ -7,21 +7,49 @@
 
 """Hear from the desktop's session manager before a logout or shutdown.
 
-At logout GNOME closes the display before anything signals Virtaal, and
-GTK then ends the process at once. A client registered with
+At logout GNOME and Xfce close the display before anything signals
+Virtaal, and GTK then ends the process at once. A client registered with
 org.gnome.SessionManager (GNOME, and desktops that provide the same
-interface) is asked first, as GtkApplication's own session support
-does."""
+interface), as GtkApplication's own session support does, or with
+xfce4-session's org.xfce.Session.Manager, is told first."""
 
 import logging
 import os
+from collections import namedtuple
 
 from gi.repository import Gio, GLib
 
-BUS_NAME = 'org.gnome.SessionManager'
-MANAGER_PATH = '/org/gnome/SessionManager'
-MANAGER_INTERFACE = 'org.gnome.SessionManager'
-CLIENT_INTERFACE = 'org.gnome.SessionManager.ClientPrivate'
+SessionManager = namedtuple(
+    'SessionManager', 'bus_name manager_path manager_interface client_interface'
+)
+
+GNOME = SessionManager(
+    'org.gnome.SessionManager',
+    '/org/gnome/SessionManager',
+    'org.gnome.SessionManager',
+    'org.gnome.SessionManager.ClientPrivate',
+)
+
+
+def xfce():
+    """xfce4-session's; its bus name can be set in the environment."""
+    return SessionManager(
+        os.environ.get('XFCE4_SESSION_DBUS_BUS_NAME') or 'org.xfce.SessionManager',
+        '/org/xfce/SessionManager',
+        'org.xfce.Session.Manager',
+        'org.xfce.Session.Client',
+    )
+
+
+BUS_NAME, MANAGER_PATH, MANAGER_INTERFACE, CLIENT_INTERFACE = GNOME
+
+
+def take_startup_id():
+    """The ID the session manager started this process with, once: child
+    processes mustn't register under it."""
+    return os.environ.pop('DESKTOP_AUTOSTART_ID', '')
+
+
 TIMEOUT_MS = 2000
 
 
@@ -32,20 +60,24 @@ class SessionClient:
     on_end: the session is ending; quit without asking.
     on_cancel: a queried end was called off."""
 
-    def __init__(self, connection, app_id, on_query_end, on_end, on_cancel):
+    def __init__(
+        self, connection, app_id, on_query_end, on_end, on_cancel, manager=GNOME, startup_id=None
+    ):
         self._connection = connection
+        self._interfaces = manager
         self._on_query_end = on_query_end
         self._on_end = on_end
         self._on_cancel = on_cancel
         self.client_path = None
         self._subscription = None
         self._manager = None
-        startup_id = os.environ.pop('DESKTOP_AUTOSTART_ID', '')
+        if startup_id is None:
+            startup_id = take_startup_id()
         # Subscribed first, so the bus has the match rule before the
         # registration's reply comes back.
         self._subscription = connection.signal_subscribe(
             None,
-            CLIENT_INTERFACE,
+            manager.client_interface,
             None,
             None,
             None,
@@ -53,7 +85,7 @@ class SessionClient:
             self._on_signal,
         )
         message = Gio.DBusMessage.new_method_call(
-            BUS_NAME, MANAGER_PATH, MANAGER_INTERFACE, 'RegisterClient'
+            manager.bus_name, manager.manager_path, manager.manager_interface, 'RegisterClient'
         )
         message.set_body(GLib.Variant('(ss)', (app_id, startup_id)))
         message.set_flags(Gio.DBusMessageFlags.NO_AUTO_START)
@@ -62,14 +94,24 @@ class SessionClient:
         )
 
     @classmethod
-    def register(cls, app_id, on_query_end, on_end, on_cancel, connection=None):
-        """A client, or None with no session bus."""
+    def register(
+        cls,
+        app_id,
+        on_query_end,
+        on_end,
+        on_cancel,
+        connection=None,
+        manager=GNOME,
+        startup_id=None,
+    ):
+        """A client of manager, or None with no session bus. startup_id:
+        take_startup_id()'s, when more than one client registers."""
         try:
             connection = connection or Gio.bus_get_sync(Gio.BusType.SESSION, None)
         except GLib.Error as exc:
             logging.debug('No session bus: %s', exc.message)
             return None
-        return cls(connection, app_id, on_query_end, on_end, on_cancel)
+        return cls(connection, app_id, on_query_end, on_end, on_cancel, manager, startup_id)
 
     def _on_registered(self, connection, result):
         try:
@@ -115,9 +157,9 @@ class SessionClient:
     def _respond(self):
         # Never holds up the logout: the work is already kept.
         self._connection.call(
-            BUS_NAME,
+            self._interfaces.bus_name,
             self.client_path,
-            CLIENT_INTERFACE,
+            self._interfaces.client_interface,
             'EndSessionResponse',
             GLib.Variant('(bs)', (True, '')),
             None,
@@ -133,9 +175,9 @@ class SessionClient:
         if self.client_path is None:
             return
         self._connection.call(
-            BUS_NAME,
-            MANAGER_PATH,
-            MANAGER_INTERFACE,
+            self._interfaces.bus_name,
+            self._interfaces.manager_path,
+            self._interfaces.manager_interface,
             'UnregisterClient',
             GLib.Variant('(o)', (self.client_path,)),
             None,

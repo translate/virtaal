@@ -28,7 +28,7 @@ APP_ID = 'io.github.translate.Virtaal'
 
 MANAGER_XML = '''
 <node>
-  <interface name="org.gnome.SessionManager">
+  <interface name="%s">
     <method name="RegisterClient">
       <arg type="s" direction="in"/><arg type="s" direction="in"/>
       <arg type="o" direction="out"/>
@@ -39,7 +39,7 @@ MANAGER_XML = '''
 
 CLIENT_XML = '''
 <node>
-  <interface name="org.gnome.SessionManager.ClientPrivate">
+  <interface name="%s">
     <method name="EndSessionResponse">
       <arg type="b" direction="in"/><arg type="s" direction="in"/>
     </method>
@@ -85,22 +85,28 @@ class PrivateBus:
 
 
 class FakeSessionManager:
-    """org.gnome.SessionManager, as far as a client sees it."""
+    """org.gnome.SessionManager (or xfce4-session's look-alike), as far
+    as a client sees it."""
 
-    def __init__(self, connection):
+    def __init__(self, connection, manager=sessionclient.GNOME):
         self.connection = connection
+        self.manager = manager
         # Virtaal's calls; other clients (at-spi registers too) get their own paths.
         self.calls = []
         self._paths = {}
-        self._manager = Gio.DBusNodeInfo.new_for_xml(MANAGER_XML).interfaces[0]
-        self._client = Gio.DBusNodeInfo.new_for_xml(CLIENT_XML).interfaces[0]
-        connection.register_object(sessionclient.MANAGER_PATH, self._manager, self._on_call)
+        self._manager = Gio.DBusNodeInfo.new_for_xml(
+            MANAGER_XML % manager.manager_interface
+        ).interfaces[0]
+        self._client = Gio.DBusNodeInfo.new_for_xml(
+            CLIENT_XML % manager.client_interface
+        ).interfaces[0]
+        connection.register_object(manager.manager_path, self._manager, self._on_call)
         connection.call_sync(
             'org.freedesktop.DBus',
             '/org/freedesktop/DBus',
             'org.freedesktop.DBus',
             'RequestName',
-            GLib.Variant('(su)', (sessionclient.BUS_NAME, 0)),
+            GLib.Variant('(su)', (manager.bus_name, 0)),
             None,
             Gio.DBusCallFlags.NONE,
             -1,
@@ -114,20 +120,20 @@ class FakeSessionManager:
             if app_id == APP_ID:
                 client_path = CLIENT_PATH
             else:
-                client_path = '%s/Other%d' % (sessionclient.MANAGER_PATH, len(self._paths))
+                client_path = '%s/Other%d' % (self.manager.manager_path, len(self._paths))
             self._paths[client_path] = app_id
             connection.register_object(client_path, self._client, self._on_call)
             path = client_path
             invocation.return_value(GLib.Variant('(o)', (client_path,)))
         else:
             invocation.return_value(None)
-        if path == CLIENT_PATH or (path == sessionclient.MANAGER_PATH and CLIENT_PATH in args):
+        if path == CLIENT_PATH or (path == self.manager.manager_path and CLIENT_PATH in args):
             self.calls.append((method, args))
 
     def emit(self, signal, *args):
         params = GLib.Variant('(u)', args) if args else None
         self.connection.emit_signal(
-            None, CLIENT_PATH, sessionclient.CLIENT_INTERFACE, signal, params
+            None, CLIENT_PATH, self.manager.client_interface, signal, params
         )
 
     def methods(self):
@@ -146,13 +152,14 @@ def manager(bus):
     return FakeSessionManager(bus.connect())
 
 
-def _client(bus, events):
+def _client(bus, events, manager=sessionclient.GNOME):
     return SessionClient.register(
         APP_ID,
         lambda: events.append('query-end'),
         lambda: events.append('end'),
         lambda: events.append('cancel'),
         connection=bus.connect(),
+        manager=manager,
     )
 
 
@@ -239,3 +246,53 @@ def test_without_a_session_bus_there_is_no_client(monkeypatch):
     monkeypatch.setattr(sessionclient.Gio, 'bus_get_sync', no_bus)
 
     assert SessionClient.register('app', None, None, None) is None
+
+
+# xfce4-session: org.xfce.Session.Manager. A client registered over D-Bus
+# gets EndSession with no QueryEndSession first.
+
+
+def test_registers_with_xfce4_session(bus):
+    manager = FakeSessionManager(bus.connect(), sessionclient.xfce())
+
+    client = _client(bus, [], sessionclient.xfce())
+
+    assert pump(lambda: client.client_path == CLIENT_PATH)
+    assert manager.calls[0][0] == 'RegisterClient'
+
+
+def test_xfces_end_keeps_the_work_answers_then_quits(bus):
+    manager = FakeSessionManager(bus.connect(), sessionclient.xfce())
+    events = []
+    client = _client(bus, events, sessionclient.xfce())
+    assert pump(lambda: client.client_path)
+
+    manager.emit('EndSession', 1)
+
+    assert pump(lambda: events == ['query-end', 'end'])
+    assert pump(lambda: 'EndSessionResponse' in manager.methods())
+    assert manager.calls[-1] == ('EndSessionResponse', (True, ''))
+
+
+def test_each_client_hears_only_its_own_session_manager(bus):
+    gnome = FakeSessionManager(bus.connect())
+    xfce = FakeSessionManager(bus.connect(), sessionclient.xfce())
+    gnome_events, xfce_events = [], []
+    gnome_client = _client(bus, gnome_events)
+    xfce_client = _client(bus, xfce_events, sessionclient.xfce())
+    assert pump(lambda: gnome_client.client_path and xfce_client.client_path)
+
+    xfce.emit('EndSession', 1)
+
+    assert pump(lambda: xfce_events == ['query-end', 'end'])
+    pump(lambda: False, seconds=0.5)
+    assert gnome_events == []
+    assert 'EndSessionResponse' not in gnome.methods()
+
+
+def test_xfces_bus_name_follows_its_environment_override(monkeypatch):
+    monkeypatch.setenv('XFCE4_SESSION_DBUS_BUS_NAME', 'org.xfce.SessionManager.Test')
+
+    assert sessionclient.xfce().bus_name == 'org.xfce.SessionManager.Test'
+    monkeypatch.delenv('XFCE4_SESSION_DBUS_BUS_NAME')
+    assert sessionclient.xfce().bus_name == 'org.xfce.SessionManager'

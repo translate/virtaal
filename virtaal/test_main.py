@@ -5,6 +5,7 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import os
 import signal
 import sys
 from types import ModuleType, SimpleNamespace
@@ -379,17 +380,24 @@ class _FakeQuitSignal:
             handler(self)
 
 
-def _joined_session(monkeypatch, copied=True):
-    """A Virtaal on Linux registered with a fake session manager."""
+def _joined_session(monkeypatch, copied=True, desktops=('org.gnome.SessionManager',)):
+    """A Virtaal on Linux registered with a fake session manager (of
+    each desktop's bus name)."""
     monkeypatch.setattr(platform, 'is_windows', False)
     monkeypatch.setattr(platform, 'is_mac', False)
+    monkeypatch.delenv('XFCE4_SESSION_DBUS_BUS_NAME', raising=False)
+    monkeypatch.setenv('DESKTOP_AUTOSTART_ID', 'startup-1')
     clients = []
+    asked = []
 
     class _FakeSessionClient:
         unregistered = False
 
         @classmethod
-        def register(cls, app_id, on_query_end, on_end, on_cancel):
+        def register(cls, app_id, on_query_end, on_end, on_cancel, manager, startup_id):
+            asked.append((manager.bus_name, startup_id))
+            if manager.bus_name not in desktops:
+                return None
             client = cls()
             client.app_id = app_id
             client.callbacks = (on_query_end, on_end, on_cancel)
@@ -416,7 +424,28 @@ def _joined_session(monkeypatch, copied=True):
         cancel_end_session=lambda: calls.append('cancel'),
     )
     v._join_desktop_session()
+    v.asked = asked
     return v, clients, calls, idle
+
+
+def test_joins_gnomes_and_xfces_session_managers_with_the_same_startup_id(monkeypatch):
+    v, _clients, _calls, _idle = _joined_session(monkeypatch)
+
+    assert v.asked == [
+        ('org.gnome.SessionManager', 'startup-1'),
+        ('org.xfce.SessionManager', 'startup-1'),
+    ]
+    # Not passed on to the TM server and other children.
+    assert 'DESKTOP_AUTOSTART_ID' not in os.environ
+
+
+def test_a_quit_the_user_asked_for_leaves_every_session(monkeypatch):
+    desktops = ('org.gnome.SessionManager', 'org.xfce.SessionManager')
+    v, clients, _calls, _idle = _joined_session(monkeypatch, desktops=desktops)
+
+    v.main_controller.emit_quit()
+
+    assert [client.unregistered for client in clients] == [True, True]
 
 
 @pytest.mark.parametrize('system', ['is_windows', 'is_mac'])

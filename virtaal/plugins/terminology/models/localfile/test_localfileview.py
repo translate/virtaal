@@ -9,7 +9,7 @@ import os
 from types import SimpleNamespace
 
 import pytest
-from gi.repository import Gtk, Pango
+from gi.repository import Gdk, Gtk, Pango
 
 from virtaal.common import pan_app
 from virtaal.plugins.terminology.models.localfile import localfileview
@@ -511,13 +511,74 @@ def test_destroy_disconnects_signals_and_removes_menu_items():
     view._signal_tracker = SimpleNamespace(disconnect_all=lambda: disconnected.append(True))
     removed = []
     view.menu = SimpleNamespace(remove=removed.append)
-    view.mnu_select_files = 'select-files-item'
-    view.mnu_add_term = 'add-term-item'
+    view.mainview = SimpleNamespace(
+        sync_menubar=lambda: removed.append('sync'), remove_accel_group=removed.append
+    )
+    view.mnu_select_files = Gtk.MenuItem()
+    view.mnu_add_term = Gtk.MenuItem()
+    view._accel_group = Gtk.AccelGroup()
+    items = [view.mnu_select_files, view.mnu_add_term]
 
     view.destroy()
 
     assert disconnected == [True]
-    assert removed == ['select-files-item', 'add-term-item']
+    assert removed == [view._accel_group, *items, 'sync']
+
+
+_ADD_TERM = '<Virtaal>/Terminology/Add Term'
+
+
+def _wired_view(window, menu, opened):
+    """A LocalFileView with Add Term wired up as __init__ does it."""
+    view = LocalFileView.__new__(LocalFileView)
+    view._on_add_term = lambda *args: opened.append(True)
+    view._signal_tracker = SimpleNamespace(disconnect_all=lambda: None)
+    view.menu = menu
+    view.mainview = SimpleNamespace(
+        sync_menubar=lambda: None,
+        add_accel_group=window.add_accel_group,
+        remove_accel_group=window.remove_accel_group,
+    )
+    view.mnu_select_files = Gtk.MenuItem(label='Terminology Files…')
+    view.mnu_add_term = Gtk.MenuItem(label='Add Term…')
+    menu.append(view.mnu_select_files)
+    menu.append(view.mnu_add_term)
+    Gtk.AccelMap.add_entry(_ADD_TERM, Gdk.KEY_t, Gdk.ModifierType.CONTROL_MASK)
+    view.mnu_add_term.set_accel_path(_ADD_TERM)
+    view._accel_group = Gtk.AccelGroup()
+    view._accel_group.connect_by_path(_ADD_TERM, view._on_add_term)
+    window.add_accel_group(view._accel_group)
+    return view
+
+
+def _ctrl_t(window):
+    return Gtk.accel_groups_activate(window, Gdk.KEY_t, Gdk.ModifierType.CONTROL_MASK)
+
+
+def test_destroy_stops_ctrl_t_opening_add_term():
+    # It opened the turned-off source's Add Term (#4890), also with all of
+    # Terminology turned off.
+    window = Gtk.Window()
+    try:
+        menu = Gtk.Menu()
+        menu.set_accel_group(Gtk.AccelGroup())
+        window.add_accel_group(menu.get_accel_group())
+        opened = []
+        view = _wired_view(window, menu, opened)
+
+        view.destroy()
+
+        _ctrl_t(window)
+        assert opened == []
+        assert menu.get_children() == []
+
+        # Turned on again: Ctrl+T opens Add Term once.
+        _wired_view(window, menu, opened)
+
+        _ctrl_t(window)
+        assert opened == [True]
+    finally:
+        window.destroy()
 
 
 # LocalFileView.addterm / .fileselect properties #

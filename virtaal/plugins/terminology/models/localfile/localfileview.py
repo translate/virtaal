@@ -80,15 +80,24 @@ class LocalFileView:
         self.menu.set_accel_group(accel_group)
         self.mainview.sync_menubar()
         # sync_menubar() alone doesn't fire the shortcut - connect_by_path()
-        # activates straight off the accel_group instead, same as
-        # _python_console.py/tmview.py.
-        accel_group.connect_by_path("<Virtaal>/Terminology/Add Term", self._on_add_term)
+        # activates straight off an accel group instead, same as
+        # _python_console.py/tmview.py. A group of its own, so that
+        # destroy() can take it away.
+        self._accel_group = Gtk.AccelGroup()
+        self._accel_group.connect_by_path("<Virtaal>/Terminology/Add Term", self._on_add_term)
+        self.mainview.add_accel_group(self._accel_group)
 
     def destroy(self):
         self._signal_tracker.disconnect_all()
+        self.mainview.remove_accel_group(self._accel_group)
 
-        self.menu.remove(self.mnu_select_files)
-        self.menu.remove(self.mnu_add_term)
+        # Destroyed, not only removed: a menu item keeps its accel path's
+        # closure, and the native macOS menu its key equivalent.
+        for item in (self.mnu_select_files, self.mnu_add_term):
+            if item is not None:
+                self.menu.remove(item)
+                item.destroy()
+        self.mainview.sync_menubar()
 
     # PROPERTIES #
     def _get_addterm(self):

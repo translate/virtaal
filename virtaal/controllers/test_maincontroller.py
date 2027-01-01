@@ -80,6 +80,53 @@ def test_open_file_shows_a_translated_error_message_on_failure():
     assert controller.last_open_error == 'The file does not exist.'
 
 
+def test_open_file_quiet_records_the_reason_without_a_dialog():
+    # The start-up open: the welcome screen's bar reports it instead.
+    def raise_missing(*args, **kwargs):
+        raise OSError('The file does not exist.')
+
+    controller = MainController.__new__(MainController)
+    controller._opening_file = False
+    controller._placeables_controller = object()
+    controller._store_controller = SimpleNamespace(
+        is_modified=lambda: False, open_file=raise_missing, store=None
+    )
+    errors = []
+    controller.view = SimpleNamespace(
+        busy=_not_busy, show_error_dialog=lambda message, parent=None: errors.append(message)
+    )
+
+    assert controller.open_file('missing.po', quiet=True) is False
+    assert errors == []
+    assert controller.last_open_error == 'The file does not exist.'
+
+
+def test_show_startup_open_failure_lasts_until_another_file_opens():
+    controller = MainController.__new__(MainController)
+    controller._startup_failure_handler = None
+    handlers = []
+    controller._store_controller = SimpleNamespace(
+        connect=lambda signal, handler: handlers.append((signal, handler)) or len(handlers)
+    )
+    calls = []
+    controller.view = SimpleNamespace(
+        show_startup_open_failure_notice=lambda f, r: calls.append(('shown', f, r)),
+        hide_startup_open_failure_notice=lambda: calls.append('hidden'),
+    )
+
+    # Recovery's missing file, then the start-up file's own failure.
+    controller.show_startup_open_failure('gone.po')
+    controller.show_startup_open_failure('missing.po', 'The file does not exist.')
+
+    assert calls == [
+        ('shown', 'gone.po', None),
+        ('shown', 'missing.po', 'The file does not exist.'),
+    ]
+    assert [signal for signal, _handler in handlers] == ['store-loaded']
+    handlers[0][1]()
+    assert calls[-1] == 'hidden'
+
+
 def test_quit_closes_a_still_open_dialog_and_retries_instead_of_hanging(monkeypatch):
     # macOS's global Cmd+Q accelerator can reach quit() while a
     # Gtk.Dialog.run() (Preferences, Properties, ...) is still blocking

@@ -147,7 +147,7 @@ class RecoveryController:
             _path, filename = self._blocked
             view.show_resume_blocked_notice(filename, self.reopen_blocked)
         if self._missing:
-            view.show_startup_open_failure_notice(self._missing)
+            self.main_controller.show_startup_open_failure(self._missing)
 
     @_guarded
     def startup_file_opened(self, opened):

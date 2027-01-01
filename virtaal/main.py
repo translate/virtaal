@@ -279,7 +279,8 @@ class Virtaal:
         LanguageController(main_controller)
         PlaceablesController(main_controller)
 
-        return main_controller.open_file(startupfile)
+        # The welcome screen's bar says why it failed.
+        return main_controller.open_file(startupfile, quiet=True)
 
     def _open_startup_file(self, startupfile):
         main_controller = self.main_controller
@@ -293,14 +294,7 @@ class Virtaal:
             main_controller.view.show_progress(_("Loading '%s'…") % os.path.basename(startupfile))
         else:
             main_controller.welcomescreen_controller.activate()
-            main_controller.view.show_startup_open_failure_notice(
-                startupfile, main_controller.last_open_error
-            )
-            # Otherwise it just sits there as a stale reminder about a
-            # file the user has since moved past.
-            main_controller.store_controller.connect(
-                'store-loaded', lambda *a: main_controller.view.hide_startup_open_failure_notice()
-            )
+            main_controller.show_startup_open_failure(startupfile, main_controller.last_open_error)
         self.defer(self._load_extras)
 
     def _open_with_welcome(self):

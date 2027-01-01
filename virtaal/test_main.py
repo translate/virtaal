@@ -520,7 +520,7 @@ def test_open_with_file_constructs_controllers_in_order_and_opens_the_file(monke
     v = Virtaal.__new__(Virtaal)
     v.main_controller = SimpleNamespace(
         store_controller='store-controller',
-        open_file=lambda f: calls.append(('open', f)) or 'opened',
+        open_file=lambda f, quiet=False: calls.append(('open', f, quiet)) or 'opened',
     )
 
     result = v._open_with_file('some.po')
@@ -530,7 +530,8 @@ def test_open_with_file_constructs_controllers_in_order_and_opens_the_file(monke
         ('mode', v.main_controller),
         ('lang', v.main_controller),
         ('placeables', v.main_controller),
-        ('open', 'some.po'),
+        # The welcome screen's bar is the only report of a failure.
+        ('open', 'some.po', True),
     ]
     assert result == 'opened'
 
@@ -600,19 +601,12 @@ def test_open_startup_file_shows_the_welcome_screen_and_failure_notice_with_the_
     v = Virtaal.__new__(Virtaal)
     v._open_with_file = lambda filename: False
     calls = []
-    connected = []
     v.main_controller = SimpleNamespace(
         last_open_error='The file does not exist.',
         welcomescreen_controller=SimpleNamespace(activate=lambda: calls.append('activated')),
         recovery_controller=_FakeRecovery(calls),
-        store_controller=SimpleNamespace(
-            connect=lambda signal, handler: connected.append((signal, handler))
-        ),
-        view=SimpleNamespace(
-            hide_loading_notice=lambda: calls.append('hidden'),
-            show_startup_open_failure_notice=lambda f, r: calls.append(('shown', f, r)),
-            hide_startup_open_failure_notice=lambda: calls.append('hidden-on-next-open'),
-        ),
+        show_startup_open_failure=lambda f, r: calls.append(('shown', f, r)),
+        view=SimpleNamespace(hide_loading_notice=lambda: calls.append('hidden')),
     )
     deferred = []
     v.defer = lambda func, *args: deferred.append((func, args))
@@ -626,11 +620,6 @@ def test_open_startup_file_shows_the_welcome_screen_and_failure_notice_with_the_
         ('shown', 'missing.po', 'The file does not exist.'),
     ]
     assert deferred == [(v._load_extras, ())]
-    # A later successful open clears the notice instead of leaving it as
-    # a stale reminder about a file the user has since moved past.
-    assert [signal for signal, _handler in connected] == ['store-loaded']
-    connected[0][1]()
-    assert calls[-1] == 'hidden-on-next-open'
 
 
 def test_open_with_welcome_builds_each_controller_in_its_own_job(monkeypatch):

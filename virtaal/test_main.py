@@ -14,6 +14,7 @@ from gi.repository import GLib
 
 from virtaal.common import pan_app
 from virtaal.common.platform import platform
+from virtaal.controllers.maincontroller import MainController
 from virtaal.main import Virtaal, _Deferer, _resolve_startup_path
 
 # _resolve_startup_path() #
@@ -414,6 +415,9 @@ def _joined_session(monkeypatch, copied=True):
     v.main_controller.recovery_controller = SimpleNamespace(
         end_session=lambda reason: calls.append(('end', reason)),
         cancel_end_session=lambda: calls.append('cancel'),
+    )
+    v.main_controller.keep_work_for_next_start = lambda reason: (
+        MainController.keep_work_for_next_start(v.main_controller, reason)
     )
     v._join_desktop_session()
     return v, clients, calls, idle

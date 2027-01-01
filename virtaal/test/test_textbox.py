@@ -5,11 +5,12 @@
 # later license. See the LICENSE file for a copy of the license and
 # the AUTHORS.md file for copyright and authorship information.
 
+import time
 from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
-from gi.repository import Gdk, GObject, Gtk
+from gi.repository import Gdk, GLib, GObject, Gtk
 from test_scaffolding import TestScaffolding
 from translate.storage import factory, po, xliff
 from translate.storage.placeables import general, parse
@@ -344,6 +345,64 @@ class TestTextBox(TestScaffolding):
         textbox.emit('paste-clipboard')
 
         assert calls == [textbox]
+
+    def test_unmapping_mid_scroll_logs_no_criticals(self):
+        # #5063: the scrolled window ends a scroll animation when it unmaps
+        # (undo, moving to another unit), and a value-changed handler that
+        # sets the value meanwhile made GTK log criticals.
+        def spin(seconds):
+            end = time.monotonic() + seconds
+            while time.monotonic() < end:
+                Gtk.main_iteration_do(False)
+                time.sleep(0.002)
+
+        textbox = TextBox(self.main_controller, role='target')
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_size_request(200, 80)
+        scrolled.add(textbox)
+        window = Gtk.Window()
+        window.add(scrolled)
+        logged = []
+        domains = ('GLib-GObject', 'Gdk', 'Gtk')
+        handlers = [
+            GLib.log_set_handler(
+                domain,
+                GLib.LogLevelFlags.LEVEL_CRITICAL,
+                lambda domain, _level, message, _data: logged.append('%s: %s' % (domain, message)),
+                None,
+            )
+            for domain in domains
+        ]
+        try:
+            window.show_all()
+            textbox.buffer.set_text('\n'.join('line %d' % n for n in range(400)))
+            spin(0.5)
+            adjustment = textbox.props.vadjustment
+            unmapping = []
+
+            def on_value_changed(adjustment):
+                if unmapping:
+                    unmapping.pop()
+                    adjustment.set_value(adjustment.get_value())
+
+            adjustment.connect('value-changed', on_value_changed)
+            textbox.place_cursor(textbox.buffer.get_char_count())
+            spin(0.05)
+            scrolling_to = adjustment.get_upper() - adjustment.get_page_size()
+            assert 0 < adjustment.get_value() < scrolling_to  # still animating
+
+            unmapping.append(True)
+            scrolled.hide()
+            spin(0.1)
+            # Gdk's critical comes as the window goes.
+            window.destroy()
+            spin(0.1)
+
+            assert logged == []
+        finally:
+            window.destroy()
+            for domain, handler in zip(domains, handlers):
+                GLib.log_remove_handler(domain, handler)
 
     def test_text_boxes_scroll_without_an_overlay_indicator(self):
         # #4398: GTK leaves the indicator's handler on the adjustment after

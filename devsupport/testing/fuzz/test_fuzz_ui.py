@@ -72,6 +72,70 @@ def test_a_case_without_an_end_is_unfinished(tmp_path):
     assert cases[0]['elapsed'] is None and not finished
 
 
+def _cut(path, line):
+    with open(path, 'a', encoding='utf-8') as f:
+        f.write(line)
+
+
+def test_a_line_cut_short_ends_the_childs_results(tmp_path):
+    path = _events(
+        tmp_path / 'r.jsonl',
+        {'event': 'begin', 'sweep': 's', 'case': 'a'},
+        {'event': 'end', 'elapsed': 0.1},
+        {'event': 'begin', 'sweep': 's', 'case': 'b'},
+    )
+    _cut(path, '{"event": "problem", "kind": "exce')
+
+    cases, finished, _ = fuzz_ui.parse_child(path, '')
+
+    assert [(c['case'], c['elapsed'], c['problems']) for c in cases] == [
+        ('a', 0.1, []),
+        ('b', None, []),
+    ]
+    assert not finished
+
+
+def test_a_marker_cut_short_on_stderr_is_skipped(tmp_path):
+    path = _events(tmp_path / 'r.jsonl', {'event': 'begin', 'sweep': 's', 'case': 'a'})
+    stderr = '\n'.join(
+        [
+            _marker(event='begin', sweep='s', case='a'),
+            '(x:1): Gtk-WARNING **: 10:00:00.000: odd',
+            record.STDERR_MARKER + '{"event": "en',
+        ]
+    )
+
+    cases, _, _ = fuzz_ui.parse_child(path, stderr)
+
+    assert [c['kind'] for c in cases[0]['problems']] == ['glib-warning']
+
+
+def test_a_child_killed_mid_write_is_a_crash_in_its_case(tmp_path, monkeypatch):
+    # The section goes on in a new child after the case the first died in.
+    begin = {'event': 'begin', 'sweep': 'search'}
+    end = {'event': 'end', 'elapsed': 0.1}
+
+    def run_child(args, env, outdir, name, debugger, limit):
+        path = tmp_path / (name + '.jsonl')
+        if name.endswith('-0'):
+            _events(path, dict(begin, case='a'), end, dict(begin, case='b'))
+            _cut(path, '{"event": "prob')
+        else:
+            _events(path, dict(begin, case='c'), end, {'event': 'done'})
+        return fuzz_ui.parse_child(str(path), 'Fatal Python error: Segmentation fault')
+
+    monkeypatch.setattr(fuzz_ui, 'run_child', run_child)
+    monkeypatch.setattr(fuzz_ui, 'KNOWN_BUGS', [])
+
+    cases = fuzz_ui.run_section('search', {}, str(tmp_path), None, 'linux')
+
+    assert [(c['case'], [p['kind'] for p in c['problems']]) for c in cases] == [
+        ('a', []),
+        ('b', ['crash']),
+        ('c', []),
+    ]
+
+
 def test_died_in_tells_a_timeout_from_a_crash():
     begun = _marker(event='begin', sweep='s', case='a')
     assert fuzz_ui.died_in([], begun + '\nTimeout (0:01:00)!\nThread 0x1')['kind'] == 'timeout'

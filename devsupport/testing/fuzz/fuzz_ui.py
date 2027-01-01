@@ -196,7 +196,11 @@ def parse_child(results_path, stderr):
     if os.path.exists(results_path):
         with open(results_path, encoding='utf-8') as f:
             for line in f:
-                event = json.loads(line)
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    # A child killed mid-write leaves its last line short.
+                    break
                 if event['event'] == 'begin':
                     open_case = {
                         'sweep': event['sweep'],
@@ -219,7 +223,11 @@ def parse_child(results_path, stderr):
     current = None
     for line in stderr.splitlines():
         if line.startswith(STDERR_MARKER):
-            event = json.loads(line[len(STDERR_MARKER) :])
+            try:
+                event = json.loads(line[len(STDERR_MARKER) :])
+            except json.JSONDecodeError:
+                current = None
+                continue
             if event['event'] == 'begin':
                 current = by_key.get((event['sweep'], event['case']))
             elif event['event'] == 'end':

@@ -1,7 +1,7 @@
 {
  "format": 1,
- "generated": "2026-12-30T10:15:32Z",
- "commit": "e07b83ed877d67257d88af119c9f0b8ba800af1f",
+ "generated": "2027-01-01T00:58:27Z",
+ "commit": "9dd2fff8bf55d9b922c18a61a302467ed602712d",
  "tolerance": 3,
  "fifty_percent_until": "1.1",
  "libraries": true,
@@ -19,8 +19,8 @@
    "core_missing": 5,
    "rest_missing": 7,
    "needed": 9,
-   "level2_missing": 3,
-   "level3_missing": 55,
+   "level2_missing": 4,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -30,8 +30,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 42,
-   "level3_missing": 1,
+   "level2_missing": 43,
+   "level3_missing": 4,
    "ships": "50%"
   },
   {
@@ -41,8 +41,8 @@
    "core_missing": 40,
    "rest_missing": 17,
    "needed": 54,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -52,8 +52,8 @@
    "core_missing": 27,
    "rest_missing": 13,
    "needed": 37,
-   "level2_missing": 125,
-   "level3_missing": 55,
+   "level2_missing": 126,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -63,8 +63,8 @@
    "core_missing": 5,
    "rest_missing": 7,
    "needed": 9,
-   "level2_missing": 0,
-   "level3_missing": 73,
+   "level2_missing": 1,
+   "level3_missing": 76,
    "ships": "50%"
   },
   {
@@ -74,8 +74,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 0,
-   "level3_missing": 0,
+   "level2_missing": 1,
+   "level3_missing": 3,
    "ships": "50%"
   },
   {
@@ -85,8 +85,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 0,
-   "level3_missing": 0,
+   "level2_missing": 1,
+   "level3_missing": 3,
    "ships": "50%"
   },
   {
@@ -96,8 +96,8 @@
    "core_missing": 4,
    "rest_missing": 7,
    "needed": 8,
-   "level2_missing": 0,
-   "level3_missing": 0,
+   "level2_missing": 1,
+   "level3_missing": 3,
    "ships": "50%"
   },
   {
@@ -107,8 +107,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 0,
-   "level3_missing": 0,
+   "level2_missing": 1,
+   "level3_missing": 3,
    "ships": "50%"
   },
   {
@@ -118,8 +118,8 @@
    "core_missing": 27,
    "rest_missing": 12,
    "needed": 36,
-   "level2_missing": 87,
-   "level3_missing": 55,
+   "level2_missing": 88,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -129,8 +129,8 @@
    "core_missing": 27,
    "rest_missing": 12,
    "needed": 36,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -140,8 +140,8 @@
    "core_missing": 27,
    "rest_missing": 12,
    "needed": 36,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -151,8 +151,8 @@
    "core_missing": 27,
    "rest_missing": 13,
    "needed": 37,
-   "level2_missing": 89,
-   "level3_missing": 55,
+   "level2_missing": 90,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -162,8 +162,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 0,
-   "level3_missing": 1,
+   "level2_missing": 1,
+   "level3_missing": 4,
    "ships": "50%"
   },
   {
@@ -173,8 +173,8 @@
    "core_missing": 38,
    "rest_missing": 12,
    "needed": 47,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -184,8 +184,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 0,
-   "level3_missing": 55,
+   "level2_missing": 1,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -195,8 +195,8 @@
    "core_missing": 41,
    "rest_missing": 15,
    "needed": 53,
-   "level2_missing": 122,
-   "level3_missing": 56,
+   "level2_missing": 123,
+   "level3_missing": 59,
    "ships": "50%"
   },
   {
@@ -206,8 +206,8 @@
    "core_missing": 27,
    "rest_missing": 12,
    "needed": 36,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -217,8 +217,8 @@
    "core_missing": 27,
    "rest_missing": 12,
    "needed": 36,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -228,8 +228,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 0,
-   "level3_missing": 1,
+   "level2_missing": 1,
+   "level3_missing": 4,
    "ships": "50%"
   },
   {
@@ -239,8 +239,8 @@
    "core_missing": 33,
    "rest_missing": 13,
    "needed": 43,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -250,8 +250,8 @@
    "core_missing": 27,
    "rest_missing": 13,
    "needed": 37,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -261,8 +261,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 0,
-   "level3_missing": 0,
+   "level2_missing": 1,
+   "level3_missing": 3,
    "ships": "50%"
   },
   {
@@ -272,8 +272,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 0,
-   "level3_missing": 0,
+   "level2_missing": 1,
+   "level3_missing": 3,
    "ships": "50%"
   },
   {
@@ -283,8 +283,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 45,
-   "level3_missing": 0,
+   "level2_missing": 46,
+   "level3_missing": 3,
    "ships": "50%"
   },
   {
@@ -294,8 +294,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 0,
-   "level3_missing": 52,
+   "level2_missing": 1,
+   "level3_missing": 55,
    "ships": "50%"
   },
   {
@@ -305,8 +305,8 @@
    "core_missing": 37,
    "rest_missing": 13,
    "needed": 47,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -316,8 +316,8 @@
    "core_missing": 33,
    "rest_missing": 12,
    "needed": 42,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -327,8 +327,8 @@
    "core_missing": 27,
    "rest_missing": 13,
    "needed": 37,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -338,8 +338,8 @@
    "core_missing": 27,
    "rest_missing": 12,
    "needed": 36,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -349,8 +349,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 0,
-   "level3_missing": 0,
+   "level2_missing": 1,
+   "level3_missing": 3,
    "ships": "50%"
   },
   {
@@ -360,8 +360,8 @@
    "core_missing": 27,
    "rest_missing": 13,
    "needed": 37,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -371,8 +371,8 @@
    "core_missing": 28,
    "rest_missing": 12,
    "needed": 37,
-   "level2_missing": 125,
-   "level3_missing": 55,
+   "level2_missing": 126,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -382,8 +382,8 @@
    "core_missing": 38,
    "rest_missing": 12,
    "needed": 47,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -393,8 +393,8 @@
    "core_missing": 27,
    "rest_missing": 12,
    "needed": 36,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -404,8 +404,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 0,
-   "level3_missing": 0,
+   "level2_missing": 1,
+   "level3_missing": 3,
    "ships": "50%"
   },
   {
@@ -415,8 +415,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 0,
-   "level3_missing": 0,
+   "level2_missing": 1,
+   "level3_missing": 3,
    "ships": "50%"
   },
   {
@@ -426,8 +426,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 0,
-   "level3_missing": 1,
+   "level2_missing": 1,
+   "level3_missing": 4,
    "ships": "50%"
   },
   {
@@ -437,8 +437,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 0,
-   "level3_missing": 1,
+   "level2_missing": 1,
+   "level3_missing": 4,
    "ships": "50%"
   },
   {
@@ -448,8 +448,8 @@
    "core_missing": 4,
    "rest_missing": 6,
    "needed": 7,
-   "level2_missing": 0,
-   "level3_missing": 1,
+   "level2_missing": 1,
+   "level3_missing": 4,
    "ships": "50%"
   },
   {
@@ -459,8 +459,8 @@
    "core_missing": 27,
    "rest_missing": 12,
    "needed": 36,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   },
   {
@@ -470,10 +470,10 @@
    "core_missing": 37,
    "rest_missing": 13,
    "needed": 47,
-   "level2_missing": 122,
-   "level3_missing": 55,
+   "level2_missing": 123,
+   "level3_missing": 58,
    "ships": "50%"
   }
  ],
- "packs": "https://github.com/translate/virtaal/actions/runs/52728266582"
+ "packs": "https://github.com/translate/virtaal/actions/runs/53065270161"
 }

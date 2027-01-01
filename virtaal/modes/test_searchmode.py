@@ -1231,6 +1231,35 @@ def test_select_match_selects_the_matched_range_in_a_target_box(monkeypatch):
     assert (start.get_offset(), end.get_offset()) == (2, 5)
 
 
+def test_select_match_ends_a_match_on_a_cr_after_its_lf(monkeypatch):
+    # Pango has no cursor position between them (#5126).
+    idle_calls = []
+    monkeypatch.setattr('virtaal.modes.searchmode.GLib.idle_add', idle_calls.append)
+    textbox = _FakeTextbox('target', 'a cat\r\nsat')
+    mode, match, selected = _select_match_mode('target', 0, textbox)
+    match.end = 6  # 'cat\r'
+
+    mode.select_match(match)
+    idle_calls[0]()
+
+    start, end = textbox.buffer.get_selection_bounds()
+    assert (start.get_offset(), end.get_offset()) == (2, 7)
+
+
+def test_select_match_starts_a_match_on_an_lf_before_its_cr(monkeypatch):
+    idle_calls = []
+    monkeypatch.setattr('virtaal.modes.searchmode.GLib.idle_add', idle_calls.append)
+    textbox = _FakeTextbox('target', 'a cat\r\nsat')
+    mode, match, selected = _select_match_mode('target', 0, textbox)
+    match.start, match.end = 6, 7  # the LF
+
+    mode.select_match(match)
+    idle_calls[0]()
+
+    start, end = textbox.buffer.get_selection_bounds()
+    assert (start.get_offset(), end.get_offset()) == (5, 7)
+
+
 def test_select_match_selects_the_matched_range_in_a_source_box(monkeypatch):
     idle_calls = []
     monkeypatch.setattr('virtaal.modes.searchmode.GLib.idle_add', idle_calls.append)
@@ -1363,6 +1392,21 @@ def test_highlight_textbox_matches_tags_each_match_and_selects_the_first_target_
     assert textbox.buffer.get_iter_at_offset(12).has_tag(tag)
     start, end = textbox.buffer.get_selection_bounds()
     assert (start.get_offset(), end.get_offset()) == (2, 5)
+
+
+def test_highlight_textbox_matches_selects_a_first_match_ending_on_a_cr_after_its_lf():
+    mode = SearchMode.__new__(SearchMode)
+    mode._scroll_watch = {}
+    mode.select_first_match = True
+    unit = object()
+    textbox = _FakeTextbox('target', 'a cat\r\nsat')
+    mode.unitview = SimpleNamespace(unit=unit, sources=[], targets=[textbox])
+    mode.matches = [SimpleNamespace(unit=unit, part='target', part_n=0, start=2, end=6)]
+
+    mode._highlight_textbox_matches(textbox)
+
+    start, end = textbox.buffer.get_selection_bounds()
+    assert (start.get_offset(), end.get_offset()) == (2, 7)
 
 
 def test_highlight_textbox_matches_does_not_select_a_source_match():

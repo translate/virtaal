@@ -15,6 +15,7 @@ from translate.storage.placeables import StringElem
 from virtaal.controllers.cursor import Cursor
 from virtaal.support import sdlxliff_compat
 from virtaal.views.theme import base_color, current_theme, rgba_to_str
+from virtaal.views.widgets.textbox import off_crlf
 
 from .basemode import BaseMode
 
@@ -280,7 +281,7 @@ class SearchMode(BaseMode):
                 start_iter = buff.get_iter_at_offset(start)
                 end_iter = buff.get_iter_at_offset(end)
 
-            buff.select_range(end_iter, start_iter)
+            buff.select_range(off_crlf(end_iter), off_crlf(start_iter, backward=True))
             return False
 
         GLib.idle_add(select_match_text)
@@ -629,7 +630,7 @@ class SearchMode(BaseMode):
             select_iters = [first_start, to_iter(first.end, (first.start, first_start))]
 
         if select_iters:
-            buff.select_range(select_iters[1], select_iters[0])
+            buff.select_range(off_crlf(select_iters[1]), off_crlf(select_iters[0], backward=True))
 
     def _visible_offsets(self, textbox):
         """The tree indexes of the first and last character the box shows."""

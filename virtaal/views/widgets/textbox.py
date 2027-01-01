@@ -61,6 +61,20 @@ _suggestion_provider = None
 _suggestion_color = None
 
 
+def off_crlf(itr, backward=False):
+    """C{itr}, moved past the LF (or with C{backward}, before the CR) if it's
+    between a CR and its LF: an offset from before the buffer was rebuilt,
+    or a match starting or ending there, can land there, where Pango has no
+    cursor position and logs criticals."""
+    before = itr.copy()
+    if itr.get_char() == '\n' and before.backward_char() and before.get_char() == '\r':
+        if backward:
+            itr.backward_char()
+        else:
+            itr.forward_char()
+    return itr
+
+
 def _ensure_suggestion_css(screen):
     """Style a suggestion's selection as subtle text rather than a real
     selection. Screen-wide, since the selection node doesn't see
@@ -635,7 +649,7 @@ class TextBox(Gtk.TextView):
                 self.__set_selector_fg(selector.get_parent(), self.nonselector_color)
 
     def place_cursor(self, cursor_pos):
-        cursor_iter = self.buffer.get_iter_at_offset(cursor_pos)
+        cursor_iter = off_crlf(self.buffer.get_iter_at_offset(cursor_pos))
         # logging.debug('setting cursor to position %d' % (cursor_pos))
         self.buffer.place_cursor(cursor_iter)
         # Make sure the cursor is visible to reduce jitters (with backspace at
@@ -668,8 +682,8 @@ class TextBox(Gtk.TextView):
 
         if preserve_selection and selection:
             self.buffer.select_range(
-                self.buffer.get_iter_at_offset(selection[0]),
-                self.buffer.get_iter_at_offset(selection[1]),
+                off_crlf(self.buffer.get_iter_at_offset(selection[0]), backward=True),
+                off_crlf(self.buffer.get_iter_at_offset(selection[1])),
             )
         elif self.refresh_cursor_pos >= 0:
             self.place_cursor(self.refresh_cursor_pos)
@@ -894,7 +908,10 @@ class TextBox(Gtk.TextView):
             # skip the rebuild, just keep the cursor onscreen. set_text()
             # would normally emit 'changed' as part of that rebuild - do it
             # directly instead, or the edit never reaches unit.target.
-            self.place_cursor(self.refresh_cursor_pos)
+            if not self._render_pending:
+                # Else the offset is for the pending render's buffer, with
+                # its new widgets: in this one it can fall inside a CRLF.
+                self.place_cursor(self.refresh_cursor_pos)
             self.refresh_cursor_pos = -1
             self.emit("changed")
 

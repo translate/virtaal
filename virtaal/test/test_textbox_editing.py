@@ -56,6 +56,13 @@ NESTED_G_XLIFF = """<?xml version="1.0" encoding="UTF-8"?>
 """
 
 
+def _inside_crlf(itr):
+    """Whether C{itr} sits between a CR and its LF, where Pango can't
+    place a cursor."""
+    before = itr.copy()
+    return itr.get_char() == '\n' and before.backward_char() and before.get_char() == '\r'
+
+
 class _Editor:
     """Edits a target the way a translator does, checking after every step
     that the buffer still shows the target's placeable tree."""
@@ -74,7 +81,9 @@ class _Editor:
         assert self.test.warnings == []
         assert textbox.get_text() == str(textbox.elem)
         assert textbox.elem.gui_info.length() == buffer.get_char_count()
-        assert not textbox._is_inside_newline(buffer.get_iter_at_mark(buffer.get_insert()))
+        cursor = buffer.get_iter_at_mark(buffer.get_insert())
+        assert not textbox._is_inside_newline(cursor)
+        assert not _inside_crlf(cursor)
 
     def type(self, text):
         for char in text:
@@ -524,6 +533,60 @@ class TestTextBoxEditing(TestScaffolding):
 
         assert editor.text == 'First line.X\nSecond line.'
         assert editor.cursor == len('First line.X')
+
+    def test_pasting_lines_before_a_crlf_puts_the_cursor_after_them(self):
+        # #5175: it went between the CR and LF, and Pango logged criticals.
+        editor = self._editor(PLACEABLES_PO, 0)
+        editor.textbox.set_text('a\r\nb')
+        editor.place(0)
+        buffer = editor.buffer
+
+        buffer.begin_user_action()
+        buffer.insert_interactive_at_cursor('1\n2\n3\n4', -1, True)
+        buffer.end_user_action()
+
+        assert buffer.get_iter_at_mark(buffer.get_insert()).get_char() == 'a'
+        editor.run_idle()
+        editor.check()
+        assert editor.text == '1\n2\n3\n4a\r\nb'
+        assert buffer.get_iter_at_mark(buffer.get_insert()).get_char() == 'a'
+
+    def test_redoing_a_typed_crlf_puts_the_cursor_after_it(self):
+        # #5396: redo put the cursor back between the CR and LF.
+        editor = self._editor(PLACEABLES_PO, 0)
+        editor.textbox.set_text('bcd')
+        self.undo_controller.model.clear()
+        editor.place(2)
+        editor.commit('\r\n')
+
+        self.undo_controller._on_undo_activated()
+        editor.run_idle()
+        self.undo_controller._on_redo_activated()
+        editor.run_idle()
+
+        editor.check()
+        assert editor.text == 'bc\r\nd'
+        assert editor.buffer.get_iter_at_mark(editor.buffer.get_insert()).get_char() == 'd'
+
+    def test_a_refreshed_selection_ends_outside_a_crlf(self):
+        editor = self._editor(PLACEABLES_PO, 0)
+        editor.textbox.set_text('a\r\nb')
+        editor.select(0, 3)
+
+        editor.textbox.refresh()
+
+        start, end = editor.buffer.get_selection_bounds()
+        assert (start.get_offset(), end.get_offset()) == (0, 4)
+
+    def test_a_refreshed_selection_starts_outside_a_crlf(self):
+        editor = self._editor(PLACEABLES_PO, 0)
+        editor.textbox.set_text('a\r\nb')
+        editor.select(3, 4)
+
+        editor.textbox.refresh()
+
+        start, end = editor.buffer.get_selection_bounds()
+        assert (start.get_offset(), end.get_offset()) == (2, 4)
 
     def test_backspace_after_a_newline_removes_it(self):
         editor = self._editor(PLACEABLES_PO, 0)

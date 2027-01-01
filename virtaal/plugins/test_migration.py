@@ -8,7 +8,7 @@
 import logging
 import os
 import shutil
-import sqlite3
+import subprocess
 import sys
 from types import SimpleNamespace
 
@@ -297,185 +297,6 @@ def test_lokalize_settings_import_does_nothing_without_an_rc_file(tmp_path):
     assert plugin.migrated == []
 
 
-# lokalize_tm_import(): only "*.db" files that aren't sqlite's own
-# "*-journal.db" companion are real Lokalize TM databases (a
-# "*.remotedb" just points at a remote server, nothing local to read).
-
-
-def test_lokalize_tm_import_only_passes_through_real_local_databases(tmp_path):
-    plugin = _plugin(tmp_path)
-    tm_dir = tmp_path / 'lokalize_tm'
-    tm_dir.mkdir()
-    for name in ('real.db', 'real-journal.db', 'remote.remotedb'):
-        (tm_dir / name).write_text('')
-    imported = []
-    plugin.do_lokalize_tm_import = lambda filename: imported.append(filename)
-
-    plugin.lokalize_tm_import()
-
-    assert imported == [str(tm_dir / 'real.db')]
-
-
-def test_lokalize_tm_import_does_nothing_without_the_tm_directory(tmp_path):
-    plugin = _plugin(tmp_path)
-    imported = []
-    plugin.do_lokalize_tm_import = lambda filename: imported.append(filename)
-
-    plugin.lokalize_tm_import()  # must not raise
-
-    assert imported == []
-
-
-# do_lokalize_tm_import(): Lokalize's own normalized schema
-# (source_strings/target_strings/main) and tm_config fallbacks.
-
-
-def _lokalize_db(tmp_path, name='project.db', with_config=True, with_rows=True):
-    db_path = tmp_path / name
-    connection = sqlite3.connect(str(db_path))
-    connection.execute('CREATE TABLE tm_config (key INTEGER, value TEXT)')
-    connection.execute('CREATE TABLE source_strings (id INTEGER PRIMARY KEY, source TEXT)')
-    connection.execute('CREATE TABLE target_strings (id INTEGER PRIMARY KEY, target TEXT)')
-    connection.execute('CREATE TABLE main (source INTEGER, target INTEGER)')
-    if with_config:
-        connection.execute('INSERT INTO tm_config VALUES (2, "en")')
-        connection.execute('INSERT INTO tm_config VALUES (3, "af")')
-    if with_rows:
-        connection.execute("INSERT INTO source_strings VALUES (1, 'Hello')")
-        connection.execute("INSERT INTO target_strings VALUES (1, 'Hallo')")
-        connection.execute('INSERT INTO main VALUES (1, 1)')
-    connection.commit()
-    connection.close()
-    return str(db_path)
-
-
-class _FakeTMDB:
-    def __init__(self):
-        self.added = []
-        self.stores = []
-
-    def sync_store(self, path, units, source_lang, target_lang, kind):
-        self.stores.append((path, kind))
-        self.added.extend((unit, source_lang, target_lang) for unit in units)
-
-
-def test_lokalize_tm_import_skips_a_database_it_cannot_read(tmp_path, caplog):
-    # #4887: one bad database ended the whole migration.
-    tm_dir = tmp_path / 'lokalize_tm'
-    tm_dir.mkdir()
-    (tm_dir / 'broken.db').write_bytes(b'not a database')
-    _lokalize_db(tm_dir, name='good.db')
-    plugin = _plugin(tmp_path)
-    plugin.migrated = []
-    plugin.tm_added = 0
-    plugin.tmdb = _FakeTMDB()
-    plugin.main_controller = SimpleNamespace(lang_controller=None)
-
-    plugin.lokalize_tm_import()
-
-    assert plugin.migrated == ["Lokalize's Translation Memory: good.db"]
-    assert "broken.db" in caplog.text
-
-
-def test_do_lokalize_tm_import_reads_units_and_language_codes(tmp_path):
-    db_path = _lokalize_db(tmp_path)
-    plugin = _plugin(tmp_path)
-    plugin.tmdb = _FakeTMDB()
-    plugin.migrated = []
-
-    plugin.do_lokalize_tm_import(db_path)
-
-    assert plugin.tmdb.added == [
-        ({'source': 'Hello', 'target': 'Hallo', 'context': '', 'key': '1'}, 'en', 'af'),
-    ]
-    assert plugin.tmdb.stores == [(os.path.realpath(db_path), tmdb.STORE_IMPORTED)]
-    assert plugin.migrated == [
-        "Lokalize's Translation Memory: %(database_name)s" % {'database_name': 'project.db'},
-    ]
-
-
-def test_do_lokalize_tm_import_keeps_every_target_of_a_source(tmp_path):
-    # Lokalize keeps one row per file a translation came from.
-    db_path = _lokalize_db(tmp_path)
-    connection = sqlite3.connect(db_path)
-    connection.execute("INSERT INTO target_strings VALUES (2, 'Haai')")
-    connection.execute('INSERT INTO main VALUES (1, 2)')
-    connection.commit()
-    connection.close()
-    plugin = _plugin(tmp_path)
-    tm_path = str(tmp_path / 'tm.db')
-    plugin.tmdb = tmdb.TMDB(tm_path)
-    plugin.migrated = []
-    plugin.tm_added = 0
-    try:
-        plugin.do_lokalize_tm_import(db_path)
-        plugin.do_lokalize_tm_import(db_path)
-
-        stats = plugin.tmdb.store_stats(os.path.realpath(db_path), 'en', 'af')
-        assert stats['units'] == 2
-        targets = {m['target'] for m in plugin.tmdb.translate_unit('Hello', 'en', 'af')}
-        assert targets == {'Hallo', 'Haai'}
-    finally:
-        for tm_connection, _cursor in tmdb.TMDB._tm_dbs.pop(tm_path, {}).values():
-            tm_connection.close()
-
-
-def test_do_lokalize_tm_import_falls_back_when_tm_config_is_missing(tmp_path):
-    db_path = _lokalize_db(tmp_path, with_config=False)
-    plugin = _plugin(tmp_path)
-    plugin.tmdb = _FakeTMDB()
-    plugin.migrated = []
-    plugin.main_controller = SimpleNamespace(
-        lang_controller=SimpleNamespace(target_lang=SimpleNamespace(code='fr'))
-    )
-
-    plugin.do_lokalize_tm_import(db_path)
-
-    (unit, source_lang, target_lang) = plugin.tmdb.added[0]
-    assert source_lang == 'en'
-    assert target_lang == 'fr'
-
-
-def test_do_lokalize_tm_import_records_nothing_for_an_empty_database(tmp_path):
-    db_path = _lokalize_db(tmp_path, with_rows=False)
-    plugin = _plugin(tmp_path)
-    plugin.tmdb = _FakeTMDB()
-    plugin.migrated = []
-
-    plugin.do_lokalize_tm_import(db_path)
-
-    assert plugin.tmdb.added == []
-    assert plugin.tmdb.stores == []
-    assert plugin.migrated == []
-
-
-def test_do_lokalize_tm_import_closes_the_connection_even_if_the_query_fails(tmp_path, monkeypatch):
-    # An older/unexpected schema shouldn't leave the sqlite connection
-    # (and its file lock) open behind a raised exception.
-    db_path = tmp_path / 'broken.db'
-    connection = sqlite3.connect(str(db_path))
-    connection.execute('CREATE TABLE unrelated (x INTEGER)')
-    connection.commit()
-    connection.close()
-    plugin = _plugin(tmp_path)
-    plugin.tmdb = _FakeTMDB()
-    plugin.migrated = []
-    opened = []
-
-    def connect(filename):
-        opened.append(sqlite3.connect(filename))
-        return opened[-1]
-
-    monkeypatch.setattr(migration, 'dbapi2', SimpleNamespace(connect=connect))
-
-    with pytest.raises(sqlite3.OperationalError):
-        plugin.do_lokalize_tm_import(str(db_path))
-
-    # A closed connection raises ProgrammingError on any further use.
-    with pytest.raises(sqlite3.ProgrammingError):
-        opened[0].execute('SELECT 1')
-
-
 # _init_plugin(): the overall migrate-or-stay-silent orchestration.
 
 
@@ -531,7 +352,6 @@ def test_init_plugin_disables_itself_even_when_an_import_fails(tmp_path, monkeyp
     monkeypatch.setattr(
         migration.pan_app.settings, 'write', lambda: events.append(('write', dict(disabled)))
     )
-    monkeypatch.setattr(migration.tmdb, 'TMDB', lambda path: SimpleNamespace())
     plugin = _plugin_for_init(tmp_path, has_anything=True, accepts=True)
     plugin.poedit_settings_import = lambda: None
 
@@ -551,11 +371,10 @@ def test_init_plugin_disables_itself_even_when_an_import_fails(tmp_path, monkeyp
 def test_init_plugin_shows_a_summary_of_what_was_migrated(tmp_path, monkeypatch):
     monkeypatch.setattr(migration.pan_app.settings, 'plugin_state', {})
     monkeypatch.setattr(migration.pan_app.settings, 'write', lambda: None)
-    monkeypatch.setattr(migration.tmdb, 'TMDB', lambda path: SimpleNamespace())
     plugin = _plugin_for_init(tmp_path, has_anything=True, accepts=True)
     plugin.poedit_settings_import = lambda: plugin.migrated.append('Poedit settings')
     plugin.lokalize_settings_import = lambda: None
-    plugin.lokalize_tm_import = lambda: None
+    plugin._start_tm_import = lambda: []
 
     plugin._init_plugin()
 
@@ -568,11 +387,10 @@ def test_init_plugin_shows_a_summary_of_what_was_migrated(tmp_path, monkeypatch)
 def test_init_plugin_shows_nothing_migrated_when_all_imports_find_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(migration.pan_app.settings, 'plugin_state', {})
     monkeypatch.setattr(migration.pan_app.settings, 'write', lambda: None)
-    monkeypatch.setattr(migration.tmdb, 'TMDB', lambda path: SimpleNamespace())
     plugin = _plugin_for_init(tmp_path, has_anything=True, accepts=True)
     plugin.poedit_settings_import = lambda: None
     plugin.lokalize_settings_import = lambda: None
-    plugin.lokalize_tm_import = lambda: None
+    plugin._start_tm_import = lambda: []
 
     plugin._init_plugin()
 
@@ -595,22 +413,41 @@ def test_has_anything_to_migrate_with_a_poedit_tm(tmp_path):
     assert plugin._has_anything_to_migrate() is True
 
 
-def test_init_plugin_explains_how_to_bring_over_a_poedit_tm(tmp_path, monkeypatch):
+def test_init_plugin_says_which_translation_memories_it_imports(tmp_path, monkeypatch):
     monkeypatch.setattr(migration.pan_app.settings, 'plugin_state', {})
     monkeypatch.setattr(migration.pan_app.settings, 'write', lambda: None)
-    monkeypatch.setattr(migration.tmdb, 'TMDB', lambda path: SimpleNamespace())
     plugin = _plugin_for_init(tmp_path, has_anything=True, accepts=True)
-    plugin._poedit_tm_exists = lambda: True
     plugin.poedit_settings_import = lambda: None
     plugin.lokalize_settings_import = lambda: None
-    plugin.lokalize_tm_import = lambda: None
+    plugin._start_tm_import = lambda: ["Poedit's Translation Memory"]
+
+    plugin._init_plugin()
+
+    assert plugin._shown == [
+        (
+            'Importing translation memories',
+            "Importing these translation memories. Virtaal tells you when it's done:"
+            "\n\n • Poedit's Translation Memory",
+        )
+    ]
+
+
+def test_init_plugin_lists_the_imports_after_the_settings(tmp_path, monkeypatch):
+    monkeypatch.setattr(migration.pan_app.settings, 'plugin_state', {})
+    monkeypatch.setattr(migration.pan_app.settings, 'write', lambda: None)
+    plugin = _plugin_for_init(tmp_path, has_anything=True, accepts=True)
+    plugin.poedit_settings_import = lambda: plugin.migrated.append('Poedit settings')
+    plugin.lokalize_settings_import = lambda: None
+    plugin._start_tm_import = lambda: ["Lokalize's Translation Memory: kde.db"]
 
     plugin._init_plugin()
 
     ((title, message),) = plugin._shown
-    assert title == 'Nothing migrated'
-    assert message.endswith(migration.Plugin.poedit_tm_hint())
-    assert 'Export to TMX' in message
+    assert title == 'Migration completed'
+    assert message.endswith(
+        " • Poedit settings\n\nImporting these translation memories. Virtaal tells you "
+        "when it's done:\n\n • Lokalize's Translation Memory: kde.db"
+    )
 
 
 @pytest.mark.parametrize(
@@ -655,76 +492,10 @@ def local_tm(tmp_path):
         connection.close()
 
 
-def _poedit_tm(tmp_path, sample):
-    plugin = _plugin(tmp_path)
-    shutil.copytree(os.path.join(POEDIT_SAMPLES, *sample), plugin.poedit_tm_dir)
-    plugin.migrated = []
-    plugin.tm_added = 0
-    return plugin
-
-
 def _targets(db, source, target_lang='af'):
     """The translations of exactly C{source}, without fuzzy matches."""
     matches = db.translate_unit(source, 'en', target_lang)
     return sorted(m['target'] for m in matches if m['source'] == source)
-
-
-def test_poedit_tm_import_brings_over_every_translation(tmp_path, local_tm):
-    plugin = _poedit_tm(tmp_path, ('poedit-2.3', 'merged'))
-    plugin.tmdb = local_tm
-
-    assert plugin.poedit_tm_import() is True
-
-    assert plugin.migrated == ["Poedit's Translation Memory"]
-    assert _targets(local_tm, 'Open the file') == ['Maak die lêer oop']
-    assert _targets(local_tm, 'Show the table', 'pt_BR') == ['Mostrar mesa']
-    stats = local_tm.store_stats(os.path.realpath(plugin.poedit_tm_dir), 'en', 'af')
-    assert stats['kind'] == tmdb.STORE_IMPORTED
-    assert stats['units'] == 14
-    assert plugin.tm_added == 14 + 25
-
-
-def test_poedit_tm_import_keeps_every_translation_of_a_source(tmp_path, local_tm):
-    plugin = _poedit_tm(tmp_path, ('poedit-2.3', 'merged'))
-    plugin.tmdb = local_tm
-
-    plugin.poedit_tm_import()
-
-    assert _targets(local_tm, 'Close') == ['Naby', 'Sluit']
-    assert _targets(local_tm, 'Rename the folder') == ['Herbenoem die vouer', 'Hernoem die vouer']
-
-
-def test_poedit_tm_import_again_adds_nothing(tmp_path, local_tm):
-    plugin = _poedit_tm(tmp_path, ('poedit-2.3', 'merged'))
-    plugin.tmdb = local_tm
-    plugin.poedit_tm_import()
-    plugin.tm_added = 0
-
-    plugin.poedit_tm_import()
-
-    assert plugin.tm_added == 0
-
-
-def test_poedit_tm_import_of_an_empty_index_migrates_nothing(tmp_path, local_tm):
-    plugin = _poedit_tm(tmp_path, ('poedit-3.4', 'af-saved'))
-    plugin.tmdb = local_tm
-
-    assert plugin.poedit_tm_import() is True
-
-    assert plugin.migrated == []
-
-
-def test_poedit_tm_import_refuses_an_index_it_cannot_read(tmp_path, caplog):
-    plugin = _poedit_tm(tmp_path, ('poedit-2.3', 'merged'))
-    for name in os.listdir(plugin.poedit_tm_dir):
-        if name.startswith('segments_'):
-            os.remove(os.path.join(plugin.poedit_tm_dir, name))
-    plugin.tmdb = SimpleNamespace(import_pairs=lambda *args: pytest.fail('imported'))
-
-    assert plugin.poedit_tm_import() is False
-
-    assert plugin.migrated == []
-    assert "Can't read Poedit's translation memory: no segments file" in caplog.text
 
 
 def _start_with_poedit_tm(tmp_path, monkeypatch, sample):
@@ -738,16 +509,37 @@ def _start_with_poedit_tm(tmp_path, monkeypatch, sample):
     return main_controller, shown
 
 
-def test_starting_imports_poedits_translation_memory(tmp_path, monkeypatch, local_tm):
+def _tm_import(monkeypatch):
+    """Returns finish(), which waits for the import the Migration
+    Assistant started and checks it, as the main loop does."""
+    checks = []
+    monkeypatch.setattr(
+        migration.GLib,
+        'timeout_add',
+        lambda _delay, check, process: checks.append((check, process)) or 1,
+    )
+
+    def finish():
+        ((check, process),) = checks
+        process.wait(timeout=120)
+        assert check(process) is False
+
+    return finish
+
+
+def test_starting_imports_poedits_translation_memory_meanwhile(tmp_path, monkeypatch, local_tm):
     main_controller, shown = _start_with_poedit_tm(tmp_path, monkeypatch, ('poedit-3.4', 'merged'))
+    finish = _tm_import(monkeypatch)
 
     migration.Plugin('migration', main_controller)
 
     ((title, message),) = shown
-    assert title == 'Migration completed'
-    assert " • Poedit's Translation Memory" in message
-    assert message.endswith('Added 50 translations to the translation memory.')
-    assert migration.Plugin.poedit_tm_hint() not in message
+    assert title == 'Importing translation memories'
+    assert message.endswith(" • Poedit's Translation Memory")
+    assert main_controller.view.notices == []
+    finish()
+    assert main_controller.view.notices == ['Added 50 translations to the translation memory.']
+    assert main_controller.view.errors == []
     assert _targets(local_tm, 'Rename the folder') == ['Herbenoem die vouer', 'Hernoem die vouer']
 
 
@@ -813,8 +605,10 @@ def test_starting_shows_suggestions_the_tm_looked_up_before_the_import(
     tm.view = SimpleNamespace(clear=lambda: None)
     tm.storecursor = None
     main_controller.plugin_controller.plugins['tm'] = SimpleNamespace(controller=tm)
+    finish = _tm_import(monkeypatch)
 
     migration.Plugin('migration', main_controller)
+    finish()
 
     model.query(None, SimpleNamespace(source='Close'))
     model.query(None, SimpleNamespace(source='Rename the folder'))
@@ -831,25 +625,97 @@ def test_starting_leaves_the_tm_alone_when_nothing_was_added(tmp_path, monkeypat
     main_controller.plugin_controller.plugins['tm'] = SimpleNamespace(
         controller=SimpleNamespace(local_tm_changed=lambda: pytest.fail('told the TM'))
     )
+    finish = _tm_import(monkeypatch)
 
     migration.Plugin('migration', main_controller)
+    finish()
+
+    assert main_controller.view.notices == ['Added 0 translations to the translation memory.']
 
 
 def test_starting_explains_the_export_when_poedits_tm_is_unreadable(tmp_path, monkeypatch):
-    main_controller, shown = _start_with_poedit_tm(tmp_path, monkeypatch, ('poedit-3.4', 'merged'))
+    main_controller, _shown = _start_with_poedit_tm(tmp_path, monkeypatch, ('poedit-3.4', 'merged'))
     tm_dir = tmp_path / 'home' / '.local' / 'share' / 'poedit' / 'TranslationMemory'
     for segments in tm_dir.glob('segments_*'):
         segments.write_bytes(b'\xff\xff\xff\xf5' + segments.read_bytes()[4:])
+    finish = _tm_import(monkeypatch)
 
     migration.Plugin('migration', main_controller)
+    finish()
 
-    assert shown == [
-        (
-            'Nothing migrated',
-            'Virtaal was not able to migrate any settings or data\n\n'
-            + migration.Plugin.poedit_tm_hint(),
-        )
+    assert main_controller.view.notices == [migration.Plugin.poedit_tm_hint()]
+    assert main_controller.view.errors == []
+
+
+def _report(monkeypatch, tmp_path, returncode, output):
+    """The plug-in and a finished import that printed C{output}."""
+    plugin = _plugin(tmp_path)
+    plugin.main_controller = SimpleNamespace(
+        view=_View(), plugin_controller=SimpleNamespace(plugins={})
+    )
+    process = subprocess.Popen(
+        [
+            sys.executable,
+            '-c',
+            'import sys; sys.stdout.write(sys.argv[1]); sys.exit(int(sys.argv[2]))',
+            output,
+            str(returncode),
+        ],
+        stdout=subprocess.PIPE,
+    )
+    process.sources = ['/lokalize/kde.db', '/poedit/TranslationMemory']
+    process.wait(timeout=60)
+    return plugin, process
+
+
+def test_an_import_that_failed_names_what_it_could_not_import(tmp_path, monkeypatch):
+    report = '{"added": 3, "imported": ["/poedit/TranslationMemory"], "failed": ["/lokalize/kde.db"], "poedit_unreadable": false}'
+    plugin, process = _report(monkeypatch, tmp_path, 0, report)
+
+    assert plugin._check_tm_import(process) is False
+
+    assert plugin.main_controller.view.notices == [
+        'Added 3 translations to the translation memory.'
     ]
+    assert plugin.main_controller.view.errors == [
+        "Couldn't import 'kde.db' into the translation memory."
+    ]
+
+
+def test_an_import_that_stopped_names_every_translation_memory(tmp_path, monkeypatch, caplog):
+    plugin, process = _report(monkeypatch, tmp_path, 1, '')
+
+    plugin._tm_imported(process)
+
+    assert plugin.main_controller.view.notices == []
+    assert plugin.main_controller.view.errors == [
+        "Couldn't import 'kde.db' into the translation memory.\n"
+        "Couldn't import 'TranslationMemory' into the translation memory."
+    ]
+    assert 'stopped (exit status 1)' in caplog.text
+
+
+def test_a_running_import_is_checked_again(tmp_path):
+    plugin = _plugin(tmp_path)
+    process = SimpleNamespace(poll=lambda: None)
+
+    assert plugin._check_tm_import(process) is True
+
+
+def test_an_import_that_cannot_start_is_left_out_of_the_summary(tmp_path, monkeypatch, caplog):
+    plugin = _plugin(tmp_path)
+    plugin.config = {'tmdb': str(tmp_path / 'tm.db')}
+    plugin.main_controller = SimpleNamespace(
+        lang_controller=SimpleNamespace(target_lang=SimpleNamespace(code='af'))
+    )
+    (tmp_path / 'lokalize_tm').mkdir()
+    (tmp_path / 'lokalize_tm' / 'kde.db').write_text('')
+    monkeypatch.setattr(
+        migration.helperprocess, 'command', lambda module: [str(tmp_path / 'missing')]
+    )
+
+    assert plugin._start_tm_import() == []
+    assert "Can't import the translation memories of other tools" in caplog.text
 
 
 # The Windows registry: Poedit keeps its settings there when there's no
@@ -1010,8 +876,22 @@ def _start(tmp_path, monkeypatch, accepts):
         show_prompt=lambda title, message: accepts,
         show_info=lambda title, message: shown.append(title),
         plugin_controller=SimpleNamespace(plugins={}),
+        lang_controller=SimpleNamespace(target_lang=SimpleNamespace(code='af')),
+        view=_View(),
     )
     return home, settings, main_controller, shown
+
+
+class _View:
+    def __init__(self):
+        self.notices = []
+        self.errors = []
+
+    def show_info_notice(self, text):
+        self.notices.append(text)
+
+    def show_error_dialog(self, message):
+        self.errors.append(message)
 
 
 def test_starting_imports_poedits_settings_when_the_user_agrees(tmp_path, monkeypatch):

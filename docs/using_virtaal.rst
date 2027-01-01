@@ -312,7 +312,8 @@ translations the same way saving does. The menu item is there only while the
 Local Translation Memory is one of the sources of suggestions. When Virtaal
 first starts, its Migration Assistant offers once to import the Lokalize and
 Poedit settings it finds, and their translation memories the same way (Poedit's
-from version 2 on); the Flatpak can't see them. To be asked again, tick
+from version 2 on); the Flatpak can't see them. The translation memories import
+while you work, and the same notice says when they're done. To be asked again, tick
 Migration Assistant on the :guilabel:`Plug-ins` tab of
 :menuselection:`Edit --> Preferences` (:menuselection:`Virtaal --> Settings…`
 on macOS).

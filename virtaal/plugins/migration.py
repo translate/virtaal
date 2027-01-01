@@ -12,17 +12,20 @@ Lokalize, and Translation Memory from Lokalize and Poedit 2 and later.
 """
 
 import configparser as ConfigParser
+import json
 import logging
 import os
+import subprocess
 from io import StringIO
 from os import path
-from sqlite3 import dbapi2
+
+from gi.repository import GLib
 
 from virtaal.common import pan_app
 from virtaal.common.pan_app import ngettext
 from virtaal.common.platform import platform
 from virtaal.controllers.baseplugin import BasePlugin
-from virtaal.support import poedittm, tmdb
+from virtaal.support import helperprocess, tmmigration
 
 
 class Plugin(BasePlugin):
@@ -82,43 +85,36 @@ class Plugin(BasePlugin):
             if not must_migrate:
                 logging.debug('Migration not done due to user choice')
             else:
-                # We'll store the tm here:
-                self.tmdb = tmdb.TMDB(self.config["tmdb"])
-                # We actually need source, target, context, targetlanguage
                 self.migrated = []
-                # Translations new to the local TM.
-                self.tm_added = 0
 
                 self.poedit_settings_import()
                 self.lokalize_settings_import()
-                self.lokalize_tm_import()
-                poedit_tm_read = self.poedit_tm_import()
+                importing = self._start_tm_import()
 
                 if self.migrated:
                     message = _('Migration was successfully completed') + '\n\n'
                     message += _('The following items were migrated:') + '\n\n'
                     message += "\n".join([" • %s" % item for item in self.migrated])
                     #   (we can mark this ^^^ for translation if somebody asks)
-                    if self.tm_added:
-                        message += '\n\n' + (
-                            ngettext(
-                                # l10n: Also at the end of the Migration Assistant's
-                                # summary, for Lokalize's and Poedit's translations
-                                'Added %(count)d translation to the translation memory.',
-                                'Added %(count)d translations to the translation memory.',
-                                self.tm_added,
-                            )
-                            % {'count': self.tm_added}
-                        )
                     title = _('Migration completed')
+                elif importing:
+                    message = ''
+                    # l10n: The Migration Assistant's summary, when it found
+                    # Lokalize's or Poedit's translation memory but no settings
+                    title = _('Importing translation memories')
                 else:
                     message = _("Virtaal was not able to migrate any settings or data")
                     title = _('Nothing migrated')
-                if self._poedit_tm_exists() and not poedit_tm_read:
-                    message += '\n\n' + self.poedit_tm_hint()
+                if importing:
+                    if message:
+                        message += '\n\n'
+                    message += _(
+                        # l10n: In the Migration Assistant's summary, before the
+                        # list of Lokalize's and Poedit's translation memories
+                        "Importing these translation memories. Virtaal tells you when it's done:"
+                    )
+                    message += '\n\n' + '\n'.join(' • %s' % name for name in importing)
                 self.main_controller.show_info(title, message)
-                if self.tm_added:
-                    self._tell_tm()
                 logging.debug('Migration plugin executed')
         finally:
             pan_app.settings.plugin_state[self.internal_name] = "disabled"
@@ -132,13 +128,7 @@ class Plugin(BasePlugin):
             return True
         if path.exists(self.lokalize_rc):
             return True
-        if path.isdir(self.lokalize_tm_dir):
-            if any(
-                name.endswith('.db') and not name.endswith('-journal.db')
-                for name in os.listdir(self.lokalize_tm_dir)
-            ):
-                return True
-        return False
+        return bool(tmmigration.lokalize_databases(self.lokalize_tm_dir))
 
     def _poedit_tm_exists(self):
         return path.isdir(self.poedit_tm_dir) and bool(os.listdir(self.poedit_tm_dir))
@@ -222,44 +212,12 @@ class Plugin(BasePlugin):
             pan_app.settings.write()
             self.migrated.append(_("Poedit settings"))
 
-    def poedit_tm_import(self):
-        """Import the translation memory of Poedit 2 and later. (Poedit 1's
-        and KBabel's were Berkeley DB files, which Python 3 can't read.)
-
-        @return: whether Poedit's translation memory could be read."""
-        if not self._poedit_tm_exists():
-            return False
-        pairs = {}
-        try:
-            for entry in poedittm.read_entries(self.poedit_tm_dir):
-                pairs.setdefault((entry.source_lang, entry.target_lang), []).append(
-                    {
-                        "source": entry.source,
-                        "target": entry.target,
-                        "key": entry.uuid or "\0".join(entry[:4]),
-                    }
-                )
-        except poedittm.PoeditTMError as e:
-            logging.warning("Can't read Poedit's translation memory: %s", e)
-            return False
-        if pairs:
-            self._note_added(self.tmdb.import_pairs(path.realpath(self.poedit_tm_dir), pairs))
-            # l10n: An item in the Migration Assistant's list of what it
-            # brought over from other translation tools
-            self.migrated.append(_("Poedit's Translation Memory"))
-        return True
-
     def _tell_tm(self):
         """Have the TM look up again what it looked up or preloaded before
         the import: Virtaal opens its file before the plug-ins start."""
         tm = self.main_controller.plugin_controller.plugins.get('tm')
         if tm is not None:
             tm.controller.local_tm_changed()
-
-    def _note_added(self, counts):
-        """Count the translations an import into the local TM added."""
-        if counts:
-            self.tm_added += counts["added"] + counts["replaced"]
 
     def lokalize_settings_import(self):
         """Attempt to import the settings from Lokalize."""
@@ -295,66 +253,85 @@ class Plugin(BasePlugin):
         pan_app.settings.write()
         self.migrated.append(_("Lokalize settings"))
 
-    def lokalize_tm_import(self):
-        """Attempt to import the Translation Memory used in Lokalize."""
-        if not path.isdir(self.lokalize_tm_dir):
-            return
-        # Each configured TM in Lokalize is a "<name>.db" sqlite file
-        # directly under this directory (see src/tm/dbfilesmodel.cpp and
-        # the TM_DATABASE_EXTENSION/REMOTETM_DATABASE_EXTENSION macros in
-        # src/tm/jobs.h upstream) - "*-journal.db" is sqlite's own journal
-        # file, not a database, and "*.remotedb" just points at a remote
-        # TM server, with nothing local to read.
-        for name in os.listdir(self.lokalize_tm_dir):
-            if not name.endswith('.db') or name.endswith('-journal.db'):
-                continue
-            filename = path.join(self.lokalize_tm_dir, name)
-            if not path.isfile(filename):
-                continue
-            try:
-                self.do_lokalize_tm_import(filename)
-            except dbapi2.Error as e:
-                logging.warning("Can't read Lokalize's translation memory %s: %s", filename, e)
+    def _start_tm_import(self):
+        """Start importing Lokalize's and Poedit's translation memories
+        in a child process, and show the result once it's done.
 
-    def do_lokalize_tm_import(self, filename):
-        """Import the given Translation Memory file used by Lokalize."""
-        connection = dbapi2.connect(filename)
-        cursor = connection.cursor()
-        try:
-            # tm_config holds one row per (key, value): key 2 is the
-            # source language code, key 3 the target - see setConfig()/
-            # getConfig() in src/tm/jobs.cpp upstream. Older/emptied
-            # databases may not have it, hence the fallback below.
-            cursor.execute("SELECT value FROM tm_config WHERE key = 2;")
-            row = cursor.fetchone()
-            source_lang = row[0] if row else "en"
-            cursor.execute("SELECT value FROM tm_config WHERE key = 3;")
-            row = cursor.fetchone()
-            target_lang = row[0] if row else self.main_controller.lang_controller.target_lang.code
-
-            # Lokalize normalizes its schema across source_strings/
-            # target_strings/main (foreign keys), not a single flat table -
-            # see initSqliteDb() in src/tm/jobs.cpp upstream.
-            cursor.execute("""
-                SELECT main.rowid, source_strings.source, target_strings.target
-                FROM main
-                JOIN source_strings ON main.source = source_strings.id
-                JOIN target_strings ON main.target = target_strings.id;
-            """)
-            # Keyed by Lokalize's row: one source can have several targets.
-            units = [
-                {"source": source, "target": target, "context": "", "key": str(rowid)}
-                for rowid, source, target in cursor
-            ]
-        finally:
-            connection.close()
-
-        if units:
-            counts = self.tmdb.sync_store(
-                path.realpath(filename), units, source_lang, target_lang, kind=tmdb.STORE_IMPORTED
-            )
-            self._note_added(counts)
-            self.migrated.append(
+        @return: the names of the translation memories, for the summary."""
+        lokalize = tmmigration.lokalize_databases(self.lokalize_tm_dir)
+        poedit = self._poedit_tm_exists()
+        if not (lokalize or poedit):
+            return []
+        command = helperprocess.command('virtaal.support.tmmigration') + [
+            self.config["tmdb"],
+            self.main_controller.lang_controller.target_lang.code,
+        ]
+        names = []
+        for filename in lokalize:
+            command += ['--lokalize', filename]
+            names.append(
                 _("Lokalize's Translation Memory: %(database_name)s")
                 % {"database_name": path.basename(filename)}
             )
+        if poedit:
+            command += ['--poedit', self.poedit_tm_dir]
+            # l10n: An item in the Migration Assistant's list of the
+            # translation memories it imports from other translation tools
+            names.append(_("Poedit's Translation Memory"))
+        try:
+            process = subprocess.Popen(command, stdout=subprocess.PIPE, env=helperprocess.env())
+        except OSError as e:
+            logging.warning("Can't import the translation memories of other tools: %s", e)
+            return []
+        process.sources = lokalize + ([self.poedit_tm_dir] if poedit else [])
+        GLib.timeout_add(500, self._check_tm_import, process)
+        return names
+
+    def _check_tm_import(self, process):
+        if process.poll() is None:
+            return True
+        self._tm_imported(process)
+        return False
+
+    def _tm_imported(self, process):
+        """Say what the import in C{process} added, and what failed."""
+        output = process.stdout.read()
+        process.stdout.close()
+        try:
+            report = json.loads(output) if process.returncode == 0 else None
+        except ValueError:
+            report = None
+        if report is None:
+            logging.warning(
+                "The import of other tools' translation memories stopped (exit status %s)",
+                process.returncode,
+            )
+            report = {"added": 0, "imported": [], "failed": process.sources}
+        view = self.main_controller.view
+        notices = []
+        unread = len(report["failed"]) + bool(report.get("poedit_unreadable"))
+        if unread < len(process.sources):
+            notices.append(
+                ngettext(
+                    # l10n: After the Migration Assistant imported Lokalize's
+                    # and Poedit's translation memories
+                    'Added %(count)d translation to the translation memory.',
+                    'Added %(count)d translations to the translation memory.',
+                    report["added"],
+                )
+                % {'count': report["added"]}
+            )
+        if report.get("poedit_unreadable"):
+            notices.append(self.poedit_tm_hint())
+        if notices:
+            view.show_info_notice('\n\n'.join(notices))
+        if report["failed"]:
+            view.show_error_dialog(
+                message='\n'.join(
+                    _("Couldn't import '%(file)s' into the translation memory.")
+                    % {'file': path.basename(filename)}
+                    for filename in report["failed"]
+                )
+            )
+        if report["added"]:
+            self._tell_tm()

@@ -568,7 +568,11 @@ class AutoCompletor:
                 # place of the typed text.
                 suggestion = {'text': completed_word, 'offset': insert_offset, 'typed': len(typed)}
 
+            edits = getattr(textbox, 'edit_count', None)
+
             def suggest_completion():
+                if getattr(textbox, 'edit_count', None) != edits:
+                    return False  # typed on, or another unit
                 textbox.handler_block(self._textbox_insert_ids[textbox])
                 textbox.suggestion = suggestion
                 textbox.handler_unblock(self._textbox_insert_ids[textbox])

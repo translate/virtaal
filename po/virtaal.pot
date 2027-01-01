@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.1.0-dev0\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2027-01-01 00:54+0000\n"
+"POT-Creation-Date: 2027-01-01 16:32+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1520,19 +1520,14 @@ msgstr ""
 msgid "The following items were migrated:"
 msgstr ""
 
-#. l10n: Also at the end of the Migration Assistant's
-#. summary, for Lokalize's and Poedit's translations
-#. l10n: After File > Import into Translation Memory: how
-#. many translations the translation memory did not have yet
-#: virtaal/plugins/migration.py virtaal/plugins/tm/tmview.py
-#, python-format
-msgid "Added %(count)d translation to the translation memory."
-msgid_plural "Added %(count)d translations to the translation memory."
-msgstr[0] ""
-msgstr[1] ""
-
 #: virtaal/plugins/migration.py
 msgid "Migration completed"
+msgstr ""
+
+#. l10n: The Migration Assistant's summary, when it found
+#. Lokalize's or Poedit's translation memory but no settings
+#: virtaal/plugins/migration.py
+msgid "Importing translation memories"
 msgstr ""
 
 #: virtaal/plugins/migration.py
@@ -1541,6 +1536,12 @@ msgstr ""
 
 #: virtaal/plugins/migration.py
 msgid "Nothing migrated"
+msgstr ""
+
+#. l10n: In the Migration Assistant's summary, before the
+#. list of Lokalize's and Poedit's translation memories
+#: virtaal/plugins/migration.py
+msgid "Importing these translation memories. Virtaal tells you when it's done:"
 msgstr ""
 
 #. l10n: Use Poedit's own translation of its menu names where it
@@ -1556,12 +1557,6 @@ msgstr ""
 msgid "Poedit settings"
 msgstr ""
 
-#. l10n: An item in the Migration Assistant's list of what it
-#. brought over from other translation tools
-#: virtaal/plugins/migration.py
-msgid "Poedit's Translation Memory"
-msgstr ""
-
 #: virtaal/plugins/migration.py
 msgid "Lokalize settings"
 msgstr ""
@@ -1569,6 +1564,28 @@ msgstr ""
 #: virtaal/plugins/migration.py
 #, python-format
 msgid "Lokalize's Translation Memory: %(database_name)s"
+msgstr ""
+
+#. l10n: An item in the Migration Assistant's list of the
+#. translation memories it imports from other translation tools
+#: virtaal/plugins/migration.py
+msgid "Poedit's Translation Memory"
+msgstr ""
+
+#. l10n: After the Migration Assistant imported Lokalize's
+#. and Poedit's translation memories
+#. l10n: After File > Import into Translation Memory: how
+#. many translations the translation memory did not have yet
+#: virtaal/plugins/migration.py virtaal/plugins/tm/tmview.py
+#, python-format
+msgid "Added %(count)d translation to the translation memory."
+msgid_plural "Added %(count)d translations to the translation memory."
+msgstr[0] ""
+msgstr[1] ""
+
+#: virtaal/plugins/migration.py virtaal/plugins/tm/tmview.py
+#, python-format
+msgid "Couldn't import '%(file)s' into the translation memory."
 msgstr ""
 
 #: virtaal/plugins/spellchecker.py
@@ -2021,11 +2038,6 @@ msgid "Skipped %(count)d row that couldn't be read."
 msgid_plural "Skipped %(count)d rows that couldn't be read."
 msgstr[0] ""
 msgstr[1] ""
-
-#: virtaal/plugins/tm/tmview.py
-#, python-format
-msgid "Couldn't import '%(file)s' into the translation memory."
-msgstr ""
 
 #: virtaal/plugins/tm/tmview.py
 #, python-format

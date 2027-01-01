@@ -13,7 +13,8 @@ on:
   schedule:
     # Off the hour: GitHub delays top-of-hour schedules most. A run that
     # still starts in the macOS runners' busy hours skips macOS (see
-    # timeouts below).
+    # timeouts below). On the first Saturday of the month it is the long
+    # run instead, macOS included (see timeouts below).
     - cron: "23 1 * * *"
   workflow_dispatch:
     inputs:
@@ -71,6 +72,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
+      duration: ${{ steps.minutes.outputs.duration }}
       sweep: ${{ steps.minutes.outputs.sweep }}
       random: ${{ steps.minutes.outputs.random }}
       macos: ${{ steps.macos.outputs.run }}
@@ -79,11 +81,22 @@ jobs:
     steps:
       - id: minutes
         env:
-          DURATION_SECONDS: ${{ inputs.duration_seconds || 600 }}
+          EVENT: ${{ github.event_name }}
+          REQUESTED_SECONDS: ${{ inputs.duration_seconds || 600 }}
           # The macOS random part's limit, so a long sweep holds one of
           # the few shared macOS runners for about 75 minutes, not 6 hours.
           MACOS_MAX_SECONDS: 600
+          # The first Saturday's scheduled run: the longest a job allows,
+          # on every platform. macOS runners are quiet at weekends, so
+          # its random part isn't capped then.
+          MONTHLY_SECONDS: 16800
         run: |
+          DURATION_SECONDS=$REQUESTED_SECONDS
+          if [ "$EVENT" = schedule ] && [ "$(date -u +%u)" -eq 6 ] && [ $(( 10#$(date -u +%d) )) -le 7 ]; then
+            DURATION_SECONDS=$MONTHLY_SECONDS
+            MACOS_MAX_SECONDS=$MONTHLY_SECONDS
+            echo "::notice::First Saturday of the month: the long run, $MONTHLY_SECONDS s on every platform"
+          fi
           case "$DURATION_SECONDS" in
             *[!0-9]*) ;;
             *[1-9]*) ok=1 ;;
@@ -97,6 +110,7 @@ jobs:
           cap() { echo $(( $1 < 360 ? $1 : 360 )); }
           echo "sweep=$(cap $(( 80 + minutes )))" >> "$GITHUB_OUTPUT"
           echo "random=$(cap $(( 20 + minutes )))" >> "$GITHUB_OUTPUT"
+          echo "duration=$DURATION_SECONDS" >> "$GITHUB_OUTPUT"
           macos_seconds=$MACOS_MAX_SECONDS
           if [ "${#DURATION_SECONDS}" -le 6 ] && [ $(( 10#$DURATION_SECONDS )) -lt "$MACOS_MAX_SECONDS" ]; then
             macos_seconds=$(( 10#$DURATION_SECONDS ))
@@ -192,7 +206,7 @@ jobs:
             --results fuzz-results
         env:
           PYTHONFAULTHANDLER: "1"
-          DURATION_SECONDS: ${{ inputs.duration_seconds || 600 }}
+          DURATION_SECONDS: ${{ needs.timeouts.outputs.duration }}
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Upload fuzz results
@@ -262,7 +276,7 @@ jobs:
             --results fuzz-results
         env:
           PYTHONFAULTHANDLER: "1"
-          DURATION_SECONDS: ${{ inputs.duration_seconds || 600 }}
+          DURATION_SECONDS: ${{ needs.timeouts.outputs.duration }}
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Upload fuzz results
@@ -367,7 +381,7 @@ jobs:
           FUZZ_PLATFORM: fedora
           FATAL_CRITICALS: ${{ inputs.fedora_fatal_criticals || false }}
           PYTHONFAULTHANDLER: "1"
-          DURATION_SECONDS: ${{ inputs.duration_seconds || 600 }}
+          DURATION_SECONDS: ${{ needs.timeouts.outputs.duration }}
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Upload fuzz results
@@ -537,7 +551,7 @@ jobs:
           python devsupport/testing/fuzz/fuzz_ui.py --duration-seconds $env:DURATION_SECONDS --results fuzz-results
         env:
           PYTHONFAULTHANDLER: "1"
-          DURATION_SECONDS: ${{ inputs.duration_seconds || 600 }}
+          DURATION_SECONDS: ${{ needs.timeouts.outputs.duration }}
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Upload fuzz results
@@ -570,7 +584,7 @@ jobs:
       - name: Add this run to the record
         env:
           FUZZ_JOBS: ${{ toJSON(needs) }}
-          DURATION_SECONDS: ${{ inputs.duration_seconds || 600 }}
+          DURATION_SECONDS: ${{ needs.timeouts.outputs.duration }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"

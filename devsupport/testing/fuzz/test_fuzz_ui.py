@@ -72,6 +72,40 @@ def test_a_case_without_an_end_is_unfinished(tmp_path):
     assert cases[0]['elapsed'] is None and not finished
 
 
+def test_truncated_result_records_a_crash_and_restarts_after_the_case(tmp_path, monkeypatch):
+    path = tmp_path / 'r.jsonl'
+    begin = {'event': 'begin', 'sweep': 'search'}
+    end = {'event': 'end', 'elapsed': 0.1}
+    _events(path, dict(begin, case='a'), end, dict(begin, case='b'))
+    with path.open('a', encoding='utf-8') as f:
+        f.write('{"event": "problem", "detail": "unfinished')
+
+    def run_child(args, env, outdir, name, debugger, limit):
+        skip = json.loads(Path(args[args.index('--skip-file') + 1]).read_text(encoding='utf-8'))
+        if skip:
+            assert skip == [['search', 'a'], ['search', 'b']]
+            _events(path, dict(begin, case='c'), end, {'event': 'done'})
+        return fuzz_ui.parse_child(path, 'child stopped')
+
+    monkeypatch.setattr(fuzz_ui, 'run_child', run_child)
+    monkeypatch.setattr(fuzz_ui, 'KNOWN_BUGS', [])
+    cases = fuzz_ui.run_section('search', {}, tmp_path, None, 'linux')
+    assert [case['case'] for case in cases] == ['a', 'b', 'c']
+    assert not cases[0]['problems'] and not cases[2]['problems']
+    (problem,) = cases[1]['problems']
+    assert problem['kind'] == 'crash'
+    assert 'child stopped' in problem['detail']
+
+
+def test_truncated_stderr_marker_keeps_the_previous_warning(tmp_path):
+    begin = {'event': 'begin', 'sweep': 'search', 'case': 'a'}
+    path = _events(tmp_path / 'r.jsonl', begin)
+    stderr = '\n'.join([_marker(**begin), 'Gtk-WARNING **: odd', record.STDERR_MARKER + '{"ev'])
+    cases, finished, _ = fuzz_ui.parse_child(path, stderr)
+    assert not finished
+    assert cases[0]['problems'][0]['kind'] == 'glib-warning'
+
+
 def test_died_in_tells_a_timeout_from_a_crash():
     begun = _marker(event='begin', sweep='s', case='a')
     assert fuzz_ui.died_in([], begun + '\nTimeout (0:01:00)!\nThread 0x1')['kind'] == 'timeout'

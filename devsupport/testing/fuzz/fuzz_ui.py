@@ -196,7 +196,14 @@ def parse_child(results_path, stderr):
     if os.path.exists(results_path):
         with open(results_path, encoding='utf-8') as f:
             for line in f:
-                event = json.loads(line)
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError as error:
+                    # The child may have died mid-write. Keep its completed
+                    # cases and let the caller handle the unfinished one.
+                    stderr += '\nInvalid child result: %s' % error
+                    finished = False
+                    break
                 if event['event'] == 'begin':
                     open_case = {
                         'sweep': event['sweep'],
@@ -219,7 +226,12 @@ def parse_child(results_path, stderr):
     current = None
     for line in stderr.splitlines():
         if line.startswith(STDERR_MARKER):
-            event = json.loads(line[len(STDERR_MARKER) :])
+            try:
+                event = json.loads(line[len(STDERR_MARKER) :])
+            except json.JSONDecodeError:
+                # A partial marker cannot reliably identify the next case.
+                current = None
+                continue
             if event['event'] == 'begin':
                 current = by_key.get((event['sweep'], event['case']))
             elif event['event'] == 'end':

@@ -48,7 +48,11 @@ from translate.misc.xml_helpers import getXMLlang, getXMLspace
 from translate.search.lshtein import LevenshteinComparer
 from translate.storage import tmx
 
-from virtaal.support import inlinecodes, shareddb
+from virtaal.support import (
+    inlinecodes,
+    shareddb,
+    tmx_compat,  # noqa: F401 - applies its patch on import
+)
 from virtaal.support.abstraction import abstract, adapt
 
 logger = logging.getLogger(__name__)

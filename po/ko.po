@@ -2793,6 +2793,12 @@ msgstr "배치 가능 요소 강조 및 삽입"
 msgid "Many plugins and options for customization"
 msgstr "많은 플러그인과 사용자 지정을 위한 옵션을 제공합니다"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "이름:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "누락된 언어 추가(_A)..."
 

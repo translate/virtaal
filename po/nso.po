@@ -2794,6 +2794,12 @@ msgstr "Go bonagatšwa le go tsenywa ga maemedi"
 msgid "Many plugins and options for customization"
 msgstr "Ditsebišo-koketšo tše dintši le dikgetho tša tlwaetšo"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "Leina:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "_Oketša leleme leo le sego gona..."
 

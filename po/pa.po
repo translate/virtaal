@@ -2730,6 +2730,12 @@ msgstr ""
 msgid "Many plugins and options for customization"
 msgstr "ਕਈ ਪਲੱਗਇਨ ਅਤੇ ਚੋਣਾਂ ਲਈ ਕਸਟਮਾਈਜ਼"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "ਨਾਂ:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "ਗੁੰਮ ਭਾਸ਼ਾ ਸ਼ਾਮਲ ਕਰੋ(_A)..."
 

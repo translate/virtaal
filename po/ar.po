@@ -2632,6 +2632,12 @@ msgstr "إظهار وإدراج المُدرجات"
 msgid "Many plugins and options for customization"
 msgstr "العديد من الملحقات وخيارات التطويع"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "الاسم:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "أ_ضف لغة ناقصة..."
 

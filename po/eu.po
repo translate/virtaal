@@ -2813,6 +2813,12 @@ msgstr "Elementu bereziak nabarmendu eta txertatzea"
 msgid "Many plugins and options for customization"
 msgstr "Hainbat plugin eta pertsonalizatzeko aukerak"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "Izena:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "_Gehitu hizkuntza..."
 

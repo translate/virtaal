@@ -2839,6 +2839,12 @@ msgstr "Ressaltat i inserció de col·locables"
 msgid "Many plugins and options for customization"
 msgstr "Molts connectors i opcions per a la personalització"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "Nom:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "_Afig una llengua absent…"
 

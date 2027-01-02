@@ -2592,3 +2592,10 @@ msgstr "Messa in evidenza è inserzione d’oggetti piazzevule"
 #: virtaal/views/widgets/welcomescreen.py
 msgid "Many plugins and options for customization"
 msgstr "Moduli d’estensione è ozzioni numerosi di persunalizazione"
+
+
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "Nome :"

@@ -2865,6 +2865,12 @@ msgstr "Markering en invoegen van plaatsbare elementen (placeables)"
 msgid "Many plugins and options for customization"
 msgstr "Allerlei plug-ins en opties voor personalisering"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "Naam:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "Ontbrekende taal _toevoegen..."
 

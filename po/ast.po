@@ -2773,6 +2773,12 @@ msgstr "Rescamplar ya inxertar oxetos asitiables"
 msgid "Many plugins and options for customization"
 msgstr "Munchos plugins y opciones de personalización"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "Nome:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "_Amestar idioma ausente..."
 

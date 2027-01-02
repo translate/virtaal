@@ -2764,6 +2764,12 @@ msgstr "Okuyamba nokutasyamu ebikwatirira omwanya"
 msgid "Many plugins and options for customization"
 msgstr "Ebyokujwekamu ne'ntoraana ahabwokutereza nkoku orenda"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "Eiziina:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "_Geita orurimi orurikuburaho..."
 

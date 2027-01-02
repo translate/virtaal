@@ -2757,6 +2757,12 @@ msgstr "Истицање и унос непроменљивих"
 msgid "Many plugins and options for customization"
 msgstr "Многи прикључци и опције ради прилагођавања"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "Име:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "_Додај језик који недостаје…"
 

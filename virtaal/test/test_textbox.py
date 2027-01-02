@@ -386,9 +386,20 @@ class TestTextBox(TestScaffolding):
                     adjustment.set_value(adjustment.get_value())
 
             adjustment.connect('value-changed', on_value_changed)
-            textbox.place_cursor(textbox.buffer.get_char_count())
-            spin(0.05)
             scrolling_to = adjustment.get_upper() - adjustment.get_page_size()
+            # A slow runner can draw the animation's first frame late, or
+            # its last one first: scroll again until a frame lands mid-way.
+            for _attempt in range(5):
+                textbox.buffer.place_cursor(textbox.buffer.get_start_iter())
+                adjustment.set_value(0)
+                spin(0.1)
+                textbox.place_cursor(textbox.buffer.get_char_count())
+                end = time.monotonic() + 1
+                while adjustment.get_value() == 0 and time.monotonic() < end:
+                    Gtk.main_iteration_do(False)
+                    time.sleep(0.002)
+                if 0 < adjustment.get_value() < scrolling_to:
+                    break
             assert 0 < adjustment.get_value() < scrolling_to  # still animating
 
             unmapping.append(True)

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Virtaal 1.0.0-rc1\n"
 "Report-Msgid-Bugs-To: translate-devel@lists.sourceforge.net\n"
-"POT-Creation-Date: 2026-10-13 18:54+0100\n"
+"POT-Creation-Date: 2027-01-02 11:12+0100\n"
 "PO-Revision-Date: 2026-11-26 18:41+0200\n"
 "Last-Translator: khagaroth <khagaroth@gmail.com>\n"
 "Language-Team: NONE\n"
@@ -141,6 +141,12 @@ msgid "_Redo"
 msgstr "Z_novu"
 
 #: share/virtaal/virtaal.ui
+#, fuzzy
+#| msgid "Replace _All"
+msgid "Select _All"
+msgstr "Nahradit _vše"
+
+#: share/virtaal/virtaal.ui
 msgid "_Find…"
 msgstr "_Najít…"
 
@@ -162,7 +168,7 @@ msgstr "Přenést ze zdroje"
 msgid "_Insert Placeable"
 msgstr "_Vložit aktivní řetězec"
 
-#. l10n: More information about placeables: http://translate.sourceforge.net/wiki/virtaal/placeables
+#. l10n: More information about placeables: https://docs.translatehouse.org/projects/virtaal/en/latest/placeables.html
 #: share/virtaal/virtaal.ui
 msgid "P_revious Placeable"
 msgstr "_Předchozí aktivní řetězec"
@@ -244,7 +250,9 @@ msgid "Keyboard _Shortcuts"
 msgstr "_Klávesové zkratky"
 
 #: share/virtaal/virtaal.ui
-msgid "Virtaal Preferences"
+#, fuzzy
+#| msgid "Virtaal Preferences"
+msgid "Preferences"
 msgstr "Nastavení aplikace Virtaal"
 
 #: share/virtaal/virtaal.ui virtaal/views/mainview.py
@@ -375,8 +383,18 @@ msgid "Terminology Files"
 msgstr "Soubory výrazů"
 
 #: share/virtaal/virtaal.ui
-msgid "Add URL"
-msgstr "Přidat adresu"
+#, fuzzy
+#| msgid "Web Look-up"
+msgid "Add Web Look-up"
+msgstr "Vyhledávání na Internetu"
+
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+#, fuzzy
+#| msgid "Name:"
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "Jméno:"
 
 #: share/virtaal/virtaal.ui
 msgid "URL:"
@@ -411,13 +429,6 @@ msgstr "<u>Ukázkový překlad</u>"
 msgid "<u>Cheat Sheet</u>"
 msgstr "<u>Seznam klávesových zkratek</u>"
 
-#. l10n: Only change this URL if there is a translated version in your language, or if the default English is really unsuitable for users in your language
-#: share/virtaal/virtaal.ui virtaal/controllers/welcomescreencontroller.py
-msgid ""
-"https://docs.translatehouse.org/projects/virtaal/en/latest/features.html"
-msgstr ""
-"https://docs.translatehouse.org/projects/virtaal/en/latest/features.html"
-
 #: share/virtaal/virtaal.ui
 msgid "<u>More…</u>"
 msgstr "<u>Ostatní…</u>"
@@ -429,13 +440,6 @@ msgstr "<u>Funkce</u>"
 #: share/virtaal/virtaal.ui
 msgid "<b><big>Getting Started</big></b>"
 msgstr "<b><big>Začínáme</big></b>"
-
-#. l10n: Only change this URL if there is a translated version in your language, or if the default English is really unsuitable for users in your language
-#: share/virtaal/virtaal.ui virtaal/controllers/welcomescreencontroller.py
-msgid ""
-"https://docs.translatehouse.org/projects/virtaal/en/latest/using_virtaal.html"
-msgstr ""
-"https://docs.translatehouse.org/projects/virtaal/en/latest/using_virtaal.html"
 
 #: share/virtaal/virtaal.ui
 msgid "<u>Manual</u>"
@@ -449,13 +453,6 @@ msgstr "https://docs.translatehouse.org/projects/localization-guide/en/"
 #: share/virtaal/virtaal.ui
 msgid "<u>Localization Guide</u>"
 msgstr "<u>Jak překládat</u>"
-
-#. l10n: Only change this URL if there is a translated version in your language, or if the default English is really unsuitable for users in your language
-#: share/virtaal/virtaal.ui virtaal/controllers/welcomescreencontroller.py
-msgid ""
-"https://docs.translatehouse.org/projects/virtaal/en/latest/index.html#contact"
-msgstr ""
-"https://docs.translatehouse.org/projects/virtaal/en/latest/index.html#contact"
 
 #: share/virtaal/virtaal.ui
 msgid "<u>Feedback</u>"
@@ -546,6 +543,26 @@ msgid "XLIFF Translation File"
 msgstr "Překladový soubor XLIFF"
 
 #: devsupport/tmp_strings.py
+#, fuzzy
+#| msgid "Microsoft Translator"
+msgid "Microsoft UI Strings Glossary"
+msgstr "Microsoft Translator"
+
+#: devsupport/tmp_strings.py
+msgid "MultiTerm Termbase"
+msgstr ""
+
+#: devsupport/tmp_strings.py
+msgid "MultiTerm XML Termbase"
+msgstr ""
+
+#: devsupport/tmp_strings.py
+#, fuzzy
+#| msgid "Trados Translation Memory"
+msgid "Trados Studio Translation Memory"
+msgstr "Překladová paměť Trados"
+
+#: devsupport/tmp_strings.py
 msgid "SDL XLIFF Translation File"
 msgstr "Překladový soubor XLIFF SDL"
 
@@ -600,10 +617,11 @@ msgstr ""
 "zábavnější a zároveň pomohl zlepšit kvalitu překladu."
 
 #: share/metainfo/io.github.translate.Virtaal.metainfo.xml.in
+#: virtaal/views/widgets/aboutdialog.py
 msgid ""
-"The initial focus is on software translation (localization or l10n), but is "
-"definitely meant to be useful as a general purpose tool for Computer Aided "
-"Translation (CAT)."
+"The initial focus is on software translation (localization or l10n), but we "
+"definitely intend it to be useful as a general purpose tool for Computer "
+"Aided Translation (CAT)."
 msgstr ""
 "V současnosti se zaměřujeme na překlady programů (lokalizace, l10n), ale "
 "máme v plánu z něj udělat univerzální nástroj pro počítačem podporovaný "
@@ -967,9 +985,12 @@ msgstr ""
 "\n"
 "Zkuste otevřít jiný soubor."
 
-#: virtaal/controllers/maincontroller.py virtaal/views/mainview.py
-msgid "Save"
-msgstr "Uložit"
+#. l10n: Window title of the file chooser
+#: virtaal/controllers/maincontroller.py
+#, fuzzy
+#| msgid "Save As…"
+msgid "Save As"
+msgstr "Uložit jako…"
 
 #: virtaal/controllers/maincontroller.py
 #, python-format
@@ -983,6 +1004,7 @@ msgstr ""
 "Zkuste ho uložit do jiného umístění."
 
 #: virtaal/controllers/maincontroller.py
+#: virtaal/plugins/terminology/models/localfile/localfileview.py
 #, python-format
 msgid ""
 "Could not save file.\n"
@@ -998,6 +1020,7 @@ msgstr ""
 "Zkuste ho uložit do jiného umístění."
 
 #: virtaal/controllers/maincontroller.py
+#: virtaal/plugins/terminology/models/localfile/localfileview.py
 #, python-format
 msgid ""
 "Could not save file.\n"
@@ -1183,6 +1206,60 @@ msgstr "Zástupné řetězce (Drupal)"
 msgid "Placeholders in Drupal strings"
 msgstr "Zástupné řetězce v Drupal řetězcích"
 
+#: virtaal/controllers/placeablescontroller.py
+#, fuzzy
+#| msgid "Placeholders (Drupal)"
+msgid "Placeholders (brace)"
+msgstr "Zástupné řetězce (Drupal)"
+
+#: virtaal/controllers/placeablescontroller.py
+#, fuzzy, python-brace-format
+#| msgid "Placeholders in Python strings"
+msgid "Placeholders such as {name} in Python, C# and Perl strings"
+msgstr "Zástupné řetězce v Python řetězcích"
+
+#: virtaal/controllers/placeablescontroller.py
+#, fuzzy
+#| msgid "Placeholders (Qt)"
+msgid "Placeholders (.NET)"
+msgstr "Zástupné řetězce (Qt)"
+
+#: virtaal/controllers/placeablescontroller.py
+msgid "Format items such as {0:N2} in .NET strings"
+msgstr ""
+
+#: virtaal/controllers/placeablescontroller.py
+#, fuzzy
+#| msgid "Placeholders (Drupal)"
+msgid "Placeholders (Apple)"
+msgstr "Zástupné řetězce (Drupal)"
+
+#: virtaal/controllers/placeablescontroller.py
+#, fuzzy
+#| msgid "Placeholders in Drupal strings"
+msgid "Placeholders such as %@ in Apple strings"
+msgstr "Zástupné řetězce v Drupal řetězcích"
+
+#: virtaal/controllers/placeablescontroller.py
+#, fuzzy
+#| msgid "Placeholders (Qt)"
+msgid "Placeholders (Ruby)"
+msgstr "Zástupné řetězce (Qt)"
+
+#: virtaal/controllers/placeablescontroller.py
+#, fuzzy, python-brace-format
+#| msgid "Placeholders used in \"printf\" strings"
+msgid "Placeholders such as %{name} in Ruby strings"
+msgstr "Zástupné řetězce používané v \"printf\" řetězcích"
+
+#: virtaal/controllers/placeablescontroller.py
+msgid "Variables (shell)"
+msgstr ""
+
+#: virtaal/controllers/placeablescontroller.py
+msgid "Variables such as $HOME in shell strings"
+msgstr ""
+
 #. l10n: this refers to updating a file to a new template (POT file)
 #: virtaal/controllers/storecontroller.py
 msgid "File Updated"
@@ -1208,6 +1285,12 @@ msgstr "Přeloženo"
 msgid "Reviewed"
 msgstr "Zkontrolováno"
 
+#. l10n: %s lists the settings by the names they have in the settings files.
+#: virtaal/main.py
+#, python-format
+msgid "Some settings were invalid, so Virtaal used their defaults instead: %s"
+msgstr ""
+
 #: virtaal/models/storemodel.py
 msgid ""
 "The file does not exist, or Virtaal can't reach it from its Flatpak sandbox. "
@@ -1229,9 +1312,63 @@ msgstr "Nejedná se o platný soubor."
 msgid "All"
 msgstr "Vše"
 
+#. l10n: A navigation mode: moves between the untranslated and fuzzy messages of the translation priority levels chosen
+#: virtaal/modes/prioritymode.py
+msgid "Priority"
+msgstr ""
+
+#. l10n: A priority level in the Priority navigation mode, and its progress in this file: e.g. "Level 1 (40/52)"
+#: virtaal/modes/prioritymode.py
+#, python-format
+msgid "%(name)s (%(translated)d/%(total)d)"
+msgstr ""
+
+#. l10n: No file of translation priority levels was found for this file
+#: virtaal/modes/prioritymode.py
+#, fuzzy
+#| msgid "Java Properties File"
+msgid "No Priority File"
+msgstr "Soubor Java properties"
+
+#: virtaal/modes/prioritymode.py
+msgid "Load Priority File…"
+msgstr ""
+
+#. l10n: This is the button where the user can select units by translation priority
+#: virtaal/modes/prioritymode.py
+#, fuzzy
+#| msgid "Select States"
+msgid "Select Priorities"
+msgstr "Výběr stavů"
+
+#: virtaal/modes/prioritymode.py
+#, fuzzy
+#| msgid "Choose a Translation File"
+msgid "Choose a Priority File"
+msgstr "Zvolte soubor překladu"
+
+#: virtaal/modes/prioritymode.py
+#, fuzzy
+#| msgid "Terminology Files"
+msgid "Priority Files"
+msgstr "Soubory výrazů"
+
+#: virtaal/modes/prioritymode.py
+#: virtaal/plugins/terminology/models/localfile/localfileview.py
+#: virtaal/views/mainview.py
+msgid "All Files"
+msgstr "Všechny soubory"
+
 #: virtaal/modes/qualitycheckmode.py
 msgid "Quality Checks"
 msgstr "Kontroly kvality"
+
+#. l10n: A quality check in the filter menu. %(check)s is the
+#. name of the check, %(count)d the number of units failing it
+#: virtaal/modes/qualitycheckmode.py
+#, python-format
+msgid "%(check)s (%(count)d)"
+msgstr ""
 
 #. l10n: This is the button where the user can select units by failing quality checks
 #: virtaal/modes/qualitycheckmode.py
@@ -1278,6 +1415,13 @@ msgstr "Nahradit"
 #: virtaal/modes/searchmode.py
 msgid "Replace _All"
 msgstr "Nahradit _vše"
+
+#. l10n: %s is the reason, in English, such as "missing ), unterminated subpattern"
+#: virtaal/modes/searchmode.py
+#, fuzzy, python-format
+#| msgid "_Regular expression"
+msgid "Invalid regular expression: %s"
+msgstr "_Regulární výraz"
 
 #: virtaal/modes/workflowmode.py
 msgid "Workflow"
@@ -1418,6 +1562,24 @@ msgstr "Adresa"
 msgid "Quote Query"
 msgstr "Uzavřít dotaz do uvozovek"
 
+#: virtaal/plugins/lookup/models/weblookup.py
+msgid "The URL must start with http:// or https://."
+msgstr ""
+
+#. l10n: Keep %(percent)s, %(escaped)s and %(query)s as they are.
+#: virtaal/plugins/lookup/models/weblookup.py
+#, python-format
+msgid ""
+"Write a literal %(percent)s as %(escaped)s, and use %(query)s for the "
+"selected text."
+msgstr ""
+
+#. l10n: Keep %(query)s as it is: the URL's place for the selected text.
+#: virtaal/plugins/lookup/models/weblookup.py
+#, python-format
+msgid "Without %(query)s the look-up always opens the same page."
+msgstr ""
+
 #. l10n: "virtaal-" is a literal prefix - leave it untranslated
 #: virtaal/plugins/lookup/models/weblookup.py
 msgid "Names starting with \"virtaal-\" are reserved."
@@ -1455,6 +1617,14 @@ msgstr "Byly přeneseny následující položky:"
 msgid "Migration completed"
 msgstr "Přenos nastavení dokončen"
 
+#. l10n: The Migration Assistant's summary, when it found
+#. Lokalize's or Poedit's translation memory but no settings
+#: virtaal/plugins/migration.py
+#, fuzzy
+#| msgid "A translation memory server"
+msgid "Importing translation memories"
+msgstr "Server překladové paměti"
+
 #: virtaal/plugins/migration.py
 msgid "Virtaal was not able to migrate any settings or data"
 msgstr "Přenos nastavení ani dat se nezdařil"
@@ -1462,6 +1632,21 @@ msgstr "Přenos nastavení ani dat se nezdařil"
 #: virtaal/plugins/migration.py
 msgid "Nothing migrated"
 msgstr "Nebyla přenesena žádná nastavení"
+
+#. l10n: In the Migration Assistant's summary, before the
+#. list of Lokalize's and Poedit's translation memories
+#: virtaal/plugins/migration.py
+msgid "Importing these translation memories. Virtaal tells you when it's done:"
+msgstr ""
+
+#. l10n: Use Poedit's own translation of its menu names where it
+#. has one; the last one is Virtaal's File menu item.
+#: virtaal/plugins/migration.py
+msgid ""
+"Poedit's translation memory can't be imported directly. In Poedit, choose "
+"Preferences > Translation Memory > Manage… > Export to TMX…, then add that "
+"file in Virtaal with File > Import into Translation Memory…"
+msgstr ""
 
 #: virtaal/plugins/migration.py
 msgid "Poedit settings"
@@ -1475,6 +1660,32 @@ msgstr "Nastavení Localize"
 #, python-format
 msgid "Lokalize's Translation Memory: %(database_name)s"
 msgstr "Překladová paměť Lokalize: %(database_name)s"
+
+#. l10n: An item in the Migration Assistant's list of the
+#. translation memories it imports from other translation tools
+#: virtaal/plugins/migration.py
+#, fuzzy
+#| msgid "Wordfast Translation Memory"
+msgid "Poedit's Translation Memory"
+msgstr "Překladová paměť Wordfast"
+
+#. l10n: After the Migration Assistant imported Lokalize's
+#. and Poedit's translation memories
+#. l10n: After File > Import into Translation Memory: how
+#. many translations the translation memory did not have yet
+#: virtaal/plugins/migration.py virtaal/plugins/tm/tmview.py
+#, fuzzy, python-format
+#| msgid "Translation reuse (translation memory)"
+msgid "Added %(count)d translation to the translation memory."
+msgid_plural "Added %(count)d translations to the translation memory."
+msgstr[0] "Znovuvyužití překladů (překladová paměť)"
+msgstr[1] "Znovuvyužití překladů (překladová paměť)"
+msgstr[2] "Znovuvyužití překladů (překladová paměť)"
+
+#: virtaal/plugins/migration.py virtaal/plugins/tm/tmview.py
+#, python-format
+msgid "Couldn't import '%(file)s' into the translation memory."
+msgstr ""
 
 #: virtaal/plugins/spellchecker.py
 msgid "Spell Checker"
@@ -1522,12 +1733,18 @@ msgid "Add Term \"%(selection)s\"…"
 msgstr "Přidat výraz „%(selection)s“…"
 
 #: virtaal/plugins/terminology/models/localfile/localfileview.py
+#: virtaal/plugins/tm/localtmdialog.py
 msgid "File"
 msgstr "Soubor"
 
 #: virtaal/plugins/terminology/models/localfile/localfileview.py
 msgid "Extendable"
 msgstr "Rozšiřitelný"
+
+#. l10n: Shown over a terminology file that new terms can't be saved to
+#: virtaal/plugins/terminology/models/localfile/localfileview.py
+msgid "This glossary can't be changed"
+msgstr ""
 
 #: virtaal/plugins/terminology/models/localfile/localfileview.py
 msgid "Add Files"
@@ -1538,10 +1755,14 @@ msgstr "Přidat soubory"
 msgid "All Supported Files"
 msgstr "Všechny podporované soubory"
 
+#. l10n: Shown when a Trados MultiTerm termbase (.sdltb) can't be
+#. read. MultiTerm XML is the name of MultiTerm's export format.
 #: virtaal/plugins/terminology/models/localfile/localfileview.py
-#: virtaal/views/mainview.py
-msgid "All Files"
-msgstr "Všechny soubory"
+msgid ""
+"Virtaal can only read this termbase with the access-parser Python module, "
+"which is not installed. In MultiTerm, export the termbase as MultiTerm XML "
+"and add that file instead."
+msgstr ""
 
 #: virtaal/plugins/terminology/models/localfile/localfileview.py
 #, python-format
@@ -1583,6 +1804,17 @@ msgstr "<b>%s</b>"
 msgid "Existing translations: %(translations)s"
 msgstr "Existující překlady: %(translations)s"
 
+#. l10n: A terminology source: the terms Microsoft uses in its software
+#: virtaal/plugins/terminology/models/microsoft.py
+#, fuzzy
+#| msgid "Microsoft Translator"
+msgid "Microsoft Terminology"
+msgstr "Microsoft Translator"
+
+#: virtaal/plugins/terminology/models/microsoft.py
+msgid "The terms used in Microsoft's software, in your language"
+msgstr ""
+
 #: virtaal/plugins/terminology/models/pontoon.py
 msgid "Mozilla Pontoon"
 msgstr "Mozilla Pontoon"
@@ -1606,6 +1838,139 @@ msgstr "Překladová paměť"
 #: virtaal/plugins/tm/__init__.py
 msgid "Translation memory suggestions"
 msgstr "Návrhy z překladové paměti"
+
+#: virtaal/plugins/tm/localtmdialog.py
+#, fuzzy
+#| msgid "Base translation store"
+msgid "Earlier translations (file not recorded)"
+msgstr "Základní překladové úložiště"
+
+#: virtaal/plugins/tm/localtmdialog.py
+#, fuzzy
+#| msgid "Save"
+msgid "Saved"
+msgstr "Uložit"
+
+#: virtaal/plugins/tm/localtmdialog.py
+msgid "Imported"
+msgstr ""
+
+#. l10n: A link in the Local Translation Memory window to the page where
+#. Microsoft offers its translations of its software for download, to
+#. import with File > Import into Translation Memory
+#: virtaal/plugins/tm/localtmdialog.py
+msgid "Get Microsoft's UI strings glossaries"
+msgstr ""
+
+#: virtaal/plugins/tm/localtmdialog.py virtaal/plugins/tm/tmview.py
+#, fuzzy
+#| msgid "Remote TM"
+msgid "_Remove"
+msgstr "Vzdálená TM"
+
+#. l10n: Saves every translation of the selected language pairs as TMX
+#: virtaal/plugins/tm/localtmdialog.py
+#, fuzzy
+#| msgid "Export"
+msgid "Export _All…"
+msgstr "Exportovat"
+
+#. l10n: Saves the selected files' translations as TMX
+#: virtaal/plugins/tm/localtmdialog.py
+#, fuzzy
+#| msgid "Export failed"
+msgid "Export _Selected…"
+msgstr "Export se nezdařil"
+
+#: virtaal/plugins/tm/localtmdialog.py virtaal/views/mainview.py
+#: virtaal/views/widgets/selectdialog.py
+msgid "_Close"
+msgstr "_Zavřít"
+
+#. l10n: Shows the exported file in the file manager (Finder, Explorer)
+#: virtaal/plugins/tm/localtmdialog.py
+msgid "Show in _Folder"
+msgstr ""
+
+#: virtaal/plugins/tm/localtmdialog.py
+msgid "Languages"
+msgstr "Jazyky"
+
+#: virtaal/plugins/tm/localtmdialog.py
+#, fuzzy
+#| msgid "Translation Tool"
+msgid "Translations"
+msgstr "Překladatelský nástroj"
+
+#: virtaal/plugins/tm/localtmdialog.py
+msgid "Last updated"
+msgstr ""
+
+#. l10n: Column heading: how a file came into the translation
+#. memory, "Saved" (by saving it) or "Imported"
+#: virtaal/plugins/tm/localtmdialog.py
+msgid "Type"
+msgstr ""
+
+#: virtaal/plugins/tm/localtmdialog.py
+#, fuzzy
+#| msgid "Local Translation Memory"
+msgid "Couldn't read the local translation memory."
+msgstr "Místní překladová paměť"
+
+#. l10n: A file in the translation memory that is no longer on disk
+#: virtaal/plugins/tm/localtmdialog.py
+#, python-format
+msgid "%(file)s (file not found)"
+msgstr ""
+
+#. l10n: %(file)s is a file name, or "Earlier translations (file not recorded)"
+#: virtaal/plugins/tm/localtmdialog.py
+#, python-format
+msgid "Remove %(count)d translation from '%(file)s'?"
+msgid_plural "Remove %(count)d translations from '%(file)s'?"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. l10n: Several files are selected in the list; %(count)d is
+#. how many translations they added together
+#: virtaal/plugins/tm/localtmdialog.py
+#, python-format
+msgid "Remove %(count)d translation from the selected files?"
+msgid_plural "Remove %(count)d translations from the selected files?"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: virtaal/plugins/tm/localtmdialog.py virtaal/plugins/tm/tmview.py
+#, fuzzy
+#| msgid "Translation reuse (translation memory)"
+msgid "Translations another file also added stay in the translation memory."
+msgstr "Znovuvyužití překladů (překladová paměť)"
+
+#: virtaal/plugins/tm/localtmdialog.py virtaal/plugins/tm/tmview.py
+#, fuzzy, python-format
+#| msgid "Couldn't open '%(file)s': %(reason)s"
+msgid "Couldn't remove '%(file)s' from the translation memory."
+msgstr "Nepodařilo se otevřít soubor '%(file)s': %(reason)s"
+
+#: virtaal/plugins/tm/localtmdialog.py
+#, fuzzy
+#| msgid "Wordfast Translation Memory"
+msgid "Export Translation Memory"
+msgstr "Překladová paměť Wordfast"
+
+#: virtaal/plugins/tm/localtmdialog.py
+#, fuzzy, python-format
+#| msgid "Couldn't open '%(file)s'."
+msgid "Couldn't export the translation memory to '%(file)s'."
+msgstr "Nepodařilo se otevřít soubor '%(file)s'."
+
+#: virtaal/plugins/tm/localtmdialog.py
+#, python-format
+msgid "Exported the translation memory to '%(file)s'."
+msgstr ""
 
 #. l10n: Try to keep this as short as possible.
 #: virtaal/plugins/tm/models/amagama.py
@@ -1638,6 +2003,17 @@ msgstr "Předchozí překlady z právě otevřeného souboru"
 msgid "This file"
 msgstr "Tento soubor"
 
+#. l10n: Try to keep this as short as possible. Feel free to transliterate.
+#: virtaal/plugins/tm/models/deepl.py
+msgid "DeepL"
+msgstr ""
+
+#: virtaal/plugins/tm/models/deepl.py
+#, fuzzy
+#| msgid "Unreviewed machine translations from Apertium"
+msgid "Unreviewed machine translations from DeepL"
+msgstr "Nekontrolované strojové překlady překladové služby Apertium"
+
 #. l10n: The name of Google Translate in your language (translated in most languages). See http://translate.google.com/
 #: virtaal/plugins/tm/models/google_translate.py
 msgid "Google Translate"
@@ -1659,6 +2035,35 @@ msgstr "Dříve provedené překlady"
 #: virtaal/plugins/tm/models/localtm.py
 msgid "Local TM"
 msgstr "Místní TM"
+
+#. l10n: The name of Microsoft's translation service. See https://www.microsoft.com/translator
+#: virtaal/plugins/tm/models/microsoft_translator.py
+msgid "Microsoft Translator"
+msgstr "Microsoft Translator"
+
+#: virtaal/plugins/tm/models/microsoft_translator.py
+msgid "Unreviewed machine translations from Microsoft Translator"
+msgstr ""
+"Nekontrolované strojové překlady z překladové služby Microsoft Translator"
+
+#. l10n: The Azure region of the user's Translator resource, such as westeurope
+#: virtaal/plugins/tm/models/microsoft_translator.py
+#, fuzzy
+#| msgid "N_avigation:"
+msgid "_Region:"
+msgstr "P_rocházení:"
+
+#. l10n: First in the list of Azure regions: for a Translator resource whose region is Global
+#: virtaal/plugins/tm/models/microsoft_translator.py
+#, fuzzy
+#| msgid "Global"
+msgid "(Global)"
+msgstr "Globální"
+
+#. l10n: Try to keep this as short as possible. Feel free to transliterate.
+#: virtaal/plugins/tm/models/microsoft_translator.py
+msgid "Microsoft"
+msgstr "Microsoft"
 
 #. l10n: Try to keep this as short as possible. Feel free to transliterate in CJK languages for vertical display optimization.
 #: virtaal/plugins/tm/models/moses.py
@@ -1682,6 +2087,33 @@ msgstr "Server překladové paměti"
 msgid "Remote TM"
 msgstr "Vzdálená TM"
 
+#. l10n: The name or IP address of the translation memory server
+#: virtaal/plugins/tm/models/remotetm.py
+msgid "_Host:"
+msgstr ""
+
+#: virtaal/plugins/tm/models/remotetm.py
+msgid "_Port:"
+msgstr ""
+
+#. l10n: What the translation memory server prints when it starts
+#: virtaal/plugins/tm/models/remotetm.py
+msgid "_Token:"
+msgstr ""
+
+#. l10n: Shows the token's characters instead of dots
+#: virtaal/plugins/tm/models/remotetm.py
+msgid "_Show token"
+msgstr ""
+
+#. l10n: A submenu of the target's context menu: the translation suggestions, to insert
+#. one at the cursor or over the selected text
+#: virtaal/plugins/tm/tmview.py
+#, fuzzy
+#| msgid "Translation _Suggestions"
+msgid "Insert _Suggestion"
+msgstr "Návrhy _překladu"
+
 #: virtaal/plugins/tm/tmview.py
 msgid "Translation _Suggestions"
 msgstr "Návrhy _překladu"
@@ -1690,15 +2122,85 @@ msgstr "Návrhy _překladu"
 msgid "Suggestions for This _Unit"
 msgstr "Návrhy pro t_uto položku"
 
+#. l10n: Inserts the suggestion at the cursor in the translation, or over the selected text, keeping the rest of the translation.
+#: virtaal/plugins/tm/tmview.py
+msgid "_Insert at Cursor"
+msgstr ""
+
+#. l10n: Adds the translations in files the user picks to the local
+#. translation memory, without opening them
+#: virtaal/plugins/tm/tmview.py
+#, fuzzy
+#| msgid "Wordfast Translation Memory"
+msgid "_Import into Translation Memory…"
+msgstr "Překladová paměť Wordfast"
+
+#. l10n: Ticked, saving the file adds its translations to the
+#. local translation memory; unticked, it leaves them out
+#: virtaal/plugins/tm/tmview.py
+msgid "Add to Local _TM on Save"
+msgstr ""
+
+#: virtaal/plugins/tm/tmview.py
+#, fuzzy, python-format
+#| msgid "Couldn't open '%(file)s': %(reason)s"
+msgid "Couldn't add '%(file)s' to the translation memory."
+msgstr "Nepodařilo se otevřít soubor '%(file)s': %(reason)s"
+
+#: virtaal/plugins/tm/tmview.py
+#, python-format
+msgid "'%(file)s' will be added to the translation memory when you save it."
+msgstr ""
+
+#. l10n: After unticking File > Add to Local TM on Save
+#: virtaal/plugins/tm/tmview.py
+#, python-format
+msgid ""
+"Stop adding '%(file)s' to the translation memory and remove the %(count)d "
+"translation it added?"
+msgid_plural ""
+"Stop adding '%(file)s' to the translation memory and remove the %(count)d "
+"translations it added?"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: virtaal/plugins/tm/tmview.py
+#, fuzzy
+#| msgid "Wordfast Translation Memory"
+msgid "Import into Translation Memory"
+msgstr "Překladová paměť Wordfast"
+
+#. l10n: Follows the number of translations added: rows
+#. of a Microsoft glossary file that couldn't be read
+#: virtaal/plugins/tm/tmview.py
+#, python-format
+msgid "Skipped %(count)d row that couldn't be read."
+msgid_plural "Skipped %(count)d rows that couldn't be read."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 #: virtaal/plugins/tm/tmview.py
 #, python-format
 msgid "Ctrl+%(number_key)d"
 msgstr "Ctrl+%(number_key)d"
 
+#. l10n: Tooltip on a suggestion whose placeables or accelerator
+#. were changed to fit the current unit. %(target)s is the
+#. suggestion as the translation memory or machine
+#. translation service gave it.
+#: virtaal/plugins/tm/tmview.py
+#, python-format
+msgid "Adapted to this unit from: %(target)s"
+msgstr ""
+
 #. l10n: The 'sources' here refer to different translation memory plugins,
 #. such as local tm, open-tran.eu, the current file, etc.
 #: virtaal/plugins/tm/tmview.py
-msgid "Select sources of Translation Memory"
+#, fuzzy
+#| msgid "Select sources of Translation Memory"
+msgid "Select Translation Memory Sources"
 msgstr "Vyberte zdroje překladové paměti"
 
 #: virtaal/plugins/tm/tmview.py
@@ -2265,6 +2767,22 @@ msgstr ""
 "byl celý uvnitř <span> tagů. Všimněte si, že tečka na konci věty je uvnitř </"
 "span> tagu."
 
+#. l10n: %(service)s is the name of an online service, such as Google or Apertium
+#: virtaal/views/backendselect.py
+#, python-format
+msgid "Sends the text you translate to %(service)s."
+msgstr ""
+
+#. l10n: %(service)s is the name of a company or site, such as Microsoft
+#: virtaal/views/backendselect.py
+#, python-format
+msgid "Downloads from %(service)s, sending none of your text."
+msgstr ""
+
+#: virtaal/views/backendselect.py
+msgid "Terms of service"
+msgstr ""
+
 #: virtaal/views/checksprojview.py
 msgid "Project Type"
 msgstr "Typ projektu"
@@ -2291,11 +2809,11 @@ msgstr "Kontroly kvality"
 msgid "_New Language Pair…"
 msgstr "_Nová dvojice jazyků…"
 
-#: virtaal/views/mainview.py
+#: virtaal/views/mainview.py virtaal/views/widgets/settingsdialog.py
 msgid "_Cancel"
 msgstr "_Zrušit"
 
-#: virtaal/views/mainview.py
+#: virtaal/views/mainview.py virtaal/views/widgets/settingsdialog.py
 msgid "_OK"
 msgstr "_OK"
 
@@ -2321,20 +2839,16 @@ msgid "PO Template Files"
 msgstr "Soubory PO šablon"
 
 #: virtaal/views/mainview.py
-msgid ""
-"The current file has been modified.\n"
-"Do you want to save your changes?"
+msgid "Save"
+msgstr "Uložit"
+
+#: virtaal/views/mainview.py
+msgid "_Don’t Save"
 msgstr ""
-"Aktuální soubor byl změněn.\n"
-"Chcete změny uložit?"
 
 #: virtaal/views/mainview.py virtaal/views/propertiesview.py
 msgid "_Save"
 msgstr "_Uložit"
-
-#: virtaal/views/mainview.py
-msgid "_Discard"
-msgstr "_Zahodit"
 
 #: virtaal/views/mainview.py
 msgid "Could not open the dropped file - its file name could not be decoded."
@@ -2358,17 +2872,42 @@ msgstr "%(modified_marker)s%(current_file)s - Virtaal"
 msgid "%(modified_marker)s%(current_file)s"
 msgstr "%(modified_marker)s%(current_file)s"
 
+#. l10n: Window title
+#: virtaal/views/mainview.py
+#, fuzzy
+#| msgid "Number of plurals"
+msgid "Number of Plurals"
+msgstr "Počet forem plurálu"
+
 #: virtaal/views/mainview.py
 msgid "Please enter the number of noun forms (plurals) to use"
 msgstr "Zadejte počet forem plurálu"
+
+#. l10n: Window title
+#: virtaal/views/mainview.py
+#, fuzzy
+#| msgid "Pure punctuation"
+msgid "Plural Equation"
+msgstr "Pouze interpunkce"
 
 #: virtaal/views/mainview.py
 msgid "Please enter the plural equation to use"
 msgstr "Zadejte výraz určující pravidla použití jednotlivých forem plurálu"
 
 #: virtaal/views/mainview.py
-msgid "Header information"
-msgstr "Informace pro hlavičku"
+#, fuzzy
+#| msgid "<b>Translator Information</b>"
+msgid "Translator Information"
+msgstr "<b>Informace o překladateli</b>"
+
+#: virtaal/views/mainview.py
+msgid "If you don’t save, your changes will be lost."
+msgstr ""
+
+#: virtaal/views/mainview.py
+#, python-format
+msgid "Save changes to “%(filename)s”?"
+msgstr ""
 
 #. l10n: The update notice. %(new)s is the new version, %(current)s
 #. the one running, e.g. "Virtaal 1.1.0 is available (you have 1.0.1)"
@@ -2395,6 +2934,18 @@ msgstr ""
 "nastavením. Starý soubor byl zazálohován do: %s"
 
 #: virtaal/views/mainview.py
+#, fuzzy, python-format
+#| msgid ""
+#| "Your settings file could not be read, so Virtaal started with default "
+#| "settings. The old file was kept at: %s"
+msgid ""
+"Your translation memory could not be read, so Virtaal started a new one. The "
+"old file was kept at: %s"
+msgstr ""
+"Nepodařilo se načíst konfigurační soubor, Virtaal byl spuštěn s výchozím "
+"nastavením. Starý soubor byl zazálohován do: %s"
+
+#: virtaal/views/mainview.py
 #, python-format
 msgid "Couldn't open '%(file)s': %(reason)s"
 msgstr "Nepodařilo se otevřít soubor '%(file)s': %(reason)s"
@@ -2404,9 +2955,67 @@ msgstr "Nepodařilo se otevřít soubor '%(file)s': %(reason)s"
 msgid "Couldn't open '%(file)s'."
 msgstr "Nepodařilo se otevřít soubor '%(file)s'."
 
+#. l10n: Shown on the welcome screen after Virtaal crashed twice in a
+#. row while reopening a file it was editing when it last crashed.
+#: virtaal/views/mainview.py
+#, python-format
+msgid "Virtaal closed unexpectedly while reopening '%(file)s'."
+msgstr ""
+
+#: virtaal/views/mainview.py
+msgid "_Reopen"
+msgstr ""
+
+#. l10n: Shown when Virtaal reopens the file it was editing when it
+#. crashed. %(time)s is when the unsaved work was last kept.
+#: virtaal/views/mainview.py
+#, python-format
+msgid ""
+"Virtaal closed unexpectedly. %(count)s unsaved unit from %(time)s can be "
+"recovered."
+msgid_plural ""
+"Virtaal closed unexpectedly. %(count)s unsaved units from %(time)s can be "
+"recovered."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#: virtaal/views/mainview.py
+msgid "_Discard"
+msgstr "_Zahodit"
+
+#: virtaal/views/mainview.py
+msgid "_Recover"
+msgstr ""
+
+#. l10n: Shown when Virtaal reopens the file it was editing when it
+#. last closed without saving, with the unsaved work re-applied.
+#: virtaal/views/mainview.py
+#, python-format
+msgid "Restored %(count)s unsaved unit from your last session."
+msgid_plural "Restored %(count)s unsaved units from your last session."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. l10n: Shown with or instead of the restored notice above, when the
+#. file was changed by something else after Virtaal last kept the work.
+#: virtaal/views/mainview.py
+#, python-format
+msgid "%(count)s unsaved unit could not be restored because the file changed."
+msgid_plural ""
+"%(count)s unsaved units could not be restored because the file changed."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 #: virtaal/views/mainview.py
 msgid "Restart Virtaal for the new language to take effect."
 msgstr "Aby se změny jazyka projevili, restartujte Virtaal."
+
+#: virtaal/views/mainview.py
+msgid "_Restart"
+msgstr ""
 
 #. l10n: Column heading: unit counts before updating to the new template
 #: virtaal/views/mainview.py
@@ -2447,10 +3056,6 @@ msgstr "Uložit jako…"
 #: virtaal/views/mainview.py
 msgid "Logs"
 msgstr "Protokoly"
-
-#: virtaal/views/mainview.py virtaal/views/widgets/selectdialog.py
-msgid "_Close"
-msgstr "_Zavřít"
 
 #. l10n: This refers to the 'mode' that determines how Virtaal moves
 #. between units.
@@ -2518,6 +3123,41 @@ msgstr "(%s)"
 msgid "This file has unsaved changes."
 msgstr "Tento soubor obsahuje neuložené změny."
 
+#. l10n: A Trados Studio file can lock a translation.
+#: virtaal/views/unitview.py
+msgid "Locked: this translation can't be changed."
+msgstr ""
+
+#. l10n: Where Trados Studio's translation came from, e.g.
+#. "tm (Main TM), 100% match". The origin is Trados's own
+#. name: tm, mt, interactive, auto-propagated and others.
+#: virtaal/views/unitview.py
+#, python-format
+msgid "Origin: %(origin)s, %(percent)s%% match"
+msgstr ""
+
+#. l10n: Where Trados Studio's translation came from, e.g.
+#. "interactive". The origin is Trados's own name: tm, mt,
+#. interactive, auto-propagated and others.
+#: virtaal/views/unitview.py
+#, python-format
+msgid "Origin: %(origin)s"
+msgstr ""
+
+#. l10n: A comment in a Trados Studio file, and who wrote it.
+#: virtaal/views/unitview.py
+#, python-format
+msgid "Comment from %(user)s: %(comment)s"
+msgstr ""
+
+#: virtaal/views/unitview.py
+#, python-format
+msgid "Removed %(count)d character this file format can't store."
+msgid_plural "Removed %(count)d characters this file format can't store."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 #: virtaal/views/unitview.py
 msgid "Move one step back in the workflow (Ctrl+Shift+Enter)"
 msgstr "O jeden krok workflow zpět (Ctrl+Shift+Enter)"
@@ -2547,16 +3187,6 @@ msgstr "Copyright © 2007-2026 Zuza Software Foundation"
 #: virtaal/views/widgets/aboutdialog.py
 msgid "Virtaal is a program for doing translation."
 msgstr "Program Virtaal slouží k tvorbě překladů."
-
-#: virtaal/views/widgets/aboutdialog.py
-msgid ""
-"The initial focus is on software translation (localization or l10n), but we "
-"definitely intend it to be useful as a general purpose tool for Computer "
-"Aided Translation (CAT)."
-msgstr ""
-"V současnosti se zaměřujeme na překlady programů (lokalizace, l10n), ale "
-"máme v plánu z něj udělat univerzální nástroj pro počítačem podporovaný "
-"překlad (CAT)."
 
 #: virtaal/views/widgets/aboutdialog.py
 msgid "Virtaal website"
@@ -2599,10 +3229,25 @@ msgstr "Kód jazyka musí mít nejméně 2 znaky."
 msgid "Language code must not contain spaces."
 msgstr "Kód jazyka nesmí obsahovat mezery."
 
+#. l10n: Leave the language codes in quotes as they are.
+#: virtaal/views/widgets/langadddialog.py
+msgid "Enter a language code such as \"af\", \"pt_BR\" or \"sr@latin\"."
+msgstr ""
+
 #: virtaal/views/widgets/langadddialog.py
 #, python-format
 msgid "Language code %s is already used."
 msgstr "Kód jazyka %s je již používán."
+
+#: virtaal/views/widgets/langadddialog.py
+#, fuzzy
+#| msgid "Plural expression:"
+msgid "The plural expression is not valid."
+msgstr "Podmínky použití forem plurálu:"
+
+#: virtaal/views/widgets/langadddialog.py
+msgid "The plural expression does not match the number of plurals."
+msgstr ""
 
 #: virtaal/views/widgets/langselectdialog.py
 msgid "Language"
@@ -2616,6 +3261,16 @@ msgstr "Kód"
 #: virtaal/views/widgets/selectview.py
 msgid "Configure…"
 msgstr "Nastavení…"
+
+#. l10n: The key a machine translation service gives each user
+#: virtaal/views/widgets/settingsdialog.py
+msgid "API _key:"
+msgstr ""
+
+#. l10n: Shows the API key's characters instead of dots
+#: virtaal/views/widgets/settingsdialog.py
+msgid "_Show key"
+msgstr ""
 
 #: virtaal/views/widgets/shortcutswindow.py
 msgid "Global"
@@ -2738,6 +3393,12 @@ msgid "Use the first translation suggestion"
 msgstr "Použít první návrh překladu"
 
 #: virtaal/views/widgets/shortcutswindow.py
+#, fuzzy
+#| msgid "Use the first translation suggestion"
+msgid "Insert the first translation suggestion at the cursor"
+msgstr "Použít první návrh překladu"
+
+#: virtaal/views/widgets/shortcutswindow.py
 msgid "Show/Hide checks"
 msgstr "Zobrazit / skrýt kontroly"
 
@@ -2796,6 +3457,47 @@ msgstr "Označování a vkládání aktivních řetězců"
 #: virtaal/views/widgets/welcomescreen.py
 msgid "Many plugins and options for customization"
 msgstr "Mnoho rozšíření a možností přizpůsobení"
+
+#~ msgid "Add URL"
+#~ msgstr "Přidat adresu"
+
+#~ msgid ""
+#~ "https://docs.translatehouse.org/projects/virtaal/en/latest/features.html"
+#~ msgstr ""
+#~ "https://docs.translatehouse.org/projects/virtaal/en/latest/features.html"
+
+#~ msgid ""
+#~ "https://docs.translatehouse.org/projects/virtaal/en/latest/"
+#~ "using_virtaal.html"
+#~ msgstr ""
+#~ "https://docs.translatehouse.org/projects/virtaal/en/latest/"
+#~ "using_virtaal.html"
+
+#~ msgid ""
+#~ "https://docs.translatehouse.org/projects/virtaal/en/latest/"
+#~ "index.html#contact"
+#~ msgstr ""
+#~ "https://docs.translatehouse.org/projects/virtaal/en/latest/"
+#~ "index.html#contact"
+
+#~ msgid ""
+#~ "The initial focus is on software translation (localization or l10n), but "
+#~ "is definitely meant to be useful as a general purpose tool for Computer "
+#~ "Aided Translation (CAT)."
+#~ msgstr ""
+#~ "V současnosti se zaměřujeme na překlady programů (lokalizace, l10n), ale "
+#~ "máme v plánu z něj udělat univerzální nástroj pro počítačem podporovaný "
+#~ "překlad (CAT)."
+
+#~ msgid ""
+#~ "The current file has been modified.\n"
+#~ "Do you want to save your changes?"
+#~ msgstr ""
+#~ "Aktuální soubor byl změněn.\n"
+#~ "Chcete změny uložit?"
+
+#~ msgid "Header information"
+#~ msgstr "Informace pro hlavičku"
 
 #~ msgid "_Add Missing Language..."
 #~ msgstr "_Přidat chybějící jazyk..."
@@ -2892,9 +3594,6 @@ msgstr "Mnoho rozšíření a možností přizpůsobení"
 #~ msgid "Add \"%s\" to Dictionary"
 #~ msgstr "Přidat „%s“ do slovníku"
 
-#~ msgid "Languages"
-#~ msgstr "Jazyky"
-
 #~ msgid "Open-Tran.eu"
 #~ msgstr "Open-Tran.eu"
 
@@ -2918,16 +3617,6 @@ msgstr "Mnoho rozšíření a možností přizpůsobení"
 
 #~ msgid "Terms from Open-Tran.eu"
 #~ msgstr "Výrazy z Open-Tran.eu"
-
-#~ msgid "Microsoft Translator"
-#~ msgstr "Microsoft Translator"
-
-#~ msgid "Unreviewed machine translations from Microsoft Translator"
-#~ msgstr ""
-#~ "Nekontrolované strojové překlady z překladové služby Microsoft Translator"
-
-#~ msgid "Microsoft"
-#~ msgstr "Microsoft"
 
 #~ msgid "libtranslate"
 #~ msgstr "libtranslate"
@@ -2983,9 +3672,6 @@ msgstr "Mnoho rozšíření a možností přizpůsobení"
 
 #~ msgid "Initialization"
 #~ msgstr "Inicializace"
-
-#~ msgid "Java Properties File"
-#~ msgstr "Soubor Java properties"
 
 #~ msgid "OpenOffice.org Translation File"
 #~ msgstr "Překladový soubor OpenOffice.org"
@@ -3077,9 +3763,6 @@ msgstr "Mnoho rozšíření a možností přizpůsobení"
 #, python-format
 #~ msgid "%s option does not take a value"
 #~ msgstr "volba %s nepřijímá hodnotu"
-
-#~ msgid "Export failed"
-#~ msgstr "Export se nezdařil"
 
 #~ msgid "Preview failed"
 #~ msgstr "Náhled se nezdařil"

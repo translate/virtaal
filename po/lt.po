@@ -2740,6 +2740,12 @@ msgstr "Specialiųjų intarpų paryškinimas ir įterpimas"
 msgid "Many plugins and options for customization"
 msgstr "Daugybė papildinių ir individualizuojamų nuostatų"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "Asmenvardis:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "_Pridėti trūkstamą kalbą…"
 

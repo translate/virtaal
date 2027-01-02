@@ -2757,6 +2757,12 @@ msgstr "Hálýsing og innsetan av umboðshaldarum"
 msgid "Many plugins and options for customization"
 msgstr "Nógv ískoytisforrit og kostir fyri tillagan"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "Navn:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "_Legg væntandi mál til..."
 

@@ -2781,6 +2781,12 @@ msgstr "Destaque e inserção de espaços reservados"
 msgid "Many plugins and options for customization"
 msgstr "Muitos plugins e opções para personalização"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "Nome:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "_Adicionar idioma inexistente..."
 

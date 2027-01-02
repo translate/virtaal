@@ -2735,6 +2735,12 @@ msgstr "可替换项的高亮和插入"
 msgid "Many plugins and options for customization"
 msgstr "多个插件和定制的选项"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "名称："
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "加入缺少的语言(_A)..."
 

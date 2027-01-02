@@ -2772,6 +2772,12 @@ msgstr "Τονισμός και εισαγωγή καταχωρήσεων"
 msgid "Many plugins and options for customization"
 msgstr "Πολλά πρόσθετα και επιλογές για προσαρμογή"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "Όνομα:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "Προσθήκ_η ελλείπουσας γλώσσας..."
 

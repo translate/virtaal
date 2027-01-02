@@ -2769,6 +2769,12 @@ msgstr "Mesa en evidéncia e insercion dels inseribles"
 msgid "Many plugins and options for customization"
 msgstr "Nombroses empeutons e opcions de personalizacion"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "Nom :"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "_Apondre una lenga mancanta..."
 

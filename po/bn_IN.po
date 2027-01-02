@@ -2819,6 +2819,12 @@ msgstr "সংযোজনযোগ্য বস্তু চিহ্নিত 
 msgid "Many plugins and options for customization"
 msgstr "স্বনির্বাচিত বৈশিষ্ট্যের জন্য অনেক প্লাগ-ইন ও বিকল্প"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "নাম:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "অনুপস্থিত ভাষা যোগ করুন...(_A)"
 

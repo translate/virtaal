@@ -2884,6 +2884,12 @@ msgstr "Sijoitteiden korostus ja lisäys"
 msgid "Many plugins and options for customization"
 msgstr "Useita liitännäisiä ja mukautusvaihtoehtoja"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "Nimi:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "_Lisää puuttuva kieli..."
 

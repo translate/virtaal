@@ -2769,6 +2769,12 @@ msgstr "固定要素の強調表示と挿入"
 msgid "Many plugins and options for customization"
 msgstr "カスタマイズのための多くのプラグインとオプション"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "名前:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "未定義の言語を追加(_A)..."
 

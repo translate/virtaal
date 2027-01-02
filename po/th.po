@@ -2756,6 +2756,12 @@ msgstr "การเน้นและการแทรกตำแหน่ง
 msgid "Many plugins and options for customization"
 msgstr "ส่วนขยายและตัวเลือกมากมายให้ปรับแต่ง"
 
+#. l10n: Web Look-up dialog - input label for web look-up name
+#: share/virtaal/virtaal.ui
+msgctxt "web_look_up_input_label"
+msgid "Name:"
+msgstr "ชื่อ:"
+
 #~ msgid "_Add Missing Language..."
 #~ msgstr "เ_พิ่มภาษาที่หายไป..."
 
